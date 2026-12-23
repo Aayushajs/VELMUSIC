@@ -145,7 +145,7 @@
     <string name="disable_screenshot_desc">Kui see eelistus on kasutusel, siis ekraanitõmmiste tegemine ja rakenduse vaade Viimaste rakenduste all on keelatud.</string>
     <string name="enable_lrclib">Kasuta laulusõnade kuvamiseks teenusepakkujat LrcLib</string>
     <string name="preview">Eelvaade</string>
-    <string name="enable_discord_rpc">Näita oma tegevust Shiny Music rakenduses Discordi olekuteatena</string>
+    <string name="enable_discord_rpc">Näita oma tegevust Sanayu rakenduses Discordi olekuteatena</string>
     <string name="sort_by_create_date">Lisamise kuupäev</string>
     <string name="sort_by_name">Nime alusel</string>
     <string name="sort_by_artist">Esitaja järgi</string>
@@ -212,7 +212,7 @@
     <string name="backup_create_failed">Varukoopia tegemine ei õnnestunud</string>
     <string name="restore_failed">Varukoopiast taastamine ei õnnestunud</string>
     <string name="discord_integration">Lõiming Discordiga</string>
-    <string name="discord_information">Shiny Music kasutab Discordi kasutajakonto oleku kuvamiseks KizzyRPC teeki. See eeldab Discord Gateway ühenduse kasutamist ja seda loetakse Discordi kasutustingimuste rikkumiseks. Aga pole teada ühtegi juhust, kus kasutajakonto oleks sel põhjusel keelatud. Kasuta seda teenust omal vastutsusel.\n\nShiny Music kasutab ainult sinu tunnusluba, kõike muud hoitakse kohalikus seadmes.</string>
+    <string name="discord_information">Sanayu kasutab Discordi kasutajakonto oleku kuvamiseks KizzyRPC teeki. See eeldab Discord Gateway ühenduse kasutamist ja seda loetakse Discordi kasutustingimuste rikkumiseks. Aga pole teada ühtegi juhust, kus kasutajakonto oleks sel põhjusel keelatud. Kasuta seda teenust omal vastutsusel.\n\nShiny Music kasutab ainult sinu tunnusluba, kõike muud hoitakse kohalikus seadmes.</string>
     <string name="options">Valikud</string>
     <string name="action_logout">Logi välja</string>
     <string name="login_failed">Sisselogimine ei õnnestunud</string>
@@ -273,7 +273,7 @@
     <string name="license">GNU General Public License v3.0</string>
     <string name="standard_lyrics_blur">Tavaline laulusõnade hägustus</string>
     <string name="spotify_import_title">Impordi Spotify-st</string>
-    <string name="spotify_import_desc">Ühenda Spotify, vali esitusloendid ja peegelda need kohalikesse Shiny Music esitusloenditesse.</string>
+    <string name="spotify_import_desc">Ühenda Spotify, vali esitusloendid ja peegelda need kohalikesse Sanayu esitusloenditesse.</string>
     <string name="spotify_connect">Ühenda Spotify</string>
     <string name="spotify_refresh">Värskenda Spotify muusikakogu</string>
     <string name="spotify_select_sources">Vali Spotify esitusloendid</string>
@@ -328,10 +328,10 @@
     <string name="recognition_notification_processing">Tuvastamine…</string>
     <string name="recognition_notification_no_match">Vastet ei leitud</string>
     <string name="recognition_notification_failed">Tuvastamine ebaõnnestus</string>
-    <string name="listen_on_shiny_music">Kuula Shiny Musicus</string>
+    <string name="listen_on_shiny_music">Kuula Sanayu Musicus</string>
     <string name="qs_tile_music_recognizer">Tuvasta muusika</string>
-    <string name="shiny_brain_beta">Shiny Brain (beeta)</string>
-    <string name="shiny_brain_enable">Luba Shiny Brain</string>
+    <string name="shiny_brain_beta">Sanayu Brain (beeta)</string>
+    <string name="shiny_brain_enable">Luba Sanayu Brain</string>
     <string name="shiny_brain_enable_desc">Lisa automaatselt tehisintellekti soovitusi, lähtudes sinu kuulamisharjumustest</string>
     <string name="shiny_brain_profile_statistics">Profiili statistika</string>
     <string name="shiny_brain_learning_level">Õppetase</string>
@@ -358,9 +358,9 @@
     <string name="listenbrainz_scrobbling">ListenBrainz scrobbling</string>
     <string name="listenbrainz_scrobbling_description">Esita automaatselt kuulatud lood ListenBrainzile</string>
     <string name="set_listenbrainz_token">Määra ListenBrainz luba</string>
-    <string name="youtube_decryption_settings">Shiny Extractor</string>
+    <string name="youtube_decryption_settings">Sanayu Extractor</string>
     <string name="youtube_decryption_desc">Konfigureeri ekstraktori seaded</string>
-    <string name="youtube_decryption_support">Shiny Extractor</string>
+    <string name="youtube_decryption_support">Sanayu Extractor</string>
     <string name="youtube_decryption_support_desc">Ekstraktib automaatselt YouTube taasesituse konfiguratsioonid. Lukustatud kui aktiivne.</string>
     <string name="force_update_cipher">Sunni konfiguratsioonide värskendamine</string>
     <string name="force_update_cipher_desc">Laadi alla uusimad ekstraktori ülekirjutamise kaardistused. Piiratud 3 värskendusega päevas.</string>

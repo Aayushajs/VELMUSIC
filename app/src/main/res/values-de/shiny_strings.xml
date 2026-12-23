@@ -253,10 +253,10 @@
     <string name="wrapped_total_artists_title">Du hast dir angehört</string>
     <string name="wrapped_total_songs_title">Du hast dir angehört</string>
     <string name="wrapped_total_songs_subtitle">einzigartige Lieder</string>
-    <string name="wrapped_intro_title">Shiny Music</string>
+    <string name="wrapped_intro_title">Sanayu</string>
     <string name="wrapped_intro_subtitle">Es ist an der Zeit, herauszufinden, was du dir angehört hast.</string>
     <string name="wrapped_intro_button">Auf geht\'s!</string>
-    <string name="wrapped_end_thanks">Danke für dein Musikerlebnis mit Shiny Music!</string>
+    <string name="wrapped_end_thanks">Danke für dein Musikerlebnis mit Sanayu!</string>
     <string name="wrapped_end_create_playlist">Erstelle deine Wrapped-Playlist</string>
     <string name="wrapped_end_creating_playlist">Erstellen...</string>
     <string name="wrapped_end_playlist_saved">Playlist gespeichert</string>
@@ -268,9 +268,9 @@
     <string name="wrapped_create_playlist">Playlist erstellen</string>
     <string name="wrapped_playlist_saved">Playlist gespeichert</string>
     <string name="progress_percent">Fortschritt %s%%</string>
-    <string name="listening_to_shinymusic">Shiny Music hören</string>
+    <string name="listening_to_shinymusic">Sanayu hören</string>
     <string name="listen_on_youtube_music">Auf YouTube Music anhören</string>
-    <string name="visit_shinymusic">Besuchen Sie Shiny Music</string>
+    <string name="visit_shinymusic">Besuchen Sie Sanayu</string>
     <string name="open">Öffnen</string>
     <string name="failed_to_create_image">Bild konnte nicht erstellt werden: %s</string>
     <string name="copied_title">Kopierter Titel</string>
@@ -279,7 +279,7 @@
     <string name="failed_to_parse_proxy">Die Proxy-URL konnte nicht analysiert werden.</string>
     <string name="wrapped_artist_image_content_description">Künstlerbild</string>
     <string name="wrapped_top_song_album_art_content_description">Albumcover</string>
-    <string name="wrapped_logo_content_description">Shiny Music Logo</string>
+    <string name="wrapped_logo_content_description">Sanayu Logo</string>
     <string name="wrapped_year">2025</string>
     <string name="wrapped_top_artist_image_content_description">Bild des Top-Künstlers</string>
     <string name="enable_wavy_slider">Wellenförmigen Schieberegler aktivieren</string>
@@ -302,7 +302,7 @@
     </plurals>
     <string name="system_equalizer">System-Equalizer</string>
     <string name="no_song_playing">Es wird kein Song abgespielt</string>
-    <string name="tap_to_open">Tippen, um Shiny Music zu öffnen</string>
+    <string name="tap_to_open">Tippen, um Sanayu zu öffnen</string>
     <string name="previous">Vorherige</string>
     <string name="play_pause">Wiedergabe/Pause</string>
     <string name="next">Weiter</string>
@@ -388,7 +388,7 @@
     <string name="crash_description">Ein unerwarteter Fehler ist aufgetreten. Bitte teile uns den Absturzbericht mit, damit wir das Problem beheben können.</string>
     <string name="crash_share_logs">Protokolle teilen</string>
     <string name="crash_share_title">Absturzbericht teilen</string>
-    <string name="crash_report_subject">Shiny Music Absturzbericht</string>
+    <string name="crash_report_subject">Sanayu Absturzbericht</string>
     <string name="crash_close">Schließen</string>
     <string name="crash_no_log">Kein Absturzprotokoll verfügbar</string>
     <string name="palette_dynamic">Dynamisch</string>
@@ -413,7 +413,7 @@
     <string name="cd_pure_black_mode">Reines Schwarz Modus</string>
     <string name="cd_palette_item">%1$s Palette</string>
     <string name="not_playing">Es wird kein Lied abgespielt</string>
-    <string name="tap_to_play">Tippen Sie hier, um Shiny Music zu öffnen</string>
+    <string name="tap_to_play">Tippen Sie hier, um Sanayu zu öffnen</string>
     <string name="widget_music_player">Music Player</string>
     <string name="widget_turntable">Drehscheibe</string>
     <string name="together">Gemeinsam</string>

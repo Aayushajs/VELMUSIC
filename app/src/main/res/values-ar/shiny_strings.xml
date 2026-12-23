@@ -274,14 +274,14 @@
     <string name="wrapped_top_artist_listening_time">لقد استمعت إليهم لمدة %d دقيقة</string>
     <string name="wrapped_top_song_title">أغنيتك الأكثر استماعاً هي</string>
     <string name="wrapped_top_song_listening_time">لقد استمعت لمدة %d دقيقة</string>
-    <string name="wrapped_intro_title">Shiny Music</string>
+    <string name="wrapped_intro_title">Sanayu</string>
     <string name="wrapped_playlist_title">ملخصك السنوي لـ %s</string>
     <string name="wrapped_create_playlist">إنشاء قائمة تشغيل</string>
     <string name="wrapped_playlist_saved">تم حفظ قائمة التشغيل</string>
     <string name="progress_percent">التقدم %s%%</string>
     <string name="listening_to_shinymusic">الاستماع إلى متروليست</string>
     <string name="listen_on_youtube_music">استمع عبر يوتيوب ميوزك</string>
-    <string name="visit_shinymusic">قم بزيارة Shiny Music</string>
+    <string name="visit_shinymusic">قم بزيارة Sanayu</string>
     <string name="open">فتح</string>
     <string name="failed_to_create_image">فشل إنشاء الصورة: %s</string>
     <string name="failed_to_parse_proxy">فشل تحليل عنوان URL للوكيل.</string>
@@ -394,7 +394,7 @@
     <string name="crash_description">حدث خطأ غير متوقع يرجى مشاركة تقرير العطل لمساعدتنا في حل المشكلة.</string>
     <string name="crash_share_logs">مشاركة السجلات</string>
     <string name="crash_share_title">مشاركة تقرير التعطل</string>
-    <string name="crash_report_subject">تقرير تعطل تطبيق Shiny Music</string>
+    <string name="crash_report_subject">تقرير تعطل تطبيق Sanayu</string>
     <string name="crash_close">إغلاق</string>
     <string name="crash_no_log">لا يوجد سجل أعطال متاح</string>
     <string name="palette_dynamic">ديناميكي</string>
@@ -424,7 +424,7 @@
     <string name="cd_system_mode">وضع النظام</string>
     <string name="cd_palette_item">لوحة ألوان %1$s</string>
     <string name="not_playing">لا يتم تشغيل أي أغنية</string>
-    <string name="tap_to_play">اضغط لفتح Shiny Music</string>
+    <string name="tap_to_play">اضغط لفتح Sanayu</string>
     <string name="widget_music_player">مشغل موسيقى</string>
     <string name="widget_turntable">القرص الدوار</string>
     <string name="transfer_host">مضيف النقل</string>
@@ -499,9 +499,9 @@
     <string name="discord_rpc_preview">معاينة الحالة الغنية</string>
     <string name="discord_presence">التواجد</string>
     <string name="discord_connect_description">سجّل الدخول باستخدام Discord للمشاركة ما تستمع إليه</string>
-    <string name="discord_playing_shinymusic">تشغيل Shiny Music</string>
-    <string name="discord_watching_shinymusic">مشاهدة Shiny Music</string>
-    <string name="discord_competing_shinymusic">التنافس في Shiny Music</string>
+    <string name="discord_playing_shinymusic">تشغيل Sanayu</string>
+    <string name="discord_watching_shinymusic">مشاهدة Sanayu</string>
+    <string name="discord_competing_shinymusic">التنافس في Sanayu</string>
     <string name="discord_activity_name">اسم النشاط</string>
     <string name="discord_activity_name_description">اسم مخصص للنشاط (اتركه فارغًا للافتراضي)</string>
     <string name="discord_advanced_mode">الوضع المتقدم</string>

@@ -254,7 +254,7 @@
     <string name="backup_create_failed">বেকআপ সৃষ্টি কৰিব পৰা নগ’ল</string>
     <string name="restore_failed">বেকআপ পুনৰুদ্ধাৰ কৰাত বিফল</string>
     <string name="discord_integration">Discord সংহতি</string>
-    <string name="discord_information">আপোনাৰ Discord একাউণ্টৰ স্থিতি নিৰ্ধাৰণ কৰিবলৈ Shiny Music-এ KizzyRPC লাইব্ৰেৰী ব্যৱহাৰ কৰে। ইয়াত Discord Gateway সংযোগ ব্যৱহাৰ কৰা হয়, যাক Discord-ৰ সেৱাৰ চৰ্তৰ উলংঘন বুলি গণ্য কৰা হ’ব পাৰে। অৱশ্যে এই কাৰণত ব্যৱহাৰকাৰীৰ একাউণ্ট স্থগিত হোৱাৰ কোনো জ্ঞাত ঘটনা নাই। নিজৰ দায়িত্বত ব্যৱহাৰ কৰক। \nchomusic-এ কেৱল আপোনাৰ ট’কেন আহৰণ কৰিব আৰু বাকী সকলো তথ্য স্থানীয়ভাৱে সংৰক্ষণ কৰা হয়।chomusic-এ কেৱল আপোনাৰ ট’কেন আহৰণ কৰিব আৰু বাকী সকলো তথ্য স্থানীয়ভাৱে সংৰক্ষণ কৰা হয়।</string>
+    <string name="discord_information">আপোনাৰ Discord একাউণ্টৰ স্থিতি নিৰ্ধাৰণ কৰিবলৈ Sanayu Music-এ KizzyRPC লাইব্ৰেৰী ব্যৱহাৰ কৰে। ইয়াত Discord Gateway সংযোগ ব্যৱহাৰ কৰা হয়, যাক Discord-ৰ সেৱাৰ চৰ্তৰ উলংঘন বুলি গণ্য কৰা হ’ব পাৰে। অৱশ্যে এই কাৰণত ব্যৱহাৰকাৰীৰ একাউণ্ট স্থগিত হোৱাৰ কোনো জ্ঞাত ঘটনা নাই। নিজৰ দায়িত্বত ব্যৱহাৰ কৰক। \nchomusic-এ কেৱল আপোনাৰ ট’কেন আহৰণ কৰিব আৰু বাকী সকলো তথ্য স্থানীয়ভাৱে সংৰক্ষণ কৰা হয়।chomusic-এ কেৱল আপোনাৰ ট’কেন আহৰণ কৰিব আৰু বাকী সকলো তথ্য স্থানীয়ভাৱে সংৰক্ষণ কৰা হয়।</string>
     <string name="options">বিকল্পসমূহ</string>
     <string name="preview">পূৰ্বদৰ্শন</string>
     <string name="enable_discord_rpc">Rich Presence সক্ষম কৰক</string>
@@ -275,7 +275,7 @@
     <string name="license">GNU সাধাৰণ ৰাজহুৱা অনুজ্ঞাপত্ৰ v3.0</string>
     <string name="standard_lyrics_blur">গীতৰ কথাৰ মানক অস্পষ্টতা</string>
     <string name="spotify_import_title">Spotify-ৰ পৰা আমদানি কৰক</string>
-    <string name="spotify_import_desc">Spotify সংযোগ কৰক, প্লেলিষ্ট বাছক আৰু সেইবোৰ স্থানীয় Shiny Music প্লেলিষ্টলৈ প্ৰতিফলিত কৰক।</string>
+    <string name="spotify_import_desc">Spotify সংযোগ কৰক, প্লেলিষ্ট বাছক আৰু সেইবোৰ স্থানীয় Sanayu প্লেলিষ্টলৈ প্ৰতিফলিত কৰক।</string>
     <string name="spotify_connect">Spotify সংযোগ কৰক</string>
     <string name="spotify_refresh">Spotify লাইব্ৰেৰী সতেজ কৰক</string>
     <string name="spotify_select_sources">Spotify প্লেলিষ্টসমূহ বাছক</string>
@@ -319,10 +319,10 @@
     <string name="recognition_notification_processing">চিনাক্ত কৰা হৈছে…</string>
     <string name="recognition_notification_no_match">কোনো মিল পোৱা নগ’ল</string>
     <string name="recognition_notification_failed">চিনাক্তকৰণ বিফল হ’ল</string>
-    <string name="listen_on_shiny_music">Shiny Music-ত শুনক</string>
+    <string name="listen_on_shiny_music">Sanayu Music-ত শুনক</string>
     <string name="qs_tile_music_recognizer">সংগীত চিনাক্ত কৰক</string>
-    <string name="shiny_brain_beta">Shiny Brain (বিটা)</string>
-    <string name="shiny_brain_enable">Shiny Brain সক্ষম কৰক</string>
+    <string name="shiny_brain_beta">Sanayu Brain (বিটা)</string>
+    <string name="shiny_brain_enable">Sanayu Brain সক্ষম কৰক</string>
     <string name="shiny_brain_enable_desc">আপোনাৰ শুনাৰ অভ্যাসৰ ভিত্তিত AI পৰামৰ্শ স্বয়ংক্ৰিয়ভাৱে যোগ কৰক</string>
     <string name="shiny_brain_profile_statistics">প্ৰ’ফাইলৰ পৰিসংখ্যা</string>
     <string name="shiny_brain_learning_level">শিক্ষণৰ স্তৰ</string>
@@ -349,9 +349,9 @@
     <string name="listenbrainz_scrobbling">ListenBrainz স্ক্ৰ’বলিং</string>
     <string name="listenbrainz_scrobbling_description">আপুনি শুনা ট্ৰেকসমূহ স্বয়ংক্ৰিয়ভাৱে ListenBrainz-লৈ পঠিয়াওক</string>
     <string name="set_listenbrainz_token">ListenBrainz ট’কেন নিৰ্ধাৰণ কৰক</string>
-    <string name="youtube_decryption_settings">Shiny Extractor</string>
+    <string name="youtube_decryption_settings">Sanayu Extractor</string>
     <string name="youtube_decryption_desc">এক্সট্ৰেক্টৰৰ ছেটিংছ বিন্যাস কৰক</string>
-    <string name="youtube_decryption_support">Shiny Extractor</string>
+    <string name="youtube_decryption_support">Sanayu Extractor</string>
     <string name="youtube_decryption_support_desc">YouTube প্লেবেক বিন্যাসসমূহ স্বয়ংক্ৰিয়ভাৱে আহৰণ কৰে। সক্ৰিয় অৱস্থাত লক কৰা আছে।</string>
     <string name="force_update_cipher">বিন্যাসসমূহ বলপূৰ্বক আপডেট কৰক</string>
     <string name="force_update_cipher_desc">এক্সট্ৰেক্টৰৰ শেহতীয়া অভাৰৰাইড মেপিংসমূহ ডাউনলোড কৰক। প্ৰতিদিনে ৩টা আপডেটত সীমাবদ্ধ।</string>

@@ -254,7 +254,7 @@
     <string name="wrapped_total_songs_subtitle">canciones únicas</string>
     <string name="wrapped_intro_subtitle">Es hora de ver lo que has estado escuchando</string>
     <string name="wrapped_intro_button">¡vamos!</string>
-    <string name="wrapped_end_thanks">¡Gracias por escuchar con Shiny Music!</string>
+    <string name="wrapped_end_thanks">¡Gracias por escuchar con Sanayu!</string>
     <string name="wrapped_end_create_playlist">Crea tu lista de reproducción Recap</string>
     <string name="wrapped_end_creating_playlist">Creando...</string>
     <string name="wrapped_end_playlist_saved">Lista de reproducción guardada</string>
@@ -266,9 +266,9 @@
     <string name="wrapped_create_playlist">Crear lista de reproducción</string>
     <string name="wrapped_playlist_saved">Lista de reproducción guardada</string>
     <string name="progress_percent">Progreso %s%%</string>
-    <string name="listening_to_shinymusic">Escuchando Shiny Music</string>
+    <string name="listening_to_shinymusic">Escuchando Sanayu</string>
     <string name="listen_on_youtube_music">Escuchar en YouTube Music</string>
-    <string name="visit_shinymusic">Visita Shiny Music</string>
+    <string name="visit_shinymusic">Visita Sanayu</string>
     <string name="open">Abrir</string>
     <string name="failed_to_create_image">No se pudo crear la imagen: %s</string>
     <string name="copied_title">Título copiado</string>
@@ -282,8 +282,8 @@
     <string name="slide">Deslizar</string>
     <string name="karaoke">Karaoke</string>
     <string name="apple_music_style">Estilo Apple Music</string>
-    <string name="wrapped_intro_title">Shiny Music</string>
-    <string name="wrapped_logo_content_description">Logo de Shiny Music</string>
+    <string name="wrapped_intro_title">Sanayu</string>
+    <string name="wrapped_logo_content_description">Logo de Sanayu</string>
     <string name="wrapped_year">2025</string>
     <string name="show_artist_description">Mostrar descripción del artista</string>
     <string name="show_artist_subscriber_count">Ver numero de suscriptores</string>
@@ -312,7 +312,7 @@
     <string name="import_error_title">Error de Importación</string>
     <string name="album_art">Portada del álbum</string>
     <string name="no_song_playing">No se reproduce ninguna canción</string>
-    <string name="tap_to_open">Toca para abrir Shiny Music</string>
+    <string name="tap_to_open">Toca para abrir Sanayu</string>
     <string name="previous">Anterior</string>
     <string name="play_pause">Reproducir/Pausar</string>
     <string name="next">Siguiente</string>
@@ -383,7 +383,7 @@
     <string name="crash_description">Ocurrió un error inesperado. Por favor comparte el informe de fallos para ayudarnos a solucionar el problema.</string>
     <string name="crash_share_logs">Compartir registros</string>
     <string name="crash_share_title">Compartir informe de fallos</string>
-    <string name="crash_report_subject">Informe de fallos de Shiny Music</string>
+    <string name="crash_report_subject">Informe de fallos de Sanayu</string>
     <string name="crash_close">Cerrar</string>
     <string name="crash_no_log">No hay registro de fallos disponible</string>
     <string name="palette_dynamic">Dinámico</string>
@@ -413,7 +413,7 @@
     <string name="cd_system_mode">Modo del sistema</string>
     <string name="cd_palette_item">Paleta %1$s</string>
     <string name="not_playing">No hay canción en reproducción</string>
-    <string name="tap_to_play">Toca para abrir Shiny Music</string>
+    <string name="tap_to_play">Toca para abrir Sanayu</string>
     <string name="widget_music_player">Reproductor de música</string>
     <string name="widget_turntable">Tocadiscos</string>
     <string name="transfer_host">Transferir anfitrión</string>
@@ -488,9 +488,9 @@
     <string name="discord_button_text_variables">Variables: {song_name}, {artist_name}, {album_name}</string>
     <string name="discord_rpc_preview">Vista previa de Rich Presence</string>
     <string name="discord_connect_description">Inicia sesión con Discord para compartir lo que estás escuchando</string>
-    <string name="discord_playing_shinymusic">Reproduciendo Shiny Music</string>
-    <string name="discord_watching_shinymusic">Viendo Shiny Music</string>
-    <string name="discord_competing_shinymusic">Compitiendo en Shiny Music</string>
+    <string name="discord_playing_shinymusic">Reproduciendo Sanayu</string>
+    <string name="discord_watching_shinymusic">Viendo Sanayu</string>
+    <string name="discord_competing_shinymusic">Compitiendo en Sanayu</string>
     <string name="discord_activity_name">Nombre de la actividad</string>
     <string name="discord_activity_name_description">Nombre personalizado para la actividad (dejar vacío para el valor predeterminado)</string>
     <string name="discord_advanced_mode">Modo avanzado</string>

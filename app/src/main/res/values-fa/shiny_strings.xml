@@ -369,7 +369,7 @@
     <string name="karaoke">کارائوکه</string>
     <string name="apple_music_style">اپل موزیک</string>
     <string name="apple_music_style_letter">اپل موزیک نسخه ۲ (حرف به حرف)</string>
-    <string name="shinymusic_1">Shiny Music (روان)</string>
+    <string name="shinymusic_1">Sanayu (روان)</string>
     <string name="apple_music_lyrics_blur">تاری متن به سبک اپل موزیک</string>
     <string name="apple_music_lyrics_blur_desc">اعمال افکت تاری روی خطوط غیرفعال متن برای تمرکز عالی روی لاین در حال پخش</string>
     <string name="lyrics_v2_fluid">متن آهنگ نسخه ۲ (روان)</string>
@@ -399,14 +399,14 @@
     <string name="wrapped_total_artists_subtitle">هنرمند متمایز</string>
     <string name="wrapped_total_songs_title">شما گوش داده‌اید به</string>
     <string name="wrapped_total_songs_subtitle">آهنگ متمایز</string>
-    <string name="wrapped_intro_title">مرور سالانه Shiny Music</string>
+    <string name="wrapped_intro_title">مرور سالانه Sanayu</string>
     <string name="wrapped_intro_subtitle">وقتشه ببینیم امسال به چه چیزهایی گوش دادی</string>
     <string name="wrapped_intro_button">بزن بریم!</string>
-    <string name="wrapped_end_thanks">ممنون که با Shiny Music همراه بودید!</string>
+    <string name="wrapped_end_thanks">ممنون که با Sanayu همراه بودید!</string>
     <string name="wrapped_end_create_playlist">ساخت لیست پخش مرور سالانه شما</string>
     <string name="wrapped_end_creating_playlist">در حال ساخت…</string>
     <string name="wrapped_end_playlist_saved">لیست پخش ذخیره شد</string>
-    <string name="wrapped_logo_content_description">لوگوی Shiny Music</string>
+    <string name="wrapped_logo_content_description">لوگوی Sanayu</string>
     <string name="wrapped_year">۲۰۲۵</string>
     <string name="wrapped_ready_title">مرور سالانه شما آماده است!</string>
     <string name="wrapped_ready_subtitle">زمان دیدن چیزهایی که امسال عاشقشون بودی فرا رسید.</string>
@@ -466,7 +466,7 @@
     <string name="eq_preset_dirac_game">بازی دیراک</string>
     <string name="eq_enable_title">اکولایزر</string>
     <string name="eq_enable_summary">فعال/غیرفعال‌سازی پردازش صوتی حرفه‌ای</string>
-    <string name="eq_label_shiny">Shiny Signature</string>
+    <string name="eq_label_shiny">Sanayu Signature</string>
     <string name="eq_label_dolby">Dolby Atmos</string>
     <string name="eq_label_dirac">Dirac Audio</string>
     <string name="eq_reset">بازنشانی</string>
@@ -481,9 +481,9 @@
 
     <!-- Hardcoded strings -->
     <string name="progress_percent">پیشرفت %s%%</string>
-    <string name="listening_to_shinymusic">در حال گوش دادن در Shiny Music</string>
+    <string name="listening_to_shinymusic">در حال گوش دادن در Sanayu</string>
     <string name="listen_on_youtube_music">شنیدن در یوتیوب موزیک</string>
-    <string name="visit_shinymusic">مشاهده Shiny Music</string>
+    <string name="visit_shinymusic">مشاهده Sanayu</string>
     <string name="open">باز کردن</string>
     <string name="failed_to_create_image">خطا در ساخت تصویر: %s</string>
     <string name="copied_title">عنوان کپی شد</string>
@@ -500,13 +500,13 @@
     <!-- Widget strings -->
     <string name="album_art">کاور آلبوم</string>
     <string name="no_song_playing">آهنگی در حال پخش نیست</string>
-    <string name="tap_to_open">برای باز کردن Shiny Music ضربه بزنید</string>
+    <string name="tap_to_open">برای باز کردن Sanayu ضربه بزنید</string>
     <string name="previous">قبلی</string>
     <string name="play_pause">پخش/توقف</string>
     <string name="next">بعدی</string>
     <string name="like">پسندیدن</string>
     <string name="not_playing">آهنگی در حال پخش نیست</string>
-    <string name="tap_to_play">برای باز کردن Shiny Music ضربه بزنید</string>
+    <string name="tap_to_play">برای باز کردن Sanayu ضربه بزنید</string>
     <string name="widget_description">ویجت پلیر موسیقی به همراه کنترل‌های پخش</string>
     <string name="queue_widget_description">ویجت پلیر موسیقی با امکان پیش‌نمایش صف پخش</string>
     <string name="turntable_widget_description">ویجت دایره‌ای موسیقی با کنترل‌های پخش و لایک</string>
@@ -574,7 +574,7 @@
     <string name="crash_share_logs">اشتراک‌گذاری لاگ‌ها</string>
     <string name="copy_logs">کپی کردن لاگ‌ها</string>
     <string name="crash_share_title">اشتراک‌گذاری گزارش خرابی</string>
-    <string name="crash_report_subject">گزارش خرابی Shiny Music</string>
+    <string name="crash_report_subject">گزارش خرابی Sanayu</string>
     <string name="crash_close">بستن</string>
     <string name="crash_no_log">هیچ لاگی از خرابی برنامه در دسترس نیست</string>
 
@@ -659,9 +659,9 @@
     <string name="discord_rpc_preview">پیش‌نمایش Rich Presence</string>
     <string name="discord_presence">حضور (Presence)</string>
     <string name="discord_connect_description">برای اشتراک‌گذاری موزیک‌های در حال پخش، وارد حساب دیسکورد خود شوید</string>
-    <string name="discord_playing_shinymusic">در حال اجرای Shiny Music</string>
-    <string name="discord_watching_shinymusic">در حال تماشای Shiny Music</string>
-    <string name="discord_competing_shinymusic">در حال رقابت در Shiny Music</string>
+    <string name="discord_playing_shinymusic">در حال اجرای Sanayu</string>
+    <string name="discord_watching_shinymusic">در حال تماشای Sanayu</string>
+    <string name="discord_competing_shinymusic">در حال رقابت در Sanayu</string>
     <string name="discord_activity_name">نام فعالیت</string>
     <string name="discord_activity_name_description">نام سفارشی برای فعالیت (برای حالت پیش‌فرض خالی بگذارید)</string>
     <string name="discord_advanced_mode">حالت پیشرفته</string>
@@ -710,7 +710,7 @@
 
     <string name="perm_required">الزامی</string>
     <string name="perm_permissions">دسترسی‌ها</string>
-    <string name="perm_intro_text">این دسترسی‌ها برای کارکرد صحیح Shiny Music الزامی هستند. لطفاً برای ادامه آن‌ها را اعطا کنید.</string>
+    <string name="perm_intro_text">این دسترسی‌ها برای کارکرد صحیح Sanayu الزامی هستند. لطفاً برای ادامه آن‌ها را اعطا کنید.</string>
 
     <string name="perm_notif_title">اعلان‌ها</string>
     <string name="perm_notif_desc">بلافاصله از پخش موسیقی مطلع شوید و آن را از طریق نوار اعلان‌ها کنترل کنید.</string>
@@ -720,7 +720,7 @@
 
     <string name="feat_discover">کشف کردن</string>
     <string name="feat_features">قابلیت‌ها</string>
-    <string name="feat_intro">تمام چیزهایی که Shiny Music برای سفر موسیقیایی شما ارائه می‌دهد را کاوش کنید.</string>
+    <string name="feat_intro">تمام چیزهایی که Sanayu برای سفر موسیقیایی شما ارائه می‌دهد را کاوش کنید.</string>
 
     <string name="feat_lyrics_title">متن آهنگ هوشمند</string>
     <string name="feat_lyrics_desc">از متن‌های همگام‌سازی‌شده کلمه به کلمه برای میلیون‌ها آهنگ لذت ببرید.</string>
@@ -744,7 +744,7 @@
     <string name="welcome_update_status">به‌روز باشید</string>
     <string name="welcome_update_intro">اطمینان از اینکه آخرین قابلیت‌ها و بهبودهای امنیتی را در اختیار دارید.</string>
     <string name="welcome_checking_updates">در حال بررسی برای به‌روزرسانی‌ها…</string>
-    <string name="welcome_up_to_date">برنامه Shiny Music به‌روز است!</string>
+    <string name="welcome_up_to_date">برنامه Sanayu به‌روز است!</string>
     <string name="welcome_update_available">نسخه جدید در دسترس است: %s</string>
     <string name="welcome_everything_ready">اکنون همه‌چیز به‌روز است</string>
     <string name="commits">کامیت‌ها</string>

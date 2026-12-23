@@ -319,10 +319,10 @@
     <string name="recognition_notification_processing">Musiqi emal edilir</string>
     <string name="recognition_notification_no_match">Uyğunluq tapılmadı</string>
     <string name="recognition_notification_failed">Musiqini tanımaq mümkün olmadı</string>
-    <string name="listen_on_shiny_music">Shiny Music-də dinlə</string>
+    <string name="listen_on_shiny_music">Sanayu Music-də dinlə</string>
     <string name="qs_tile_music_recognizer">Musiqi tanıyıcı</string>
-    <string name="shiny_brain_beta">Shiny Brain Beta</string>
-    <string name="shiny_brain_enable">Shiny Brain-i aktiv et</string>
+    <string name="shiny_brain_beta">Sanayu Brain Beta</string>
+    <string name="shiny_brain_enable">Sanayu Brain-i aktiv et</string>
     <string name="shiny_brain_enable_desc">Fərdiləşdirilmiş musiqi profilinizi yaratmaq üçün dinləmə vərdişlərinizi öyrənir</string>
     <string name="shiny_brain_profile_statistics">Profil statistikası</string>
     <string name="shiny_brain_learning_level">Öyrənmə səviyyəsi</string>
@@ -335,9 +335,9 @@
     <string name="shiny_brain_artists_mapped">Xəritələnən ifaçılar</string>
     <string name="shiny_brain_data_management">Məlumatların idarə edilməsi</string>
     <string name="shiny_brain_export_profile">Profili ixrac et</string>
-    <string name="shiny_brain_export_profile_desc">Shiny Brain profilinizi fayl kimi ixrac edin</string>
+    <string name="shiny_brain_export_profile_desc">Sanayu Brain profilinizi fayl kimi ixrac edin</string>
     <string name="shiny_brain_import_profile">Profili idxal et</string>
-    <string name="shiny_brain_import_profile_desc">Shiny Brain profilini fayldan idxal edin</string>
+    <string name="shiny_brain_import_profile_desc">Sanayu Brain profilini fayldan idxal edin</string>
     <string name="shiny_brain_reset_profile">Profili sıfırla</string>
     <string name="shiny_brain_reset_profile_desc">Öyrənilmiş profil məlumatlarını sıfırlayın</string>
     <string name="shiny_brain_reset_neural_profile">Neyron profili sıfırla</string>
