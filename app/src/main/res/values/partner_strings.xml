@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two phones linked for good: "your partner is listening" notifications and one-tap invites. -->
+<resources>
+    <string name="partner_title">My Partner</string>
+    <string name="partner_row_unpaired">Link your two phones</string>
+    <string name="partner_intro">Link your phone with your partner\'s. When one of you plays a song, the other gets a notification, and starting a session invites them.</string>
+    <string name="partner_create">Get a Code</string>
+    <string name="partner_have_code">Enter Their Code</string>
+    <string name="partner_link">Link Phones</string>
+    <string name="partner_your_code">Your code</string>
+    <string name="partner_waiting">Send this code to your partner. It works once, for 24 hours.</string>
+    <string name="partner_send_code">Send Code</string>
+    <string name="partner_share_message">Link with me on Sanayu ❤️ Open Listen Together → My Partner and enter the code %1$s</string>
+    <string name="partner_cancel_code">Cancel Code</string>
+    <string name="partner_linked_with">Linked with</string>
+    <string name="partner_share_listening">Tell %1$s what I play</string>
+    <string name="partner_share_listening_desc">Not while a private session is on</string>
+    <string name="partner_alerts">Notify me when %1$s plays</string>
+    <string name="partner_no_push">This version can tell your partner what you play, but can\'t receive notifications itself.</string>
+    <string name="partner_unlink">Unlink</string>
+    <string name="partner_unlink_confirm">Unlink from %1$s?</string>
+    <string name="partner_unlink_message">Neither of you will get notifications any more. You can link again with a new code.</string>
+    <string name="partner_bad_code">That code doesn\'t work. Ask your partner for a new one.</string>
+    <string name="partner_taken">That code belongs to a couple that is already linked.</string>
+    <string name="partner_unreachable">Couldn\'t reach the server. Check your connection and try again.</string>
+    <string name="partner_channel">Partner</string>
+    <string name="partner_playing_title">%1$s is listening ❤️</string>
+    <string name="partner_play_too">Play this too</string>
+    <string name="partner_invite_title">%1$s wants to listen with you ❤️</string>
+    <string name="partner_invite_text">Tap to join and hear the same song together</string>
+    <string name="partner_join">Listen together</string>
+</resources>
