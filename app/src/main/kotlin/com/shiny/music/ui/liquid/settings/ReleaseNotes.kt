@@ -67,7 +67,7 @@ val ShinyReleases: List<Release> = sortReleaseHistory(listOf(
         ),
         improved = listOf(
             "Downloaded songs keep their covers, even offline and after a phone cleaner empties storage.",
-            "Less battery use while music plays with a Shiny widget on the home screen.",
+            "Less battery use while music plays with a Sanayu widget on the home screen.",
             "Simpler Settings: shorter text in Downloads & Storage, Library & Home, Now Playing and Playback, and Advanced is hidden.",
         ),
         fixed = listOf(
@@ -112,7 +112,7 @@ val ShinyReleases: List<Release> = sortReleaseHistory(listOf(
     Release(
         version = "1.2.5",
         date = null,
-        summary = "A rebuilt Shiny: a new design on every screen, friends and Discord, and an appearance you can make your own.",
+        summary = "A rebuilt Sanayu: a new design on every screen, friends and Discord, and an appearance you can make your own.",
         featured = listOf(
             Highlight(
                 title = "A new look, everywhere",
@@ -135,18 +135,18 @@ val ShinyReleases: List<Release> = sortReleaseHistory(listOf(
             "Charts follow your country, taken from your mobile network. Pick another country or the global chart in Settings → Library & Home.",
             "Smart Shuffle for your downloaded songs.",
             "Music sources: choose which folders count as music. Voice notes, recordings and system sounds are left out.",
-            "Choose a download folder, so downloads stop taking up Shiny's own storage.",
+            "Choose a download folder, so downloads stop taking up Sanayu's own storage.",
             "Export songs on your device as MP3, then share them with any app.",
         ),
         improved = listOf(
-            "Shiny opens faster, and songs start playing sooner.",
+            "Sanayu opens faster, and songs start playing sooner.",
             "Crossfade waits until the next song is ready, so a transition never stalls part-way.",
             "Song details only show what a song actually has.",
             "Privacy, Downloads & Storage and About are simpler and clearer.",
         ),
         fixed = listOf(
             "Lyrics stay in time after you seek.",
-            "Songs you'd already played no longer download again every time Shiny restarts.",
+            "Songs you'd already played no longer download again every time Sanayu restarts.",
             "Opening a song from another app no longer gets replaced by your previous queue.",
             "The first song of a new queue now gets the next one ready in time.",
         ),

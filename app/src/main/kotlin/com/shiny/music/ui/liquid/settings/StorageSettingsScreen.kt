@@ -343,7 +343,7 @@ fun StorageSettingsScreen(navController: NavController) {
     }
 }
 
-private const val ShinyFolderName = "Shiny"
+private const val ShinyFolderName = "Sanayu"
 
 private fun ensureShinyDownloadFolder(context: Context): Boolean {
     @Suppress("DEPRECATION")

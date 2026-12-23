@@ -294,7 +294,7 @@ fun PlaybackSettingsScreen(navController: NavController) {
                     onCheckedChange = { resumeOnBluetooth = it },
                 )
                 SettingsToggleRow(
-                    title = "Stop when Shiny is swiped away",
+                    title = "Stop when Sanayu is swiped away",
                     checked = stopOnTaskClear,
                     onCheckedChange = { stopOnTaskClear = it },
                     divider = false,

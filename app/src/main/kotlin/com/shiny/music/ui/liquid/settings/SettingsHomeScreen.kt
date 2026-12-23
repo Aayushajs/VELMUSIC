@@ -209,11 +209,11 @@ private fun CategoryNavRow(
 }
 
 private val BehaviourTitles = setOf(
-    "Data Saver", "Skip silence", "Count a listen after", "Skip tracks that fail", "Stop when Shiny is swiped away",
+    "Data Saver", "Skip silence", "Count a listen after", "Skip tracks that fail", "Stop when Sanayu is swiped away",
     "Volume slider", "Keep screen on", "Keep screen on while playing", "Content country", "App language",
 )
 
-private val BehaviourNames = mapOf("Count a listen after" to "Count songs after", "Content country" to "Default country", "Stop when Shiny is swiped away" to "Stop when SHINY is swiped away")
+private val BehaviourNames = mapOf("Count a listen after" to "Count songs after", "Content country" to "Default country", "Stop when Sanayu is swiped away" to "Stop when SHINY is swiped away")
 
 private val VisibleRoutes = setOf(
     "settings/player",

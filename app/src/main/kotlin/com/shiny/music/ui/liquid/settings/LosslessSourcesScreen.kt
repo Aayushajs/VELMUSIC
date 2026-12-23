@@ -1200,8 +1200,8 @@ private fun ProxyPickerSheetContent(
                 .background(colors.quaternaryFill),
         ) {
             val modes = listOf(
-                Triple(SourceProxyMode.App, "App proxy", if (appProxyActive()) "Follow Shiny’s global proxy" else "Direct while app proxy is off"),
-                Triple(SourceProxyMode.Direct, "Direct connection", "Bypass Shiny’s app proxy for this source"),
+                Triple(SourceProxyMode.App, "App proxy", if (appProxyActive()) "Follow Sanayu’s global proxy" else "Direct while app proxy is off"),
+                Triple(SourceProxyMode.Direct, "Direct connection", "Bypass Sanayu’s app proxy for this source"),
                 Triple(SourceProxyMode.Custom, "Custom proxy", "Use a dedicated HTTP or SOCKS proxy"),
             )
             modes.forEachIndexed { idx, (opt, title, sub) ->

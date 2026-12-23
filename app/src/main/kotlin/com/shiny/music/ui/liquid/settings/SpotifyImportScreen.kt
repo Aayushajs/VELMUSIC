@@ -79,7 +79,7 @@ fun SpotifyImportScreen(
             }
         } else {
             item(key = "intro") {
-                SettingsIntro("Bring your Spotify playlists and liked songs into your Shiny library.")
+                SettingsIntro("Bring your Spotify playlists and liked songs into your Sanayu library.")
             }
             item(key = "login") {
                 SettingsSection {

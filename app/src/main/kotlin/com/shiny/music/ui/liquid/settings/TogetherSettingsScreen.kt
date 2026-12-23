@@ -59,7 +59,7 @@ fun TogetherSettingsScreen(navController: NavController) {
     var latency by rememberPreference(TogetherLatencyKey, 0)
     var requestAlerts by rememberPreference(TogetherRequestAlertsKey, true)
     var playerReactions by rememberPreference(TogetherPlayerReactionsKey, true)
-    var inLibrary by rememberPreference(ListenTogetherInTopBarKey, true)
+    var inLibrary by rememberPreference(ListenTogetherInTopBarKey, false)
     var server by rememberPreference(TogetherServerUrlKey, "")
 
     var editingName by rememberSaveable { mutableStateOf(false) }

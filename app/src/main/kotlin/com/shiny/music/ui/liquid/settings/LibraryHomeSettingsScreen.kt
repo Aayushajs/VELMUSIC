@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 @Composable
 fun LibraryHomeSettingsScreen(navController: NavController) {
     var defaultTab by rememberEnumPreference(DefaultOpenTabKey, NavigationTab.HOME)
-    var togetherInLibrary by rememberPreference(ListenTogetherInTopBarKey, true)
+    var togetherInLibrary by rememberPreference(ListenTogetherInTopBarKey, false)
     var pinned by rememberPreference(ShowSpeedDialKey, true)
     var gridSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.SMALL)
     var swipeToQueue by rememberPreference(SwipeToSongKey, true)
@@ -51,7 +51,7 @@ fun LibraryHomeSettingsScreen(navController: NavController) {
         item(key = "start") {
             SettingsSection(title = "Opening") {
                 SettingsChoiceRow(
-                    title = "Open Shiny on",
+                    title = "Open Sanayu on",
                     options = listOf(NavigationTab.HOME, NavigationTab.SEARCH, NavigationTab.LIBRARY),
                     selected = defaultTab,
                     label = {

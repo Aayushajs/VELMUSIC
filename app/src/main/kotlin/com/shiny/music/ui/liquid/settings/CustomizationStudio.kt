@@ -224,7 +224,7 @@ fun CustomizeStudioScreen(navController: NavController) {
     BackHandler(enabled = selected != null) { selected = null }
     CompositionLocalProvider(
         LocalPreviewArtwork provides metadata?.thumbnailUrl,
-        LocalPreviewTitle provides (metadata?.title?.takeIf { it.isNotBlank() } ?: "Shiny Music"),
+        LocalPreviewTitle provides (metadata?.title?.takeIf { it.isNotBlank() } ?: "Sanayu"),
         LocalPreviewArtist provides metadata?.artists?.joinToString { it.name }.orEmpty(),
     ) {
         AnimatedContent(
@@ -376,7 +376,7 @@ private fun CustomiseSectionContent(section: CustomiseSection) {
         }
         CustomiseSection.Player -> Unit
         CustomiseSection.Home -> {
-            val (style, setStyle) = rememberEnumPreference(CustomizePrefs.HomeStyle, HomeStyle.Hero)
+            val (style, setStyle) = rememberEnumPreference(CustomizePrefs.HomeStyle, HomeStyle.HopIn)
             var viewing by remember { mutableStateOf(style) }
             val tracks = rememberHomePreviewTracks()
             Column {

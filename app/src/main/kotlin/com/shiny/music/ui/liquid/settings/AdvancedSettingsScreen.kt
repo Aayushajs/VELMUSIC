@@ -32,7 +32,7 @@ fun AdvancedSettingsScreen(navController: NavController) {
         item(key = "resolver") {
             SettingsSection(
                 title = "Streaming",
-                footer = "Shiny has to work out a playable URL for every song. If playback starts " +
+                footer = "Sanayu has to work out a playable URL for every song. If playback starts " +
                     "failing across the board, a different resolver is the first thing to try.",
             ) {
                 SettingsChoiceRow(
@@ -48,8 +48,8 @@ fun AdvancedSettingsScreen(navController: NavController) {
                     },
                     optionSubtitle = {
                         when (it) {
-                            PlaybackEngine.AUTO -> "Shiny's decipher first, NewPipe if it fails"
-                            PlaybackEngine.POTOKEN -> "Shiny's own signature decipher only"
+                            PlaybackEngine.AUTO -> "Sanayu's decipher first, NewPipe if it fails"
+                            PlaybackEngine.POTOKEN -> "Sanayu's own signature decipher only"
                             PlaybackEngine.BRAVEPIPE -> "The NewPipe library only"
                         }
                     },
@@ -68,7 +68,7 @@ fun AdvancedSettingsScreen(navController: NavController) {
             SettingsSection(title = "This device") {
                 SettingsToggleRow(
                     title = "Block screenshots",
-                    subtitle = "Also hides Shiny's contents in the app switcher",
+                    subtitle = "Also hides Sanayu's contents in the app switcher",
                     checked = disableScreenshot,
                     onCheckedChange = { disableScreenshot = it },
                     divider = false,
@@ -85,7 +85,7 @@ fun AdvancedSettingsScreen(navController: NavController) {
                 ) {
                     SettingsNavRow(
                         title = "Service status",
-                        subtitle = "Which endpoints Shiny depends on are reachable",
+                        subtitle = "Which endpoints Sanayu depends on are reachable",
                         onClick = { navController.navigate("uptime") },
                         divider = false,
                     )

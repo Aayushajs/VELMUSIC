@@ -44,7 +44,7 @@ fun settingsCatalog(): List<SettingsEntry> = listOf(
     SettingsEntry("Skip tracks that fail", "Playback", "settings/player", "error skip"),
     SettingsEntry("Pause when muted", "Playback", "settings/player", "mute volume"),
     SettingsEntry("Resume when Bluetooth connects", "Playback", "settings/player", "bluetooth headphones"),
-    SettingsEntry("Stop when Shiny is swiped away", "Playback", "settings/player", "task clear close recents"),
+    SettingsEntry("Stop when Sanayu is swiped away", "Playback", "settings/player", "task clear close recents"),
     SettingsEntry("Audio", "Audio", "settings/audio", "audio eq equaliser equalizer sound effects crossfade transition"),
     SettingsEntry("Equaliser", "Audio", "settings/equalizer", "eq equalizer bass treble bands parametric presets preamp headroom"),
     SettingsEntry("Audio effects", "Audio", "settings/audio/effects", "8d audio reverb loudness boost punch spatial crossfeed mono slowed nightcore speed pitch"),
@@ -98,7 +98,7 @@ fun settingsCatalog(): List<SettingsEntry> = listOf(
     SettingsEntry("Keep the screen on", "Now Playing", "settings/now_playing", "screen awake"),
 
     // Library & Home
-    SettingsEntry("Open Shiny on", "Library & Home", "settings/library", "default tab start home library"),
+    SettingsEntry("Open Sanayu on", "Library & Home", "settings/library", "default tab start home library"),
     SettingsEntry("Listen Together tab", "Library & Home", "settings/library", "tab bar together"),
     SettingsEntry("Recommendations", "Library & Home", "settings/recommendations", "style discovery comfort adventure taste personal"),
     SettingsEntry("Hidden and not interested", "Recommendations", "settings/recommendations/hidden", "hide artist block song undo feedback"),
@@ -137,7 +137,7 @@ fun settingsCatalog(): List<SettingsEntry> = listOf(
     SettingsEntry("Import from Spotify", "Integrations", "settings/spotify_import", "spotify import playlists"),
     SettingsEntry("Spotify mixes on Home", "Library & Home", "settings/library", "spotify daily mix discover weekly release radar home"),
     SettingsEntry("Backup & Restore", "Backup & Restore", "settings/backup_restore", "backup restore import m3u csv"),
-    SettingsEntry("Shiny Social", "Social", "settings/social", "friends profile sharing"),
+    SettingsEntry("Sanayu Social", "Social", "settings/social", "friends profile sharing"),
     SettingsEntry("Discord", "Social", "settings/discord", "discord rich presence listen along"),
     SettingsEntry("Listen Together", "Listen Together", "settings/together", "together session jam room sync party invite code"),
     SettingsEntry("Headphone delay", "Listen Together", "settings/together", "bluetooth latency sync delay together"),

@@ -171,7 +171,7 @@ fun AppearanceSettingsScreen(navController: NavController) {
                     subtitle = if (activeStyle.alternate) "Using ${activeStyle.title} from Customise" else null,
                     options = listOf(PlayerLook.Shiny),
                     selected = if (activeStyle.alternate) null else PlayerLook.Shiny,
-                    label = { "Shiny" },
+                    label = { "Sanayu" },
                     onSelect = { choice ->
                         val pickedLook = choice ?: return@SettingsSegmentedRow
                         logAppearance("Player look = $pickedLook")
@@ -372,7 +372,7 @@ fun AppearanceSettingsScreen(navController: NavController) {
     if (confirmReset) {
         LiquidAlert(
             title = "Reset appearance?",
-            message = "Shiny goes back to the look it ships with.",
+            message = "Sanayu goes back to the look it ships with.",
             confirmLabel = "Reset",
             destructive = true,
             onConfirm = {
@@ -387,8 +387,8 @@ fun AppearanceSettingsScreen(navController: NavController) {
 
     if (pendingRestart) {
         LiquidAlert(
-            title = "Restart Shiny?",
-            message = "The new interface size takes effect when Shiny starts again.",
+            title = "Restart Sanayu?",
+            message = "The new interface size takes effect when Sanayu starts again.",
             confirmLabel = "Restart",
             onConfirm = {
                 pendingRestart = false

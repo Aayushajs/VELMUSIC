@@ -50,7 +50,7 @@ fun PlayerStylesScreen(navController: NavController) {
     val instant = rememberReducedMotion() || !CustomizeLook.animations
     CompositionLocalProvider(
         LocalPreviewArtwork provides metadata?.thumbnailUrl,
-        LocalPreviewTitle provides (metadata?.title ?: "Shiny Music"),
+        LocalPreviewTitle provides (metadata?.title ?: "Sanayu"),
         LocalPreviewArtist provides metadata?.artists?.joinToString { it.name }.orEmpty(),
     ) {
         SettingsPage(title = "Player styles", navController = navController, background = Liquid.colors.background) {
