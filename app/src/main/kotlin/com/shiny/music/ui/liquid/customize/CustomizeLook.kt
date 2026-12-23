@@ -78,7 +78,7 @@ enum class SongListStyle(val title: String, val blurb: String) {
 }
 
 enum class LyricsStyle(val title: String, val blurb: String, val glow: Boolean, val rise: Boolean, val words: Boolean, val cascade: Boolean) {
-    Shiny("Shiny", "Words light up as they're sung and glow, lines follow in a wave", glow = true, rise = false, words = true, cascade = true),
+    Shiny("Sanayu", "Words light up as they're sung and glow, lines follow in a wave", glow = true, rise = false, words = true, cascade = true),
     Rise("Rise", "Words lift into place as they're sung, with the glow", glow = true, rise = true, words = true, cascade = true),
     Calm("Calm", "Words light up as they're sung, without the glow", glow = false, rise = false, words = true, cascade = true),
     Plain("Plain", "Whole lines light at once and the page moves as one", glow = false, rise = false, words = false, cascade = false),
@@ -123,7 +123,7 @@ object CustomizeLook {
     private val swipeRightState = derivedStateOf { PreferencesSnapshot.readString(CustomizePrefs.SwipeRight).toEnum(DefaultSwipeRight) }
     private val swipeLeftState = derivedStateOf { PreferencesSnapshot.readString(CustomizePrefs.SwipeLeft).toEnum(DefaultSwipeLeft) }
     private val playlistStyleState = derivedStateOf { PreferencesSnapshot.readString(CustomizePrefs.PlaylistStyle).toEnum(PlaylistStyle.Classic) }
-    private val homeStyleState = derivedStateOf { PreferencesSnapshot.readString(CustomizePrefs.HomeStyle).toEnum(HomeStyle.Hero) }
+    private val homeStyleState = derivedStateOf { PreferencesSnapshot.readString(CustomizePrefs.HomeStyle).toEnum(HomeStyle.HopIn) }
     private val songListStyleState = derivedStateOf { PreferencesSnapshot.readString(CustomizePrefs.SongListStyle).toEnum(SongListStyle.List) }
     private val lyricsStyleState = derivedStateOf { PreferencesSnapshot.readString(CustomizePrefs.LyricsStyle).toEnum(LyricsStyle.Shiny) }
     private val progressiveBlurState = derivedStateOf { PreferencesSnapshot.read(CustomizePrefs.ProgressiveBlur, true) }

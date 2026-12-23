@@ -54,7 +54,15 @@ internal fun ListenNowTop(
 }
 
 @Composable
-internal fun HopInTop(title: String, section: ShortcutsSection, glowFrom: String?, actions: LiquidActions) {
+internal fun HopInTop(title: String, section: ShortcutsSection, glowFrom: String?, actions: LiquidActions, headed: Boolean = true) {
+    // The page already greeted: just the tiles.
+    if (!headed) {
+        Column(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(18.dp))
+            ShortcutsRow(section, actions)
+        }
+        return
+    }
     CompactTop(glowFrom = glowFrom) {
         HomeSectionTitle(title)
         ShortcutsRow(section, actions)

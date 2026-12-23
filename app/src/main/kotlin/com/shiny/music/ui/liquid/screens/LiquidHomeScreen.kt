@@ -185,7 +185,7 @@ fun LiquidHomeScreen(
         !com.shiny.music.ui.liquid.customize.CustomizeLook.animations
     val homeStyle by com.shiny.music.utils.rememberEnumPreference(
         com.shiny.music.ui.liquid.customize.CustomizePrefs.HomeStyle,
-        com.shiny.music.ui.liquid.customize.HomeStyle.Hero,
+        com.shiny.music.ui.liquid.customize.HomeStyle.HopIn,
     )
 
     val changedParts by rememberPreference(HomeLayoutPrefs.changed(homeStyle), emptySet())
@@ -279,7 +279,15 @@ fun LiquidHomeScreen(
                     FirstListenMix(welcome, firstArtists, actions)
                 }
             }
-            if (!firstSession && feed == null && !live.loaded && live.categories.isEmpty() && heroCards.isEmpty() && live.mostPlayed.isEmpty() && live.history.isEmpty()) {
+            // Tiles style opens like a music app's front page: greeting, categories, then what's viral.
+            val greets = homeStyle == com.shiny.music.ui.liquid.customize.HomeStyle.HopIn && !hasCustomOrder
+            if (greets) {
+                item(key = "greeting", contentType = "greeting") {
+                    if (!firstSession) Spacer(Modifier.height(statusBarHeight() + 66.dp)) else Spacer(Modifier.height(24.dp))
+                    com.shiny.music.reels.HomeGreeting(navController)
+                }
+            }
+            if (!greets && !firstSession && feed == null && !live.loaded && live.categories.isEmpty() && heroCards.isEmpty() && live.mostPlayed.isEmpty() && live.history.isEmpty()) {
                 item(key = "skeleton_hero", contentType = "skeleton_hero") {
                     if (homeStyle == com.shiny.music.ui.liquid.customize.HomeStyle.Hero || homeStyle == com.shiny.music.ui.liquid.customize.HomeStyle.Poster) {
                         ShowcaseHeroSkeleton()
@@ -329,6 +337,7 @@ fun LiquidHomeScreen(
                                     section = shortcuts,
                                     glowFrom = mixCovers.firstOrNull() ?: mediaMetadata?.thumbnailUrl,
                                     actions = actions,
+                                    headed = !greets,
                                 )
                             }
                         }
@@ -442,12 +451,17 @@ fun LiquidHomeScreen(
                     }
                 }
             } else {
-                if (!topBlockShown) {
+                if (!topBlockShown && !greets) {
                     item(key = "home_top_space", contentType = "home_top_space") {
                         Spacer(Modifier.height(statusBarHeight() + 46.dp))
                     }
                 }
                 renderTopSection()
+                if (greets) {
+                    item(key = "reels", contentType = "reels") {
+                        com.shiny.music.reels.ReelsShelf(mediaMetadata?.id, actions)
+                    }
+                }
                 shelves.filterIsInstance<StartHereSection>().firstOrNull()?.takeIf { !firstSession && cats.isEmpty() && !heroShown && live.history.isEmpty() && live.mostPlayed.isEmpty() }?.let { start ->
                     block("start_here") { QuietStart(start.online) }
                 }

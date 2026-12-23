@@ -102,7 +102,7 @@ import com.shiny.music.ui.liquid.statusBarHeight
 import com.shiny.music.ui.theme.pressScale
 import com.shiny.music.ui.utils.resize
 
-internal val HomeInset = 36.dp
+internal val HomeInset = 20.dp
 internal val HomeGap = 15.dp
 internal val HomeCardSize = 137.dp
 internal val HomeCardRadius = 16.dp
