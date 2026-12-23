@@ -2,7 +2,7 @@
 <resources>
     <color name="teal_200">#FF03DAC5</color>
     <color name="teal_700">#FF018786</color>
-    <color name="ic_launcher_static_background">#000000</color>
+    <color name="ic_launcher_static_background">#B3245F</color>
 
     <!--
       The colour the window and the splash are painted with before Compose draws.
@@ -17,8 +17,8 @@
       The system splash, in every theme: the pale sky at the top of the launch artwork
       (splash_artwork.jpg), so the splash blends into the artwork as one screen.
     -->
-    <color name="shiny_splash_background">#F8F6FC</color>
-    <color name="legacy_icon_background">#000000</color>
+    <color name="shiny_splash_background">#FFF5F3</color>
+    <color name="legacy_icon_background">#B3245F</color>
     
     <!-- Widget colors for light mode -->
     <color name="widget_text_primary">#1C1B1F</color>
