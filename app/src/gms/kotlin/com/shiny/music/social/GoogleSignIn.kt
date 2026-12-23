@@ -22,7 +22,7 @@ object GoogleSignIn {
             // see res/raw/keep_google_sign_in.xml). Say so plainly; the file name means nothing to listeners.
             val clientId =
                 webClientId(activity)
-                    ?: error("Google sign-in isn't available in this version of Shiny. Update Shiny and try again.")
+                    ?: error("Google sign-in isn't available in this version of Sanayu. Update Sanayu and try again.")
             val request =
                 GetCredentialRequest.Builder()
                     .addCredentialOption(GetSignInWithGoogleOption.Builder(clientId).build())

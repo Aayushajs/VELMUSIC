@@ -368,7 +368,7 @@ object AudioExporter {
         if (ReturnCode.isCancel(session.returnCode)) throw CancellationException()
         if (!ReturnCode.isSuccess(session.returnCode) || !output.exists() || output.length() == 0L) {
             Timber.tag(TAG).w("FFmpeg failed (%s): %s", session.returnCode, session.output?.takeLast(2000))
-            throw ExportException("This song couldn't be converted. The file may be damaged or in a format Shiny can't read.")
+            throw ExportException("This song couldn't be converted. The file may be damaged or in a format Sanayu can't read.")
         }
     }
 
@@ -578,7 +578,7 @@ object AudioExporter {
     }
 
     private fun Throwable.asSourceError(): ExportException = when (this) {
-        is SecurityException -> ExportException("Shiny doesn't have permission to read this song any more.")
+        is SecurityException -> ExportException("Sanayu doesn't have permission to read this song any more.")
         is FileNotFoundException -> ExportException(SOURCE_UNAVAILABLE)
         else -> ExportException("This song's file couldn't be read. It may be damaged.")
     }
@@ -592,7 +592,7 @@ object AudioExporter {
     const val MP3_MIME = "audio/mpeg"
     private const val SOURCE_UNAVAILABLE = "This song's file isn't on this device any more."
     private const val NETWORK_UNAVAILABLE = "This song couldn't be downloaded for export. Check your connection and try again."
-    private const val DESTINATION_UNAVAILABLE = "Shiny couldn't save to that location. Choose another one."
+    private const val DESTINATION_UNAVAILABLE = "Sanayu couldn't save to that location. Choose another one."
 }
 
 /**

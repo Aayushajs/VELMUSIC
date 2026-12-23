@@ -38,7 +38,7 @@ internal class ServerSource(private val config: ProviderSettings, directory: Fil
             .joinToString("") { "%02x".format(it) }
         return root.newBuilder().addPathSegments("rest/$method.view")
             .addQueryParameter("u", config.user).addQueryParameter("t", token).addQueryParameter("s", salt)
-            .addQueryParameter("v", "1.16.1").addQueryParameter("c", "Shiny").addQueryParameter("f", "json")
+            .addQueryParameter("v", "1.16.1").addQueryParameter("c", "Sanayu").addQueryParameter("f", "json")
     }
 
     internal fun query(song: MediaMetadata): HttpUrl {

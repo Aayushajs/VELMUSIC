@@ -111,7 +111,7 @@ internal fun QualityDetails(
             QualityValue("File size", android.text.format.Formatter.formatFileSize(service, bytes))
         }
         HorizontalDivider()
-        QualityValue("Shiny DSP", path.effects)
+        QualityValue("Sanayu DSP", path.effects)
         QualityValue("Output", path.output)
         QualityValue("AudioTrack", path.rate)
         if (quality.skippedSources.isNotEmpty()) {

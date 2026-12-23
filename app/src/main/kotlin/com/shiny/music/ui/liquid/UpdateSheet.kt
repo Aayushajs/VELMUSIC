@@ -81,7 +81,7 @@ fun UpdateSheet(
                 Text(stringResource(R.string.update_available_title), style = LiquidTypography.title2, color = colors.label)
                 if (version.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
-                    Text("Shiny $version", style = LiquidTypography.subheadline, color = colors.secondaryLabel)
+                    Text("Sanayu $version", style = LiquidTypography.subheadline, color = colors.secondaryLabel)
                 }
                 if (!description.isNullOrBlank()) {
                     Spacer(Modifier.height(14.dp))

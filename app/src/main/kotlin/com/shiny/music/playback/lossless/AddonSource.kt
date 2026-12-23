@@ -127,7 +127,7 @@ internal fun parseAddonManifest(root: JsonObject, fallbackHost: String): AddonMa
         } == true
     }
     if (modulePack) {
-        throw IOException("This manifest is a JavaScript module pack, not an HTTP search/stream addon. Shiny doesn’t run remote JS plugins.")
+        throw IOException("This manifest is a JavaScript module pack, not an HTTP search/stream addon. Sanayu doesn’t run remote JS plugins.")
     }
     val rawId = root.string("id").trim().ifBlank { fallbackHost }
     val id = rawId.replace(Regex("""[^A-Za-z0-9._-]"""), "-").take(64).ifBlank { "addon" }

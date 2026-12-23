@@ -52,7 +52,7 @@ class CrashHandler private constructor(
         }.toString()
 
         return buildString {
-            appendLine("Shiny Crash Report")
+            appendLine("Sanayu Crash Report")
             appendLine("=".repeat(50))
             appendLine()
             appendLine("Manufacturer: ${Build.MANUFACTURER}")

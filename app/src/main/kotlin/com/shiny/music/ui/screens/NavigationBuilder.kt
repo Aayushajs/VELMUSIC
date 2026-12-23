@@ -57,6 +57,8 @@ import com.shiny.music.ui.screens.equalizer.axion.AxionEqScreen
 import com.shiny.music.ui.screens.ambient.AmbientModeScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
+private val ReelsKindRoutes = com.shiny.music.reels.ReelsKind.entries
+
 fun NavGraphBuilder.navigationBuilder(
     navController: NavHostController,
     scrollBehavior: TopAppBarScrollBehavior,
@@ -124,7 +126,7 @@ fun NavGraphBuilder.navigationBuilder(
     // Listen Together: its own tab (no back button) or pushed from Library, Now Playing,
     // Settings or an invite (with one).
     screen(Screens.ListenTogether.route) {
-        val (togetherNotTab) = rememberPreference(com.shiny.music.constants.ListenTogetherInTopBarKey, true)
+        val (togetherNotTab) = rememberPreference(com.shiny.music.constants.ListenTogetherInTopBarKey, false)
         com.shiny.music.ui.liquid.together.TogetherScreen(navController, showBack = togetherNotTab)
     }
 
@@ -134,6 +136,14 @@ fun NavGraphBuilder.navigationBuilder(
 
     screen("listen_together_from_topbar") {
         com.shiny.music.ui.liquid.together.TogetherScreen(navController, showBack = true)
+    }
+
+    ReelsKindRoutes.forEach { kind ->
+        screen("reels/${kind.name}") { com.shiny.music.reels.ReelsScreen(navController, kind) }
+    }
+
+    screen("partner") {
+        com.shiny.music.partner.PartnerScreen(navController)
     }
 
     screen("together/chat") {
@@ -555,7 +565,7 @@ fun NavGraphBuilder.navigationBuilder(
         com.shiny.music.ui.liquid.screens.DiscordSettingsScreen(navController)
     }
 
-    // `add` comes from a profile link (shinymusic.in/u/<username>): offer to add them.
+    // `add` comes from a profile link (/u/<username>): offer to add them.
     screen(
         route = "friends?add={add}",
         arguments = listOf(

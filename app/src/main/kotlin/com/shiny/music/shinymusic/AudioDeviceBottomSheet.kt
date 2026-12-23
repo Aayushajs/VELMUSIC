@@ -673,7 +673,7 @@ private fun DeviceList(
                 NoticeRow(
                     icon = Icons.Filled.Bluetooth,
                     title = "Find nearby devices",
-                    subtitle = "Allow Shiny to find and connect to Bluetooth devices",
+                    subtitle = "Allow Sanayu to find and connect to Bluetooth devices",
                     button = if (canAsk) "Allow" else "Settings",
                     spoken = if (canAsk) "Allow Bluetooth access" else "Open Settings to allow Bluetooth access",
                     tag = AudioDeviceSheetTags.Permission,

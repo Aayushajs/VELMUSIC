@@ -77,13 +77,13 @@ internal fun SongRingtoneSheet(
                 android.widget.Toast.makeText(context, "Ringtone set", android.widget.Toast.LENGTH_SHORT).show()
                 onDone()
             }
-            .onFailure { error = "Shiny couldn't set the ringtone. Try again in system settings." }
+            .onFailure { error = "Sanayu couldn't set the ringtone. Try again in system settings." }
     }
 
     val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val uri = pendingRingtone
         if (uri != null && Settings.System.canWrite(context)) applyRingtone(uri)
-        else error = "Allow Shiny to change system settings to set the ringtone."
+        else error = "Allow Sanayu to change system settings to set the ringtone."
     }
 
     val saveClip: () -> Unit = {

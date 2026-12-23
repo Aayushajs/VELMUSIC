@@ -13,7 +13,7 @@ import com.shiny.music.ui.liquid.appearance.PlayerLook
 import com.shiny.music.utils.PreferencesSnapshot
 
 enum class PlayerStyle(val title: String, val blurb: String) {
-    Shiny("Shiny", "Shiny's own player: the cover, the controls, lyrics and queue a tap away"),
+    Shiny("Sanayu", "Sanayu's own player: the cover, the controls, lyrics and queue a tap away"),
     Turntable("Turntable", "The song on a spinning record; the arm moves across it as it plays"),
     Poster("Poster", "The cover as a great circle, the words sung big underneath"),
     PosterRing("Poster 2", "The cover swung in as a great circle with a seek ring on its rim, the words performed big, the controls in pills"),

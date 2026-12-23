@@ -89,7 +89,7 @@ class AudioscrobblerApi(
             doOutput = true
             connectTimeout = 15_000
             readTimeout = 30_000
-            setRequestProperty("User-Agent", "Shiny")
+            setRequestProperty("User-Agent", "Sanayu")
             setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         }
         conn.outputStream.use { it.write(body.toByteArray()) }

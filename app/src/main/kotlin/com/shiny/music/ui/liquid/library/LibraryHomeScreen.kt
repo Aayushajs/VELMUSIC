@@ -243,7 +243,7 @@ private fun LazyListScope.allTab(
         val pins by viewModel.pins.collectAsState()
         val albumCount by viewModel.albumCount.collectAsState()
         val artistCount by viewModel.artistCount.collectAsState()
-        val together by rememberPreference(ListenTogetherInTopBarKey, defaultValue = true)
+        val together by rememberPreference(ListenTogetherInTopBarKey, defaultValue = false)
         val empty = songCount == 0 && albumCount == 0 && artistCount == 0 && counts.playlists == 0 && counts.liked == 0 && pins.isEmpty()
 
         Column {

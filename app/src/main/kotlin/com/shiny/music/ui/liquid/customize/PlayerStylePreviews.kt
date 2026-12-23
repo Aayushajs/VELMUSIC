@@ -116,7 +116,7 @@ internal fun rememberCustomisePreviewSong(): StyleSong {
     val fallbackMetadata = remember {
         MediaMetadata(
             id = "customise_preview_track",
-            title = "Shiny Music",
+            title = "Sanayu",
             artists = listOf(MediaMetadata.Artist(id = null, name = "Now Playing")),
             duration = (FallbackDurationMs / 1000L).toInt(),
             thumbnailUrl = null,

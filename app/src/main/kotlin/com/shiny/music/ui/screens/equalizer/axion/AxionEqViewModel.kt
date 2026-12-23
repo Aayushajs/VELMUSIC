@@ -70,7 +70,7 @@ class AxionEqViewModel @Inject constructor(
             }.apply()
             viewModelScope.launch {
                 val wasActive = eqProfileRepository.getActiveProfile()?.id == old.id
-                eqProfileRepository.saveProfile(old.copy(id = WORKING_PROFILE_ID, name = "Shiny Tuning"))
+                eqProfileRepository.saveProfile(old.copy(id = WORKING_PROFILE_ID, name = "Sanayu Tuning"))
                 if (wasActive) eqProfileRepository.setActiveProfile(WORKING_PROFILE_ID)
                 eqProfileRepository.deleteProfile(old.id)
             }
@@ -181,7 +181,7 @@ class AxionEqViewModel @Inject constructor(
             
             val profile = SavedEQProfile(
                 id = WORKING_PROFILE_ID,
-                name = "Shiny Tuning",
+                name = "Sanayu Tuning",
                 deviceModel = "Equalizer",
                 bands = bands,
                 preamp = _preamp.value.toDouble(),

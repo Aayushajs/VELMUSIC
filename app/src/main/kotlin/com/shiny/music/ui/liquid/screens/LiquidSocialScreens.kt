@@ -1122,5 +1122,5 @@ private fun shareText(context: Context, text: String) {
 }
 
 private fun copyText(context: Context, text: String) {
-    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Shiny", text))
+    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Sanayu", text))
 }

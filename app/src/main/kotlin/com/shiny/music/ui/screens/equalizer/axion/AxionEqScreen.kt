@@ -80,7 +80,7 @@ fun AxionEqScreen(
             // default, and off again each time Shiny starts (see SoundFxEngine.enabled).
             com.shiny.music.ui.liquid.settings.SettingsSection(
                 footer = if (enabled) {
-                    "Turns itself off the next time Shiny opens."
+                    "Turns itself off the next time Sanayu opens."
                 } else {
                     "Off: songs play as they are. Turn it on, or change anything below, to hear it."
                 },

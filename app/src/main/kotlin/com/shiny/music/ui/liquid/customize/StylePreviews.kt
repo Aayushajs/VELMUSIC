@@ -66,7 +66,7 @@ import com.shiny.music.ui.liquid.glassPressScale
 import com.shiny.music.ui.liquid.rememberGlassPress
 
 internal val LocalPreviewArtwork = compositionLocalOf<String?> { null }
-internal val LocalPreviewTitle = compositionLocalOf { "Shiny Music" }
+internal val LocalPreviewTitle = compositionLocalOf { "Sanayu" }
 internal val LocalPreviewArtist = compositionLocalOf { "" }
 
 private val FrameShape = RoundedCornerShape(16.dp)
@@ -284,7 +284,7 @@ private fun <T> StyleTile(
 @Composable
 internal fun PlaylistStylePreview(style: PlaylistStyle) {
     val title = LocalPreviewTitle.current
-    val artist = LocalPreviewArtist.current.ifBlank { "Shiny Music" }
+    val artist = LocalPreviewArtist.current.ifBlank { "Sanayu" }
     when (style) {
         PlaylistStyle.Classic -> Column(Modifier.fillMaxSize().background(ArtSoft).padding(top = 16.dp)) {
             Box(
@@ -310,7 +310,7 @@ internal fun PlaylistStylePreview(style: PlaylistStyle) {
             ActionChips(Modifier.padding(start = 9.dp))
             Spacer(Modifier.height(9.dp))
             PreviewSongRow(title, artist)
-            PreviewSongRow("A song for the drive", "Shiny Music")
+            PreviewSongRow("A song for the drive", "Sanayu")
         }
         PlaylistStyle.Minimal -> Column(
             Modifier
@@ -323,7 +323,7 @@ internal fun PlaylistStylePreview(style: PlaylistStyle) {
             ActionChips(Modifier.padding(start = 9.dp))
             Spacer(Modifier.height(10.dp))
             PreviewSongRow(title, artist)
-            PreviewSongRow("A song for the drive", "Shiny Music")
+            PreviewSongRow("A song for the drive", "Sanayu")
         }
     }
 }
@@ -391,7 +391,7 @@ internal fun BlurPreview(on: Boolean, progressive: Boolean, strength: Float, tit
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(9.dp))) { PreviewArtwork(Modifier.fillMaxSize()) }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(artist.ifBlank { "Shiny Music" }, color = Color.White.copy(alpha = 0.74f), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(artist.ifBlank { "Sanayu" }, color = Color.White.copy(alpha = 0.74f), fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.weight(1f))
             Text("â…¡", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)

@@ -42,7 +42,7 @@ internal fun rememberHomePreviewTracks(): List<MediaMetadata> {
             addAll(library.map { it.toMediaMetadata() })
         }.distinctBy { it.id }.take(8)
         tracks.map { if (it.thumbnailUrl.isNullOrBlank()) it.copy(thumbnailUrl = fallback) else it }.ifEmpty {
-            listOf(MediaMetadata("preview", "Shiny Music", emptyList(), 0, thumbnailUrl = fallback))
+            listOf(MediaMetadata("preview", "Sanayu", emptyList(), 0, thumbnailUrl = fallback))
         }
     }
 }

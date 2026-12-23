@@ -10,5 +10,5 @@ object GoogleSignIn {
     fun isConfigured(context: Context): Boolean = false
 
     suspend fun requestIdToken(activity: Activity): Result<String> =
-        Result.failure(UnsupportedOperationException("Sign in with Google needs the Play Store version of Shiny."))
+        Result.failure(UnsupportedOperationException("Sign in with Google needs the Play Store version of Sanayu."))
 }

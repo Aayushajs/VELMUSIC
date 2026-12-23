@@ -86,7 +86,7 @@ object ShazamNotificationHelper {
                 .setVibrate(longArrayOf(0, 250, 100, 250))
                 .addAction(
                     0,
-                    "▶ Listen on Shiny",
+                    "▶ Listen on Sanayu",
                     playPendingIntent
                 )
                 .addAction(
@@ -106,7 +106,7 @@ object ShazamNotificationHelper {
             } else {
                 builder.setStyle(
                     NotificationCompat.BigTextStyle()
-                        .bigText("$artistAndAlbum\nTap to listen on Shiny.")
+                        .bigText("$artistAndAlbum\nTap to listen on Sanayu.")
                 )
             }
 
