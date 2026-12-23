@@ -4,13 +4,13 @@ export function invitePage(code, preview, origin, env) {
   const host = preview?.host;
   const playing = preview?.playing;
   const title = preview
-    ? host ? `Listen with ${host} on Shiny` : "You're invited to listen together on Shiny"
+    ? host ? `Listen with ${host} on Sanayu` : "You're invited to listen together on Sanayu"
     : "This session has ended";
   const description = preview
     ? playing ? `Now playing ${playing.title}${playing.artist ? ` · ${playing.artist}` : ""}` : "Join the session and hear the same song at the same moment."
     : "Ask whoever invited you for a new code.";
   const appLink = `shinymusic://listen?code=${code}`;
-  const intentLink = `intent://listen?code=${code}#Intent;scheme=shinymusic;S.browser_fallback_url=${encodeURIComponent(env.APP_DOWNLOAD_URL)};end`;
+  const intentLink = `intent://listen?code=${code}#Intent;scheme=shinymusic;${env.APP_DOWNLOAD_URL ? `S.browser_fallback_url=${encodeURIComponent(env.APP_DOWNLOAD_URL)};` : ""}end`;
   const art = playing?.thumbnail ? `<img class="art" src="${escapeHtml(playing.thumbnail)}" alt="">` : `<div class="art empty">♪</div>`;
   const listeners = preview?.listeners ?? 0;
 
@@ -46,17 +46,17 @@ ${playing?.thumbnail ? `<meta property="og:image" content="${escapeHtml(playing.
 </head>
 <body>
 <main>
-  <p class="eyebrow">Shiny Together</p>
+  <p class="eyebrow">Sanayu Together</p>
   ${preview ? art : ""}
   <h1>${escapeHtml(title)}</h1>
   <p class="sub">${escapeHtml(description)}</p>
   ${preview && listeners ? `<p class="sub">${listeners} listening now</p>` : ""}
   ${preview ? `<div class="code">${escapeHtml(code)}</div>` : ""}
   <div class="actions">
-    ${preview ? `<a class="btn primary" id="open" href="${escapeHtml(appLink)}">Join in Shiny</a>` : ""}
-    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Shiny for Android</a>
+    ${preview ? `<a class="btn primary" id="open" href="${escapeHtml(appLink)}">Join in Sanayu</a>` : ""}
+    ${env.APP_DOWNLOAD_URL ? `<a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Sanayu for Android</a>` : ""}
   </div>
-  ${preview ? `<p class="muted">Already in Shiny? Open Listen Together and enter the code.</p>` : ""}
+  ${preview ? `<p class="muted">Already in Sanayu? Open Listen Together and enter the code.</p>` : ""}
 </main>
 <script>
   // Android browsers open the app from an intent link and fall back to the download page.
@@ -68,10 +68,10 @@ ${playing?.thumbnail ? `<meta property="og:image" content="${escapeHtml(playing.
 }
 
 export function homePage(env) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shiny Together</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sanayu Together</title>
 <link rel="preconnect" href="https://github.com"><link rel="preconnect" href="https://release-assets.githubusercontent.com">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#fff;font:17px/1.4 -apple-system,"Inter","Segoe UI",Roboto,sans-serif;text-align:center}a{color:#ff375f}</style></head>
-<body><main><h1>Shiny Together</h1><p>Group listening for <a href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Shiny</a>.</p></main></body></html>`;
+<body><main><h1>Sanayu Together</h1><p>Group listening for Sanayu.</p></main></body></html>`;
 }
 
 function escapeHtml(value) {
