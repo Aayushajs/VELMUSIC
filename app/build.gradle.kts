@@ -42,7 +42,7 @@ android {
 
 
     defaultConfig {
-        applicationId = "com.shiny.music"
+        applicationId = "com.sanayu.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 163
@@ -65,6 +65,14 @@ android {
         // gradle.properties once it is deployed; users can also override it in Settings.
         val togetherUrl = (project.findProperty("shiny.together.url") as String?).orEmpty().trimEnd('/')
         buildConfigField("String", "TOGETHER_SERVER_URL", "\"$togetherUrl\"")
+
+        // The accounts, friends and shared-playlist server (server/src). Empty: those features are off.
+        val socialUrl = (project.findProperty("shiny.social.url") as String?).orEmpty().trimEnd('/')
+        buildConfigField("String", "SOCIAL_SERVER_URL", "\"$socialUrl\"")
+
+        // GitHub "owner/repo" whose releases this app updates from. Empty: it never checks.
+        val updateRepository = (project.findProperty("shiny.updateRepository") as String?).orEmpty().trim()
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"$updateRepository\"")
 
         // Shown in Settings > About, so a user can find the source of exactly this build.
         buildConfigField("String", "SOURCE_CODE_URL", "\"$sourceCodeUrl\"")
@@ -234,11 +242,11 @@ val measureSuffix = providers.gradleProperty("shiny.measure.suffix").orNull
 androidComponents {
     onVariants(selector().withBuildType("benchmarkRelease")) { variant ->
         variant.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
-        measureSuffix?.let { variant.applicationId.set("com.shiny.music$it") }
+        measureSuffix?.let { variant.applicationId.set("com.sanayu.app$it") }
     }
     onVariants(selector().withBuildType("nonMinifiedRelease")) { variant ->
         variant.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
-        measureSuffix?.let { variant.applicationId.set("com.shiny.music$it") }
+        measureSuffix?.let { variant.applicationId.set("com.sanayu.app$it") }
     }
 }
 
@@ -335,6 +343,8 @@ dependencies {
     "gmsImplementation"(platform(libs.firebase.bom))
     "gmsImplementation"(libs.firebase.analytics)
     "gmsImplementation"(libs.firebase.crashlytics)
+    // "Your partner is listening" (partner/PartnerPush.kt in the gms source set)
+    "gmsImplementation"(libs.firebase.messaging)
 
     // Sign in with Google for Shiny social (social/GoogleSignIn.kt in the gms source set)
     "gmsImplementation"(libs.credentials)
