@@ -36,7 +36,7 @@ A free Android music player (Kotlin, Jetpack Compose) that plays the YouTube Mus
 | `:lyrics-unison` | `lyrics/unison/` | Shared lyrics utilities |
 | `:baselineprofile` | `baselineprofile/` | Baseline profile generation |
 
-Outside Gradle: `server/` is the Cloudflare Worker behind Listen Together, Shiny Social, shared links and shinymusic.in (`server/together/PROTOCOL.md` describes the session protocol).
+Outside Gradle: `server/` is the Cloudflare Worker behind Listen Together, Shiny Social, shared links and partner notifications (`server/together/PROTOCOL.md` describes the session protocol).
 
 Inside `app/src/main/kotlin/com/shiny/music/`:
 

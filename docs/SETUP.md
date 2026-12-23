@@ -11,8 +11,8 @@ Everything needed to get from a fresh clone to an APK on your phone.
 ## 1. Get the code
 
 ```bash
-git clone https://github.com/lastdaytheOG/Shiny.git
-cd Shiny
+git clone https://github.com/Aayushajs/VELMUSIC.git
+cd VELMUSIC
 ```
 
 ## 2. Point Gradle at the SDK

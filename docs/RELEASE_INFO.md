@@ -1,6 +1,6 @@
 # Shiny release notes
 
-The same notes appear in the app under *Settings → About → What's New*. APKs are on the [Releases](https://github.com/lastdaytheOG/Shiny/releases) page.
+The same notes appear in the app under *Settings → About → What's New*. APKs are on the [Releases](https://github.com/Aayushajs/VELMUSIC/releases) page.
 
 ## 1.3.3
 

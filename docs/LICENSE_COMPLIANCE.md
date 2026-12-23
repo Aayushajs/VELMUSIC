@@ -1,5 +1,8 @@
 # Licence compliance
 
+> This record was written for Shiny, the project Sanayu is based on, and describes it as of October 2026.
+> The obligations carry over to Sanayu. `NOTICE` records what Sanayu changed.
+
 How Shiny meets the licences of the code it contains, what was checked, and what is still open.
 Last reviewed 4 October 2026.
 
@@ -163,7 +166,7 @@ Files without an upstream notice: Shiny's changes are recorded and dated by the 
 ## 10. Needs legal/provenance review
 
 1. **Corresponding Source is not public yet.** The repository is private and has no releases,
-   while `shinymusic.in/download` redirects to its releases page. Until the source of a given APK
+   while its download page redirects to its releases page. Until the source of a given APK
    is publicly available, that APK should not be handed out. A private repository does not
    provide source to the people who receive the APK.
 2. **Uncommitted work.** `NOTICE`, `licenses/`, this file and several hundred other changes are

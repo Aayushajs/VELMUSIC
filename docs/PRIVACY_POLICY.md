@@ -98,4 +98,4 @@ When this page changes, the date at the top changes with it, and the history is 
 
 ## Contact
 
-[hello@shinymusic.in](mailto:hello@shinymusic.in), or an [issue on GitHub](https://github.com/lastdaytheOG/Shiny/issues).
+An [issue on GitHub](https://github.com/Aayushajs/VELMUSIC/issues).
