@@ -42,6 +42,7 @@ data class PlaybackSnapshot(
 class SocialPresencePublisher @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: SocialRepository,
+    private val partner: com.shiny.music.partner.PartnerPresence,
 ) {
     private var scope: CoroutineScope? = null
     private var sample: (() -> PlaybackSnapshot?)? = null
@@ -56,6 +57,7 @@ class SocialPresencePublisher @Inject constructor(
         detach(clear = false)
         ClearPresenceWorker.cancel(context)
         this.sample = sample
+        partner.attach(sample)
         val newScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         scope = newScope
         // Signing in or out, the share mode and a private session all change what may be shared.
@@ -68,6 +70,7 @@ class SocialPresencePublisher @Inject constructor(
 
     /** Call when the song, play state or position jumps. */
     fun notifyChanged() {
+        partner.notifyChanged(private = repository.privateSession.value)
         val scope = scope ?: return
         sendJob?.cancel()
         sendJob = scope.launch {
@@ -78,6 +81,7 @@ class SocialPresencePublisher @Inject constructor(
 
     /** Stops publishing; with [clear], also removes the song from the server (the service is ending). */
     fun detach(clear: Boolean = true) {
+        partner.detach()
         scope?.cancel()
         scope = null
         sample = null

@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -77,6 +78,7 @@ import kotlin.math.abs
 @Singleton
 class TogetherSession @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val partners: com.shiny.music.partner.PartnerRepository,
 ) : PlaybackGate {
 
     enum class Phase { Idle, Starting, Joining, Waiting, Live }
@@ -211,8 +213,9 @@ class TogetherSession @Inject constructor(
             .trim()
             .ifEmpty { defaultName() }
 
-    /** Invites live on Shiny's site (shinymusic.in/j/CODE), whichever server runs the session. */
-    fun inviteUrl(code: String): String = com.shiny.music.social.ShinyLinks.room(code)
+    /** The invite page is served by the server that runs the session. */
+    fun inviteUrl(code: String): String =
+        TogetherServer.base(context)?.let { TogetherServer.inviteUrl(it, code) } ?: com.shiny.music.social.ShinyLinks.room(code)
 
     /** Starts a session with whatever is playing now. */
     fun start() {
@@ -721,9 +724,19 @@ class TogetherSession @Inject constructor(
         }
         saveResume()
         val st = _state.value
+        if (firstWelcome && st.isHost && room.members.size == 1) invitePartner(room.code)
         if (st.isHost) becomeHost(announce = !firstWelcome && !wasHost)
         else becomeGuest()
         if (st.isHost) st.room?.requests?.forEach { notifications.showRequest(it.id, it.name) }
+    }
+
+    /** A linked partner is asked in by notification and doesn't have to knock: the room only holds two. */
+    private fun invitePartner(code: String) {
+        scope.launch {
+            if (!partners.partner.first().joined || _state.value.code != code) return@launch
+            updateSettings(approval = "open")
+            partners.invite(code)
+        }
     }
 
     private fun onRoom(body: JsonObject) {

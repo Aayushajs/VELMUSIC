@@ -60,6 +60,9 @@ class App : Application(), SingletonImageLoader.Factory {
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
+    @Inject
+    lateinit var partnerRepository: dagger.Lazy<com.shiny.music.partner.PartnerRepository>
+
     override fun startForegroundService(service: Intent): android.content.ComponentName? {
         return try {
             super.startForegroundService(service)
@@ -123,6 +126,7 @@ class App : Application(), SingletonImageLoader.Factory {
         // milliseconds before it lands is only logged, as before.
         applicationScope.launch(Dispatchers.IO) {
             com.shiny.music.telemetry.Telemetry.install(this@App)
+            com.shiny.music.partner.PartnerPush.register(this@App, partnerRepository.get())
         }
 
         applicationScope.launch(Dispatchers.IO) {
