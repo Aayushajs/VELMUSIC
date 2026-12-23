@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Songs people use in Reels, gathered from public playlists in the catalogue. -->
+<resources>
+    <string name="reels_title">Viral on Reels</string>
+    <string name="reels_all">Reels</string>
+    <string name="reels_hindi">Hindi</string>
+    <string name="reels_punjabi">Punjabi</string>
+    <string name="reels_love">Love</string>
+    <string name="reels_sad">Sad</string>
+    <string name="reels_english">English</string>
+    <string name="reels_lofi">Lofi</string>
+    <string name="reels_haryanvi">Haryanvi</string>
+    <string name="reels_bhojpuri">Bhojpuri</string>
+    <string name="reels_tamil">Tamil</string>
+    <string name="reels_telugu">Telugu</string>
+    <string name="reels_marathi">Marathi</string>
+    <string name="reels_gujarati">Gujarati</string>
+    <string name="reels_bengali">Bengali</string>
+    <string name="reels_malayalam">Malayalam</string>
+    <string name="reels_kannada">Kannada</string>
+    <string name="reels_rap">Rap</string>
+    <string name="reels_remix">Remix</string>
+    <string name="reels_devotional">Devotional</string>
+    <string name="reels_kpop">K-pop</string>
+    <string name="reels_oldies">Old is Gold</string>
+    <string name="reels_party">Party</string>
+    <string name="reels_playlists">Playlists</string>
+    <string name="reels_unavailable">Couldn\'t load these songs</string>
+    <string name="reels_identify">Heard it in a Reel? Find the song</string>
+    <string name="home_good_morning">Good morning</string>
+    <string name="home_good_afternoon">Good afternoon</string>
+    <string name="home_good_evening">Good evening</string>
+</resources>
