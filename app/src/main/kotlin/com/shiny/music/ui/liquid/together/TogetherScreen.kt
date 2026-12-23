@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -249,6 +250,22 @@ private fun Lobby(
                     tone = ButtonTone.Tinted,
                     height = 52.dp,
                     onClick = { joining = !joining },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        item(key = "partner") {
+            val partner = androidx.hilt.navigation.compose.hiltViewModel<com.shiny.music.partner.PartnerViewModel>()
+                .partner.collectAsState().value
+            Column(Modifier.padding(horizontal = PageMargin).padding(top = 10.dp)) {
+                LiquidButton(
+                    text = partner?.name?.let { "${stringResource(R.string.partner_title)} · $it" }
+                        ?: stringResource(R.string.partner_row_unpaired),
+                    icon = Icons.Rounded.Favorite,
+                    tone = ButtonTone.Tinted,
+                    height = 52.dp,
+                    onClick = { navController.navigate("partner") },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
