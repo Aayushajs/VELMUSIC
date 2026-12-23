@@ -808,7 +808,7 @@ class MainActivity : ComponentActivity() {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val (previousTab, setPreviousTab) = rememberSaveable { mutableStateOf("home") }
 
-                val (listenTogetherInTopBar) = rememberPreference(ListenTogetherInTopBarKey, defaultValue = true)
+                val (listenTogetherInTopBar) = rememberPreference(ListenTogetherInTopBarKey, defaultValue = false)
                 val navigationItems = remember(listenTogetherInTopBar) { 
                     if (listenTogetherInTopBar) {
                         Screens.MainScreens.filter { it != Screens.ListenTogether }
@@ -1233,6 +1233,14 @@ class MainActivity : ComponentActivity() {
                                                     Unit
                                                 }
                                             } else null
+                                            val chromeInk = com.shiny.music.ui.liquid.Liquid.colors.background
+                                            val chromeScrim = remember(chromeInk) {
+                                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                    0f to chromeInk.copy(alpha = 0f),
+                                                    0.42f to chromeInk.copy(alpha = 0.9f),
+                                                    1f to chromeInk,
+                                                )
+                                            }
                                             LiquidTabBar(
                                                 tabs = liquidTabs,
                                                 selectedRoute = matchedRoute ?: lastTabRoute,
@@ -1255,14 +1263,14 @@ class MainActivity : ComponentActivity() {
                                                 onAccessoryClick = { playerBottomSheetState.expandSoft() },
                                                 modifier = Modifier
                                                     .align(Alignment.BottomCenter)
-                                                    .padding(horizontal = 14.dp)
-                                                    .padding(bottom = bottomInset + LiquidChromeBottomMargin)
                                                     .graphicsLayer {
 
                                                         val p = playerBottomSheetState.progress.coerceIn(0f, 1f)
                                                         translationY = p * (size.height + (bottomInset + LiquidChromeBottomMargin).toPx())
                                                         alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
-                                                    },
+                                                    }
+                                                    .background(chromeScrim)
+                                                    .padding(bottom = bottomInset + LiquidChromeBottomMargin),
                                             )
 
                                             LiquidPlayerSheet(
@@ -1603,7 +1611,7 @@ class MainActivity : ComponentActivity() {
             else -> {
                 val videoId = when {
                     path == "watch" -> uri.getQueryParameter("v")
-                    uri.host == "youtu.be" || uri.host == "share.shinymusic.in" -> uri.pathSegments.firstOrNull()
+                    uri.host == "youtu.be" -> uri.pathSegments.firstOrNull()
                     else -> null
                 }.linkId()
 

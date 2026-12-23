@@ -9,7 +9,7 @@ import com.shiny.music.ui.liquid.LiquidIcons
 import com.shiny.music.ui.screens.Screens
 
 /** Gap between the bottom of the chrome and the system navigation bar. */
-val LiquidChromeBottomMargin = 6.dp
+val LiquidChromeBottomMargin = 0.dp
 
 /** The glyph each top-level destination wears in the tab bar. */
 fun liquidTabIcon(screen: Screens): ImageVector = when (screen) {

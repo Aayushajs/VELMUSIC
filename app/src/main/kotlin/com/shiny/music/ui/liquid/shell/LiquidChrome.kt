@@ -101,9 +101,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-val TabBarHeight = 62.dp
-val AccessoryHeight = 54.dp
-val ChromeGap = 8.dp
+val TabBarHeight = 60.dp
+val AccessoryHeight = 58.dp
+val ChromeGap = 4.dp
+private val AccessoryInset = 8.dp
 private val TabLabelGap = 2.dp
 
 @Immutable
@@ -169,8 +170,9 @@ fun rememberLiquidChromeState(): LiquidChromeState {
 }
 
 /**
- * The floating chrome: tab capsule, search button and the mini player accessory, all
- * Liquid Glass over [backdrop] (the NavHost's recorded content).
+ * The bar along the bottom: every destination, search included, side by side on a scrim that
+ * lets the page fade out beneath it, with the mini player card resting on top. It stays put
+ * while the page scrolls.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -212,7 +214,7 @@ fun LiquidTabBar(
                         indicatorDragDelta = indicatorDragDelta,
                         indicatorDragEnd = indicatorDragEnd,
                         indicatorDragCancel = indicatorDragCancel,
-                        collapse = { chromeState.progress },
+                        collapse = { 0f },
                         expandedWidth = { expandedTabsWidth[0] },
                         onTabClick = { tab, reselect ->
                             chromeState.expand()
@@ -237,7 +239,7 @@ fun LiquidTabBar(
                 ) {
                     MiniPlayerAccessory(
                         onClick = onAccessoryClick,
-                        compact = { if (showTabs) chromeState.progress else 0f },
+                        compact = { 0f },
                     )
                 }
             },
@@ -247,22 +249,23 @@ fun LiquidTabBar(
             val accH = AccessoryHeight.roundToPx()
             val gap = ChromeGap.roundToPx()
             val orb = tabH
-            val c = if (showTabs) chromeState.progress else 0f
+            val c = 0f
 
             val tabsM = measurables.firstOrNull { it.layoutId == "tabs" }
             val searchM = measurables.firstOrNull { it.layoutId == "search" }
             val accM = measurables.firstOrNull { it.layoutId == "accessory" }
 
-            val searchWidth = if (searchM != null) orb + gap else 0
+            val searchWidth = if (searchM != null) width / (tabs.size + 1) else 0
+            val accInset = AccessoryInset.roundToPx()
             val tabsFull = width - searchWidth
             expandedTabsWidth[0] = tabsFull
             val tabsWidth = lerp(tabsFull.toFloat(), orb.toFloat(), c).roundToInt()
             val tabsP = tabsM?.measure(Constraints.fixed(tabsWidth.coerceAtLeast(orb), tabH))
-            val searchP = searchM?.measure(Constraints.fixed(orb, orb))
+            val searchP = searchM?.measure(Constraints.fixed(searchWidth, tabH))
 
-            val accExpandedW = width
+            val accExpandedW = width - accInset * 2
             val accCollapsedW = (width - (orb + gap) - searchWidth).coerceAtLeast(orb)
-            val accW = if (showTabs) lerp(accExpandedW.toFloat(), accCollapsedW.toFloat(), c).roundToInt() else width
+            val accW = if (showTabs) lerp(accExpandedW.toFloat(), accCollapsedW.toFloat(), c).roundToInt() else accExpandedW
             val accHeightNow = if (showTabs) lerp(accH.toFloat(), tabH.toFloat(), c).roundToInt() else accH
             val accP = accM?.measure(Constraints.fixed(accW, accHeightNow))
 
@@ -278,10 +281,10 @@ fun LiquidTabBar(
             layout(width, totalH) {
                 val tabsY = totalH - tabH
                 tabsP?.placeRelative(0, tabsY)
-                searchP?.placeRelative(width - orb, tabsY)
+                searchP?.placeRelative(width - searchWidth, tabsY)
                 if (accP != null) {
                     if (hasTabs) {
-                        val expandedX = 0f
+                        val expandedX = accInset.toFloat()
                         val collapsedX = (orb + gap).toFloat()
                         val x = lerp(expandedX, collapsedX, c).roundToInt()
                         val expandedY = 0f
@@ -289,7 +292,7 @@ fun LiquidTabBar(
                         val y = lerp(expandedY, collapsedY, c).roundToInt()
                         accP.placeRelative(x, y)
                     } else {
-                        accP.placeRelative(0, 0)
+                        accP.placeRelative(accInset, 0)
                     }
                 }
             }
@@ -322,14 +325,13 @@ private fun TabCapsule(
     }
     val outer = remember { MutableInteractionSource() }
     val press = rememberGlassPress(outer)
-    val lozenge = if (colors.isDark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.07f)
+    val lozenge = Color.Transparent
     val indicatorWidthPx = remember { IntArray(1) }
     val indicatorInteraction = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
-            .glassPressScale(press, 0.03f)
-            .liquidGlass(CircleShape, GlassKind.Regular, pressProgress = { press.value }),
+            .glassPressScale(press, 0.03f),
     ) {
         // The tabs are always laid out at the bar's full width and slid so the selected
         // one is centred as the capsule shrinks to a single button — the capsule's clip
@@ -379,7 +381,7 @@ private fun TabCapsule(
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.label,
-                                tint = if (selected) colors.accent else colors.label,
+                                tint = if (selected) colors.accent else colors.secondaryLabel,
                                 modifier = Modifier
                                     .size(25.dp)
                                     .graphicsLayer {
@@ -390,7 +392,7 @@ private fun TabCapsule(
                             Text(
                                 text = tab.label,
                                 style = LiquidTypography.tabLabel,
-                                color = if (selected) colors.accent else colors.label,
+                                color = if (selected) colors.accent else colors.secondaryLabel,
                                 maxLines = 1,
                                 modifier = Modifier.graphicsLayer {
                                     alpha = (1f - collapse() * 2.5f).coerceIn(0f, 1f)
@@ -492,19 +494,18 @@ private fun SearchOrb(
         modifier = modifier
             .onGloballyPositioned { origin[0] = it.boundsInWindow() }
             .glassPressScale(press)
-            .liquidGlass(CircleShape, GlassKind.Regular, pressProgress = { press.value })
             .combinedClickable(interactionSource = interaction, indication = null, onClick = {
                 if (!selected) flight?.start("search", Unit, origin[0], SearchFlight.Target.Field)
                 onClick()
             }),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            Icons.Rounded.Search,
-            contentDescription = stringResource(R.string.search),
-            tint = if (selected) colors.accent else colors.label,
-            modifier = Modifier.size(27.dp),
-        )
+        val tint = if (selected) colors.accent else colors.secondaryLabel
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Rounded.Search, contentDescription = null, tint = tint, modifier = Modifier.size(25.dp))
+            Spacer(Modifier.height(TabLabelGap))
+            Text(stringResource(R.string.search), style = LiquidTypography.tabLabel, color = tint, maxLines = 1)
+        }
     }
 }
 
@@ -563,12 +564,19 @@ fun MiniPlayerAccessory(
     val nextVisible by remember { androidx.compose.runtime.derivedStateOf { currentCompact() < 0.625f } }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
+    // The card wears the cover's own colour, kept dark or pale enough for the label to read.
+    val tones = com.shiny.music.ui.liquid.rememberArtworkTones(
+        metadata?.thumbnailUrl?.resize(120, 120),
+        com.shiny.music.ui.liquid.ArtworkTones(colors.tertiaryBackground, colors.tertiaryBackground),
+    )
+    val card = androidx.compose.ui.graphics.lerp(tones.vivid, if (colors.isDark) Color(0xFF161616) else Color.White, if (colors.isDark) 0.62f else 0.78f)
     Box(
         modifier = modifier
             .glassPressScale(press, 0.025f)
-            .liquidGlass(CircleShape, GlassKind.Regular, pressProgress = { press.value })
+            .clip(RoundedCornerShape(10.dp))
+            .drawBehind { drawRect(card) }
             .drawBehind {
-                val inset = size.height * 0.5f
+                val inset = 8.dp.toPx()
                 val width = (size.width - 2f * inset).coerceAtLeast(0f)
                 val y = size.height - 1.5.dp.toPx()
                 drawLine(colors.label.copy(alpha = 0.12f), Offset(inset, y), Offset(inset + width, y), 1.5.dp.toPx())
