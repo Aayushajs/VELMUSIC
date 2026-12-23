@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partner_channel">पार्टनर</string>
+    <string name="partner_playing_title">%1$s गाना सुन रहे हैं ❤️</string>
+    <string name="partner_play_too">मैं भी सुनूँ</string>
+    <string name="partner_invite_title">%1$s आपके साथ सुनना चाहते हैं ❤️</string>
+    <string name="partner_invite_text">जुड़ने के लिए टैप करें और साथ में सुनें</string>
+    <string name="partner_join">साथ सुनें</string>
+</resources>
