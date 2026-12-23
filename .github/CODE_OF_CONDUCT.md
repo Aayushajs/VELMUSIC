@@ -20,7 +20,7 @@ Shiny is a small project, built in spare time by people who like music. These fe
 
 ## When something goes wrong
 
-Write to [hello@shinymusic.in](mailto:hello@shinymusic.in). Reports are read by the maintainer and kept private.
+Report it privately through a [GitHub security advisory](https://github.com/Aayushajs/VELMUSIC/security/advisories/new). Reports are read by the maintainer and kept private.
 
 Depending on how serious it is, the response is a word in private, a warning, a temporary block, or a permanent one. Comments and contributions that break these rules may be edited or removed.
 

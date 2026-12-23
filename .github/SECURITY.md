@@ -4,8 +4,7 @@
 
 Please don't open a public issue for a security problem.
 
-- **Preferred:** [open a private advisory](https://github.com/lastdaytheOG/Shiny/security/advisories/new) on GitHub. Only the maintainer can see it.
-- **Or email:** [security@shinymusic.in](mailto:security@shinymusic.in)
+- **Preferred:** [open a private advisory](https://github.com/Aayushajs/VELMUSIC/security/advisories/new) on GitHub. Only the maintainer can see it.
 
 A useful report says what is affected (the app, the Listen Together and Social servers in `server/`, or the website), how to reproduce it, and what someone could do with it. A proof of concept helps; a fix is welcome but not expected.
 
@@ -16,7 +15,7 @@ You'll get a reply once the report has been read, and credit in the release note
 | | |
 | :-- | :-- |
 | **Supported** | The latest release, and `main` |
-| **In scope** | The Android app, the code in `server/`, shinymusic.in |
+| **In scope** | The Android app, the code in `server/` |
 | **Out of scope** | YouTube, Spotify, Discord and other services Shiny talks to; report those to their owners. Modified or re-signed builds of Shiny |
 
 ## Checking that an APK is genuine

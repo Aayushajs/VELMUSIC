@@ -4,7 +4,7 @@ Thanks for wanting to help. Shiny gets better through bug reports, translations 
 
 ## Ways to help
 
-- **Report a bug.** Use the [bug form](https://github.com/lastdaytheOG/Shiny/issues/new/choose). The steps to reproduce matter most.
+- **Report a bug.** Use the [bug form](https://github.com/Aayushajs/VELMUSIC/issues/new/choose). The steps to reproduce matter most.
 - **Suggest an idea.** Use the idea form, and start from what you were trying to do.
 - **Fix something.** Small, focused pull requests are reviewed fastest.
 - **Report a security problem.** Privately, as described in [SECURITY.md](SECURITY.md).
@@ -16,8 +16,8 @@ For anything larger than a fix, open an issue first. Shiny has a deliberate desi
 You need JDK 21 and the Android SDK. [SETUP.md](../docs/SETUP.md) has the full walkthrough; the short version is:
 
 ```bash
-git clone https://github.com/lastdaytheOG/Shiny.git
-cd Shiny
+git clone https://github.com/Aayushajs/VELMUSIC.git
+cd VELMUSIC
 cp local.properties.template local.properties   # then set sdk.dir
 ./gradlew assembleUniversalFossDebug
 ```
