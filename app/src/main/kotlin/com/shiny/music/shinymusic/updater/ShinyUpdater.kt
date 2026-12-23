@@ -336,7 +336,7 @@ fun UpdateScreen(navController: NavHostController, checkOnOpen: Boolean = false)
                                                 ContextCompat.startActivity(context, installIntent, null)
                                             }
                                         } else {
-                                            val urlToDownload = currentStatus.apkUrl ?: "https://github.com/lastdaytheOG/Shiny/releases/download/${currentStatus.version}/shiny.apk"
+                                            val urlToDownload = currentStatus.apkUrl ?: "https://github.com/${BuildConfig.UPDATE_REPOSITORY}/releases/download/${currentStatus.version}/sanayu.apk"
                                             
                                             val constraints = Constraints.Builder()
                                                 .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -714,9 +714,13 @@ suspend fun checkForUpdate(
     onSuccess: (tag: String, isAvailable: Boolean, changelog: List<ChangelogSection>, size: String, date: String, description: String?, imageUrl: String?, apkUrl: String?) -> Unit,
     onError: () -> Unit,
 ) {
+    if (BuildConfig.UPDATE_REPOSITORY.isEmpty()) {
+        withContext(Dispatchers.IO) { onSuccess(BuildConfig.VERSION_NAME, false, emptyList(), "", "", null, null, null) }
+        return
+    }
     withContext(Dispatchers.IO) {
         try {
-            val url = URL("https://api.github.com/repos/lastdaytheOG/Shiny/releases/latest")
+            val url = URL("https://api.github.com/repos/${BuildConfig.UPDATE_REPOSITORY}/releases/latest")
             val json = readGitHubResponse(url)
             val targetRelease = JSONObject(json)
             
@@ -734,7 +738,7 @@ suspend fun checkForUpdate(
                 var imageUrl: String? = null
                 try {
                     val changelogUrl =
-                        URL("https://github.com/lastdaytheOG/Shiny/releases/download/$tagWithPrefix/changelog.json")
+                        URL("https://github.com/${BuildConfig.UPDATE_REPOSITORY}/releases/download/$tagWithPrefix/changelog.json")
                     val changelogJson = readGitHubResponse(changelogUrl)
                     val changelogData = JSONObject(changelogJson)
 
