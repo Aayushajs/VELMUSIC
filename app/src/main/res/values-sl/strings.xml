@@ -279,7 +279,7 @@
     <string name="backup_create_failed">Varnostne kopije ni bilo mogoče ustvariti</string>
     <string name="restore_failed">Obnova varnostne kopije ni uspela</string>
     <string name="discord_integration">Integracija z Discordom</string>
-    <string name="discord_information">Shiny Music uporablja knjižnico KizzyRPC za nastavitev stanja vašega Discord računa. To vključuje uporabo povezave Discord Gateway, kar se lahko šteje za kršitev pogojev uporabe Discord. Vendar ni znanih primerov, da bi bili uporabniški računi zaradi tega suspendirani. Uporabljate na lastno odgovornost.\n\nShiny Music bo izluščil samo vaš žeton, vse ostalo pa je shranjeno lokalno.</string>
+    <string name="discord_information">Sanayu uporablja knjižnico KizzyRPC za nastavitev stanja vašega Discord računa. To vključuje uporabo povezave Discord Gateway, kar se lahko šteje za kršitev pogojev uporabe Discord. Vendar ni znanih primerov, da bi bili uporabniški računi zaradi tega suspendirani. Uporabljate na lastno odgovornost.\n\nShiny Music bo izluščil samo vaš žeton, vse ostalo pa je shranjeno lokalno.</string>
     <string name="options">Možnosti</string>
     <string name="preview">Predogled</string>
     <string name="enable_discord_rpc">Omogoči Rich Presence</string>
@@ -300,7 +300,7 @@
     <string name="license">GNU Splošno dovoljenje v3.0</string>
     <string name="standard_lyrics_blur">Standardno zamegljevanje besedila</string>
     <string name="spotify_import_title">Uvozi iz Spotifyja</string>
-    <string name="spotify_import_desc">Povežite Spotify, izberite sezname predvajanja in jih preslikajte v lokalne sezname Shiny Music.</string>
+    <string name="spotify_import_desc">Povežite Spotify, izberite sezname predvajanja in jih preslikajte v lokalne sezname Sanayu.</string>
     <string name="spotify_connect">Poveži Spotify</string>
     <string name="spotify_refresh">Osveži knjižnico Spotify</string>
     <string name="spotify_select_sources">Izberite sezname predvajanja Spotify</string>
@@ -355,10 +355,10 @@
     <string name="recognition_notification_processing">Prepoznavanje …</string>
     <string name="recognition_notification_no_match">Ni najdenih zadetkov</string>
     <string name="recognition_notification_failed">Prepoznavanje ni uspelo</string>
-    <string name="listen_on_shiny_music">Poslušaj v aplikaciji Shiny Music</string>
+    <string name="listen_on_shiny_music">Poslušaj v aplikaciji Sanayu</string>
     <string name="qs_tile_music_recognizer">Prepoznaj glasbo</string>
-    <string name="shiny_brain_beta">Shiny Brain (beta)</string>
-    <string name="shiny_brain_enable">Omogoči Shiny Brain</string>
+    <string name="shiny_brain_beta">Sanayu Brain (beta)</string>
+    <string name="shiny_brain_enable">Omogoči Sanayu Brain</string>
     <string name="shiny_brain_enable_desc">Samodejno vključi priporočila umetne inteligence na podlagi vaših navad poslušanja</string>
     <string name="shiny_brain_profile_statistics">Statistika profila</string>
     <string name="shiny_brain_learning_level">Raven učenja</string>
@@ -385,9 +385,9 @@
     <string name="listenbrainz_scrobbling">Beleženje poslušanja v ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Samodejno pošiljajte poslušane skladbe v ListenBrainz</string>
     <string name="set_listenbrainz_token">Nastavi žeton ListenBrainz</string>
-    <string name="youtube_decryption_settings">Shiny Extractor</string>
+    <string name="youtube_decryption_settings">Sanayu Extractor</string>
     <string name="youtube_decryption_desc">Konfigurirajte nastavitve ekstraktorja</string>
-    <string name="youtube_decryption_support">Shiny Extractor</string>
+    <string name="youtube_decryption_support">Sanayu Extractor</string>
     <string name="youtube_decryption_support_desc">Samodejno pridobi konfiguracije predvajanja YouTube. Zaklenjeno na možnost »Aktivno«.</string>
     <string name="force_update_cipher">Vsili posodobitev konfiguracij</string>
     <string name="force_update_cipher_desc">Prenesite najnovejše nadomestne preslikave ekstraktorja. Omejeno na 3 posodobitve na dan.</string>

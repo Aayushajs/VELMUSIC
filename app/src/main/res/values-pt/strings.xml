@@ -218,7 +218,7 @@
     <string name="auto_skip_next_on_error_desc">Garante um experiência contínua de reprodução</string>
     <string name="auto_skip_next_on_error">Avançar automaticamente para a música seguinte se ocorrer algum erro</string>
     <string name="stop_music_on_task_clear">Parar ao limpar a tarefa</string>
-    <string name="discord_information">Shiny Music utiliza a biblioteca KizzyRPC para definir o estado da sua conta Discord. Isto envolve uma ligação ao Discord Gateway, que pode ser considerada uma violação dos termos do serviço Discord. Contudo ,não há casos conhecidos de contas suspensas por este motivo. Utilize por sua conta e risco.\n\nShiny Music apenas irá extrair o seu token e tudo o resto é armazenado localmente.</string>
+    <string name="discord_information">Sanayu utiliza a biblioteca KizzyRPC para definir o estado da sua conta Discord. Isto envolve uma ligação ao Discord Gateway, que pode ser considerada uma violação dos termos do serviço Discord. Contudo ,não há casos conhecidos de contas suspensas por este motivo. Utilize por sua conta e risco.\n\nShiny Music apenas irá extrair o seu token e tudo o resto é armazenado localmente.</string>
     <string name="use_login_for_browse">Inicie a sessão para ver o conteúdo de navegação</string>
     <string name="use_login_for_browse_desc">Isto influencia o conteúdo visível, e por exemplo, mostra apenas álbuns Premium, se estiver autenticado com uma conta Premium</string>
     <string name="action_login">Iniciar sessão</string>
@@ -277,7 +277,7 @@
     <string name="license">GNU General Public License v3.0</string>
     <string name="standard_lyrics_blur">Desfoque padrão de letras</string>
     <string name="spotify_import_title">Importar do Spotify</string>
-    <string name="spotify_import_desc">Ligue o Spotify, escolha listas de reprodução e espelhe-as em listas de reprodução locais Shiny Music.</string>
+    <string name="spotify_import_desc">Ligue o Spotify, escolha listas de reprodução e espelhe-as em listas de reprodução locais Sanayu.</string>
     <string name="spotify_connect">Ligar Spotify</string>
     <string name="spotify_refresh">Atualizar biblioteca do Spotify</string>
     <string name="spotify_select_sources">Selecionar listas de reprodução do Spotify</string>
@@ -332,10 +332,10 @@
     <string name="recognition_notification_processing">A identificar…</string>
     <string name="recognition_notification_no_match">Nenhuma correspondência encontrada</string>
     <string name="recognition_notification_failed">Falha no reconhecimento</string>
-    <string name="listen_on_shiny_music">Ouvir no Shiny Music</string>
+    <string name="listen_on_shiny_music">Ouvir no Sanayu</string>
     <string name="qs_tile_music_recognizer">Reconhecer música</string>
-    <string name="shiny_brain_beta">Shiny Brain (Beta)</string>
-    <string name="shiny_brain_enable">Ativar o Shiny Brain</string>
+    <string name="shiny_brain_beta">Sanayu Brain (Beta)</string>
+    <string name="shiny_brain_enable">Ativar o Sanayu Brain</string>
     <string name="shiny_brain_enable_desc">Inserir automaticamente recomendações de IA com base nos seus hábitos de audição</string>
     <string name="shiny_brain_profile_statistics">Estatísticas do perfil</string>
     <string name="shiny_brain_learning_level">Nível de aprendizagem</string>
@@ -362,9 +362,9 @@
     <string name="listenbrainz_scrobbling">Scrobbling do ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Enviar automaticamente as faixas ouvidas para o ListenBrainz</string>
     <string name="set_listenbrainz_token">Definir token do ListenBrainz</string>
-    <string name="youtube_decryption_settings">Shiny Extractor</string>
+    <string name="youtube_decryption_settings">Sanayu Extractor</string>
     <string name="youtube_decryption_desc">Configurar as definições do extrator</string>
-    <string name="youtube_decryption_support">Shiny Extractor</string>
+    <string name="youtube_decryption_support">Sanayu Extractor</string>
     <string name="youtube_decryption_support_desc">Extrai automaticamente as configurações de reprodução do YouTube. Bloqueado como Ativo.</string>
     <string name="force_update_cipher">Forçar atualização das configurações</string>
     <string name="force_update_cipher_desc">Transferir os mapeamentos de substituição mais recentes do extrator. Limitado a 3 atualizações por dia.</string>

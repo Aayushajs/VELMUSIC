@@ -254,7 +254,7 @@
     <string name="backup_create_failed">Klarte ikkje å oppretta tryggleikskopi</string>
     <string name="restore_failed">Klarte ikkje å gjenoppretta tryggleikskopien</string>
     <string name="discord_integration">Discord-integrasjon</string>
-    <string name="discord_information">Shiny Music brukar KizzyRPC-biblioteket til å velja statusen for Discord-kontoen din. Dette inneber bruk av Discord Gateway-tilkoplinga, noko som kan reknast som eit brot på bruksvilkåra til Discord. Det finst likevel ingen kjende tilfelle der brukarkontoar har vorte suspenderte av denne grunnen. Bruk på eige ansvar.\nchomusic hentar berre tokenet ditt, og alt anna vert lagra lokalt.</string>
+    <string name="discord_information">Sanayu brukar KizzyRPC-biblioteket til å velja statusen for Discord-kontoen din. Dette inneber bruk av Discord Gateway-tilkoplinga, noko som kan reknast som eit brot på bruksvilkåra til Discord. Det finst likevel ingen kjende tilfelle der brukarkontoar har vorte suspenderte av denne grunnen. Bruk på eige ansvar.\nchomusic hentar berre tokenet ditt, og alt anna vert lagra lokalt.</string>
     <string name="options">Val</string>
     <string name="preview">Førehandsvising</string>
     <string name="enable_discord_rpc">Slå på Rich Presence</string>
@@ -275,7 +275,7 @@
     <string name="license">GNU General Public License v3.0</string>
     <string name="standard_lyrics_blur">Standard sløring av songtekst</string>
     <string name="spotify_import_title">Importer frå Spotify</string>
-    <string name="spotify_import_desc">Kople til Spotify, vel spelelister og spegl dei til lokale Shiny Music-spelelister.</string>
+    <string name="spotify_import_desc">Kople til Spotify, vel spelelister og spegl dei til lokale Sanayu Music-spelelister.</string>
     <string name="spotify_connect">Kople til Spotify</string>
     <string name="spotify_refresh">Oppdater Spotify-biblioteket</string>
     <string name="spotify_select_sources">Vel Spotify-spelelister</string>
@@ -319,10 +319,10 @@
     <string name="recognition_notification_processing">Identifiserer…</string>
     <string name="recognition_notification_no_match">Fann ingen treff</string>
     <string name="recognition_notification_failed">Attkjenninga mislukkast</string>
-    <string name="listen_on_shiny_music">Lytt på Shiny Music</string>
+    <string name="listen_on_shiny_music">Lytt på Sanayu</string>
     <string name="qs_tile_music_recognizer">Kjenn att musikk</string>
-    <string name="shiny_brain_beta">Shiny Brain (beta)</string>
-    <string name="shiny_brain_enable">Slå på Shiny Brain</string>
+    <string name="shiny_brain_beta">Sanayu Brain (beta)</string>
+    <string name="shiny_brain_enable">Slå på Sanayu Brain</string>
     <string name="shiny_brain_enable_desc">Legg automatisk til KI-tilrådingar baserte på lyttevanane dine</string>
     <string name="shiny_brain_profile_statistics">Profilstatistikk</string>
     <string name="shiny_brain_learning_level">Læringsnivå</string>
@@ -349,9 +349,9 @@
     <string name="listenbrainz_scrobbling">ListenBrainz-skrobbling</string>
     <string name="listenbrainz_scrobbling_description">Send automatisk spora du har lytta til, til ListenBrainz</string>
     <string name="set_listenbrainz_token">Vel ListenBrainz-token</string>
-    <string name="youtube_decryption_settings">Shiny Extractor</string>
+    <string name="youtube_decryption_settings">Sanayu Extractor</string>
     <string name="youtube_decryption_desc">Set opp innstillingane for uttrekkjaren</string>
-    <string name="youtube_decryption_support">Shiny Extractor</string>
+    <string name="youtube_decryption_support">Sanayu Extractor</string>
     <string name="youtube_decryption_support_desc">Hentar automatisk konfigurasjonar for YouTube-avspeling. Låst til aktiv.</string>
     <string name="force_update_cipher">Tving oppdatering av konfigurasjonane</string>
     <string name="force_update_cipher_desc">Last ned dei nyaste overstyringskartleggingane for uttrekkjaren. Avgrensa til tre oppdateringar per dag.</string>

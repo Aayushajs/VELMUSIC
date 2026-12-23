@@ -239,7 +239,7 @@
     <string name="backup_create_failed">Yedekleme oluşturulamadı</string>
     <string name="restore_failed">Yedekleme geri yüklenemedi</string>
     <string name="discord_integration">Discord Entegrasyonu</string>
-    <string name="discord_information">Shiny Music, Discord hesabınızın durumunu ayarlamak için KizzyRPC kütüphanesini kullanır. Bu, Discord\'un Hizmet Şartları\'nın ihlali olarak kabul edilebilecek Discord Geçit bağlantısının kullanılmasını gerektirir. Fakat kullanıcı hesaplarının bu nedenle askıya alındığı bilinen bir örnek yoktur. Riski size ait olmak üzere kullanın. \n \nShiny Music yalnızca belirtecinizi çıkarır ve diğer her şey yerel olarak saklanır.</string>
+    <string name="discord_information">Sanayu, Discord hesabınızın durumunu ayarlamak için KizzyRPC kütüphanesini kullanır. Bu, Discord\'un Hizmet Şartları\'nın ihlali olarak kabul edilebilecek Discord Geçit bağlantısının kullanılmasını gerektirir. Fakat kullanıcı hesaplarının bu nedenle askıya alındığı bilinen bir örnek yoktur. Riski size ait olmak üzere kullanın. \n \nShiny Music yalnızca belirtecinizi çıkarır ve diğer her şey yerel olarak saklanır.</string>
     <string name="options">Seçenekler</string>
     <string name="preview">Ön izleme</string>
     <string name="enable_discord_rpc">Rich Presence\'ı etkinleştir</string>
@@ -293,7 +293,7 @@
     <string name="license">GNU General Public License v3.0</string>
     <string name="standard_lyrics_blur">Standart şarkı sözü bulanıklığı</string>
     <string name="spotify_import_title">Spotify\'dan İçe Aktar</string>
-    <string name="spotify_import_desc">Spotify\'ı bağlayın, çalma listeleri seçin ve bunları yerel Shiny Music çalma listelerine yansıtın.</string>
+    <string name="spotify_import_desc">Spotify\'ı bağlayın, çalma listeleri seçin ve bunları yerel Sanayu çalma listelerine yansıtın.</string>
     <string name="spotify_connect">Spotify\'ı Bağla</string>
     <string name="spotify_refresh">Spotify kütüphanesini yenile</string>
     <string name="spotify_select_sources">Spotify çalma listelerini seç</string>
@@ -347,10 +347,10 @@
     <string name="recognition_notification_processing">Tanımlanıyor…</string>
     <string name="recognition_notification_no_match">Eşleşme bulunamadı</string>
     <string name="recognition_notification_failed">Tanıma başarısız oldu</string>
-    <string name="listen_on_shiny_music">Shiny Music\'te dinle</string>
+    <string name="listen_on_shiny_music">Sanayu\'te dinle</string>
     <string name="qs_tile_music_recognizer">Müziği tanı</string>
-    <string name="shiny_brain_beta">Shiny Brain (Beta)</string>
-    <string name="shiny_brain_enable">Shiny Brain\'i etkinleştir</string>
+    <string name="shiny_brain_beta">Sanayu Brain (Beta)</string>
+    <string name="shiny_brain_enable">Sanayu Brain\'i etkinleştir</string>
     <string name="shiny_brain_enable_desc">Dinleme alışkanlıklarınıza göre yapay zekâ önerilerini otomatik olarak ekle</string>
     <string name="shiny_brain_profile_statistics">Profil İstatistikleri</string>
     <string name="shiny_brain_learning_level">Öğrenme Düzeyi</string>
@@ -377,9 +377,9 @@
     <string name="listenbrainz_scrobbling">ListenBrainz skroplama</string>
     <string name="listenbrainz_scrobbling_description">Dinlediğiniz parçaları ListenBrainz\'e otomatik olarak gönderin</string>
     <string name="set_listenbrainz_token">ListenBrainz Jetonunu Ayarla</string>
-    <string name="youtube_decryption_settings">Shiny Extractor</string>
+    <string name="youtube_decryption_settings">Sanayu Extractor</string>
     <string name="youtube_decryption_desc">Ayıklayıcı ayarlarını yapılandırın</string>
-    <string name="youtube_decryption_support">Shiny Extractor</string>
+    <string name="youtube_decryption_support">Sanayu Extractor</string>
     <string name="youtube_decryption_support_desc">YouTube oynatma yapılandırmalarını otomatik olarak ayıklar. Etkin durumda kilitlidir.</string>
     <string name="force_update_cipher">Yapılandırmaları Güncellemeye Zorla</string>
     <string name="force_update_cipher_desc">En son ayıklayıcı geçersiz kılma eşlemelerini indirin. Günde 3 güncellemeyle sınırlıdır.</string>

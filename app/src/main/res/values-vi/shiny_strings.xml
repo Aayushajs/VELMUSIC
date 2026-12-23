@@ -204,7 +204,7 @@
     <string name="show_artist_description">Hiển thị mô tả nghệ sĩ</string>
     <string name="show_artist_subscriber_count">Hiện số lượng người đăng ký</string>
     <string name="show_artist_monthly_listeners">Hiển thị số lượt nghe hằng tháng</string>
-    <string name="wrapped_logo_content_description">Shiny Music Logo</string>
+    <string name="wrapped_logo_content_description">Sanayu Logo</string>
     <string name="wrapped_year">2025</string>
     <string name="mute">Tắt tiếng</string>
     <string name="unmute">Bật tiếng</string>
@@ -214,7 +214,7 @@
     <string name="error_copy_hint">Sao chép thông tin lỗi để giúp nhà phát triển gỡ lỗi</string>
     <string name="album_art">Cài đặt widget</string>
     <string name="no_song_playing">Không có bài hát đang phát</string>
-    <string name="tap_to_open">Chạm để mở Shiny Music</string>
+    <string name="tap_to_open">Chạm để mở Sanayu</string>
     <string name="previous">Bài trước</string>
     <string name="play_pause">Phát/Tạm dừng</string>
     <string name="next">Bài tiếp</string>
@@ -262,7 +262,7 @@
     <string name="crash_description">Đã xảy ra lỗi không mong muốn. Vui lòng chia sẻ báo cáo sự cố để giúp chúng tôi khắc phục lỗi.</string>
     <string name="crash_share_logs">Chia sẻ nhật ký</string>
     <string name="crash_share_title">Chia sẻ báo cáo sự cố</string>
-    <string name="crash_report_subject">Báo cáo sự cố Shiny Music</string>
+    <string name="crash_report_subject">Báo cáo sự cố Sanayu</string>
     <string name="crash_close">Đóng</string>
     <string name="crash_no_log">Không có nhật ký sự cố</string>
     <string name="palette_crimson">Đỏ thẫm</string>

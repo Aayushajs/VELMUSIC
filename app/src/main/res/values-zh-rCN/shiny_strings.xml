@@ -254,14 +254,14 @@
     <string name="wrapped_total_artists_subtitle">独特的音乐人</string>
     <string name="wrapped_total_songs_title">您听了</string>
     <string name="wrapped_total_songs_subtitle">独特的歌曲</string>
-    <string name="wrapped_intro_title">Shiny Music</string>
+    <string name="wrapped_intro_title">Sanayu</string>
     <string name="wrapped_intro_subtitle">是时候看看您最近听了什么了</string>
     <string name="wrapped_intro_button">让我们开始吧!</string>
-    <string name="wrapped_end_thanks">感谢您使用 Shiny Music 听歌!</string>
+    <string name="wrapped_end_thanks">感谢您使用 Sanayu 听歌!</string>
     <string name="wrapped_end_create_playlist">创建您的年度总结播放列表</string>
     <string name="wrapped_end_creating_playlist">正在创建…</string>
     <string name="wrapped_end_playlist_saved">播放列表已保存</string>
-    <string name="wrapped_logo_content_description">Shiny Music 徽标</string>
+    <string name="wrapped_logo_content_description">Sanayu 徽标</string>
     <string name="wrapped_year">2025</string>
     <string name="wrapped_ready_title">您的年度总结已准备好！</string>
     <string name="wrapped_ready_subtitle">是时候看看您今年最喜欢什么了.</string>
@@ -271,9 +271,9 @@
     <string name="wrapped_create_playlist">创建播放列表</string>
     <string name="wrapped_playlist_saved">播放列表已保存</string>
     <string name="progress_percent">进度 %s%%</string>
-    <string name="listening_to_shinymusic">收听 Shiny Music</string>
+    <string name="listening_to_shinymusic">收听 Sanayu</string>
     <string name="listen_on_youtube_music">在 YouTube Music 上收听</string>
-    <string name="visit_shinymusic">访问 Shiny Music</string>
+    <string name="visit_shinymusic">访问 Sanayu</string>
     <string name="open">打开</string>
     <string name="failed_to_create_image">无法创建图片：%s</string>
     <string name="copied_title">已复制标题</string>
@@ -303,7 +303,7 @@
     <string name="system_equalizer">系统均衡器</string>
     <string name="album_art">专辑封面</string>
     <string name="no_song_playing">没有音乐正在播放</string>
-    <string name="tap_to_open">点击打开 Shiny Music</string>
+    <string name="tap_to_open">点击打开 Sanayu</string>
     <string name="previous">上一曲</string>
     <string name="play_pause">播放/暂停</string>
     <string name="next">下一曲</string>
@@ -374,7 +374,7 @@
     <string name="crash_share_logs">分享日志</string>
     <string name="crash_description">发生意外错误。请提供崩溃报告以帮助我们修复问题。</string>
     <string name="crash_share_title">分享崩溃报告</string>
-    <string name="crash_report_subject">Shiny Music 崩溃报告</string>
+    <string name="crash_report_subject">Sanayu 崩溃报告</string>
     <string name="crash_close">关闭</string>
     <string name="crash_no_log">没有可用的崩溃日志</string>
     <string name="palette_dynamic">灵动</string>
@@ -407,7 +407,7 @@
     <string name="manage_user">管理用户</string>
     <string name="unblock">取消屏蔽</string>
     <string name="not_playing">未在播放歌曲</string>
-    <string name="tap_to_play">点击打开 Shiny Music</string>
+    <string name="tap_to_play">点击打开 Sanayu</string>
     <string name="widget_music_player">播放器</string>
     <string name="transfer_host">更换房主</string>
     <string name="kick_user_desc">从此会话中移除该人</string>
@@ -474,7 +474,7 @@
     <string name="discord_rpc_preview">Rich Presence 预览</string>
     <string name="discord_presence">在场</string>
     <string name="discord_connect_description">使用 Discord 登录来分享你正在收听的内容</string>
-    <string name="discord_playing_shinymusic">播放 Shiny Music</string>
+    <string name="discord_playing_shinymusic">播放 Sanayu</string>
     <string name="discord_watching_shinymusic">观看Shiny Music</string>
     <string name="discord_competing_shinymusic">参与Shiny Music评选</string>
     <string name="discord_activity_name">活动名称</string>
