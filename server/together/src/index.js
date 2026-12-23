@@ -1,5 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { invitePage, homePage } from "./pages.js";
+import { pairRoute } from "./pair.js";
+
+export { CouplePair } from "./pair.js";
 
 /**
  * Shiny Together — the room server.
@@ -56,6 +59,11 @@ async function route(request, env) {
   if (path === "/v1/health") return json({ ok: true, protocol: PROTOCOL, time: Date.now() });
   if (path === "/v1/rooms" && method === "POST") return createRoom(url, env);
 
+  if (path.startsWith("/v1/pairs")) {
+    const answer = await pairRoute(request, env, path);
+    if (answer) return json(answer[1], answer[0]);
+  }
+
   let match;
   if ((match = path.match(/^\/v1\/rooms\/([A-Za-z0-9]+)$/)) && method === "GET") {
     const code = normalizeCode(match[1]);
@@ -107,6 +115,25 @@ export class TogetherRoom extends DurableObject {
     this.buckets = new Map();
   }
 
+  /** How many people a room holds. Set ROOM_SIZE to "2" for rooms that belong to a couple. */
+  get size() {
+    return clamp(Math.floor(num(this.env.ROOM_SIZE)) || MAX_MEMBERS, 2, MAX_MEMBERS);
+  }
+
+  get isPair() {
+    return this.size === 2;
+  }
+
+  /**
+   * Whether [device] would be one too many. In a pair a seat stays taken while its owner is
+   * briefly offline, so nobody slips in; the same phone always gets its own seat back.
+   */
+  isFull(device) {
+    const members = Object.values(this.room.members);
+    if (!this.isPair) return members.filter((m) => m.connected).length >= this.size;
+    return members.filter((m) => !device || m.device !== device).length >= this.size;
+  }
+
   async load() {
     if (this.room === undefined) this.room = (await this.ctx.storage.get("room")) ?? null;
     return this.room;
@@ -152,7 +179,7 @@ export class TogetherRoom extends DurableObject {
       hostKey: randomToken(16),
       hostId: null,
       ended: false,
-      settings: { approval: "ask", guestsCanAdd: true, guestsCanControl: false, votesReorder: true },
+      settings: { approval: "ask", guestsCanAdd: true, guestsCanControl: this.isPair, votesReorder: true },
       members: {},
       pending: {},
       banned: [],
@@ -282,8 +309,7 @@ export class TogetherRoom extends DurableObject {
     }
 
     const isCreator = typeof msg.hostKey === "string" && msg.hostKey === room.hostKey;
-    const connectedCount = Object.values(room.members).filter((m) => m.connected).length;
-    if (!isCreator && connectedCount >= MAX_MEMBERS) {
+    if (!isCreator && this.isFull(device)) {
       safeSend(ws, { t: "denied", reason: "full" });
       ws.close(4409, "full");
       return;
@@ -315,6 +341,19 @@ export class TogetherRoom extends DurableObject {
   addMember(name, device, mode) {
     const room = this.room;
     const id = randomId("m");
+    // The same phone coming back to a pair without its token takes over its old seat.
+    const before = this.isPair && device ? Object.values(room.members).find((m) => m.device === device) : null;
+    if (before) {
+      delete room.members[before.id];
+      if (room.hostId === before.id) {
+        room.hostId = id;
+        room.hostGoneSince = null;
+      }
+      for (const s of this.socketsOf(before.id)) {
+        s.serializeAttachment({ memberId: null, pendingId: null });
+        s.close(4403, "replaced");
+      }
+    }
     const member = { id, name, device, mode, token: randomToken(24), joinedAt: Date.now(), lastSeen: Date.now(), connected: true };
     room.members[id] = member;
     room.emptySince = null;
@@ -548,6 +587,17 @@ export class TogetherRoom extends DurableObject {
       this.broadcastRoom();
       return;
     }
+    // Two people may have asked at once: the room can have filled up since this one did.
+    if (this.isFull(request.device)) {
+      for (const s of sockets) {
+        s.serializeAttachment({ ...(s.deserializeAttachment() ?? {}), pendingId: null });
+        safeSend(s, { t: "denied", reason: "full" });
+        s.close(4409, "full");
+      }
+      await this.save();
+      this.broadcastRoom();
+      return;
+    }
     const joined = this.addMember(request.name, request.device, request.mode);
     for (const s of sockets) {
       s.serializeAttachment({ ...(s.deserializeAttachment() ?? {}), pendingId: null, memberId: joined.id });
@@ -737,7 +787,8 @@ export class TogetherRoom extends DurableObject {
     return {
       trackId: room.skip.trackId,
       voters: room.skip.voters,
-      needed: Math.max(2, Math.ceil(connected / 2)),
+      // The host never votes, so in a pair the partner's vote has to be enough.
+      needed: this.isPair ? 1 : Math.max(2, Math.ceil(connected / 2)),
     };
   }
 
@@ -881,8 +932,8 @@ function randomId(prefix) {
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type",
 };
 
 class HttpError extends Error {

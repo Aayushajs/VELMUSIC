@@ -1,18 +1,32 @@
 # Shiny Together: the room server for group listening. One Durable Object per session code.
 # Deploy with `npm run together:deploy` from server/.
-name = "shiny-together"
+name = "sanayu-together"
 main = "src/index.js"
 compatibility_date = "2024-09-23"
 
 [vars]
+# People per room. "2": a room belongs to a couple and both may control the music.
+# Up to "32" gives the original group listening.
+ROOM_SIZE = "2"
 # Where the invite page sends people who don't have Shiny yet.
-APP_DOWNLOAD_URL = "https://github.com/lastdaytheOG/Shiny/releases/download/v1.3.3/ShinyMusic-v1.3.3.apk"
+# Empty: the page shows no download button.
+APP_DOWNLOAD_URL = ""
 
 [[durable_objects.bindings]]
 name = "ROOMS"
 class_name = "TogetherRoom"
 
+# Linked phones and "your partner is listening" pushes (src/pair.js). Pushes need a Firebase service
+# account: npx wrangler secret put FCM_SERVICE_ACCOUNT -c together/wrangler.toml
+[[durable_objects.bindings]]
+name = "PAIRS"
+class_name = "CouplePair"
+
 # SQLite-backed Durable Objects are the kind the Workers Free plan includes.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TogetherRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["CouplePair"]
