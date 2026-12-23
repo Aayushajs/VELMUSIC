@@ -135,11 +135,11 @@ fun liquidLightColors(accent: Color = ShinyRoseLight) = LiquidColors(
 
 fun liquidDarkColors(accent: Color = ShinyRoseDark) = LiquidColors(
     isDark = true,
-    background = Color(0xFF000000),
-    secondaryBackground = Color(0xFF1C1C1E),
+    background = Color(0xFF121212),
+    secondaryBackground = Color(0xFF1F1F21),
     tertiaryBackground = Color(0xFF2C2C2E),
-    groupedBackground = Color(0xFF000000),
-    secondaryGroupedBackground = Color(0xFF1C1C1E),
+    groupedBackground = Color(0xFF121212),
+    secondaryGroupedBackground = Color(0xFF1F1F21),
     tertiaryGroupedBackground = Color(0xFF2C2C2E),
     label = Color(0xFFFFFFFF),
     secondaryLabel = Color(0x99EBEBF5),
@@ -164,21 +164,23 @@ fun liquidDarkColors(accent: Color = ShinyRoseDark) = LiquidColors(
     glassTint = Color(0xFF1C1C1E).copy(alpha = 0.6f),
     clearGlassTint = Color(0xFFFFFFFF).copy(alpha = 0.10f),
     glassRim = Color(0x33FFFFFF),
-    sheetBackground = Color(0xFF131315),
+    sheetBackground = Color(0xFF1A1A1C),
     panel = Color(0xFFFFFFFF).copy(alpha = 0.075f),
     panelRim = Color(0xFFFFFFFF).copy(alpha = 0.13f),
     panelSeparator = Color(0xFFFFFFFF).copy(alpha = 0.09f),
 )
 
 /**
- * Dark, for OLED panels. The dark palette's grounds are already true black, so what AMOLED
- * changes is everything raised off them: the secondary and tertiary grounds that sheets,
+ * Dark, for OLED panels. The dark palette's charcoal grounds go to true black, and so AMOLED
+ * also darkens everything raised off them: the secondary and tertiary grounds that sheets,
  * menus and grouped cells sit on step down to near-black, and glass is tinted from the
  * same darker step. The hierarchy survives — each tier is still a visible step above the
  * last — but a full-screen menu no longer lights the panel grey. Fills, labels and
  * separators are untouched, so controls read exactly as they do in Dark.
  */
 fun liquidAmoledColors(accent: Color = ShinyRoseDark) = liquidDarkColors(accent).copy(
+    background = Color(0xFF000000),
+    groupedBackground = Color(0xFF000000),
     secondaryBackground = Color(0xFF111113),
     tertiaryBackground = Color(0xFF1C1C1E),
     secondaryGroupedBackground = Color(0xFF111113),
