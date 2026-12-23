@@ -64,6 +64,12 @@ video id. `local` marks a file only the host has (its id is then a stand-in).
 `approve`, `deny`, `kick {id, block}`, `host {id}` (hand over), `settings {approval?, guestsCanAdd?,
 guestsCanControl?, votesReorder?}` (opening the door lets everyone waiting in), `end` (everyone gets `ended`).
 
+## Pairs
+
+With `ROOM_SIZE = "2"` in `wrangler.toml` a room holds two people and `guestsCanControl` starts on. A partner who
+drops keeps their seat until forgotten (see Upkeep), and the same `device` gets its seat back without a token.
+Anyone else gets `denied {reason:"full"}`, also when approved after the room filled up. One skip vote is enough.
+
 ## Upkeep
 
 A host who drops is given 45 s to come back before the room is handed on. Members away 10 min are forgotten. An empty
