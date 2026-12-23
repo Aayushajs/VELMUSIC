@@ -36,7 +36,7 @@
     <string name="together_send_invite">Send Invite</string>
     <string name="together_copy_code">Copy Code</string>
     <string name="together_code_copied">Code copied</string>
-    <string name="together_invite_message">Listen with me on Shiny! Join with code %1$s or tap: %2$s</string>
+    <string name="together_invite_message">Listen with me on Sanayu! Join with code %1$s or tap: %2$s</string>
     <string name="together_reconnecting">Reconnecting…</string>
     <string name="together_added_by">added by %1$s</string>
     <string name="together_play_something">Play anything — everyone hears it</string>
@@ -153,7 +153,7 @@
     <string name="together_settings_tab">Own tab</string>
     <string name="together_settings_server">Server</string>
     <string name="together_settings_server_address">Address</string>
-    <string name="together_settings_server_builtin">Shiny</string>
+    <string name="together_settings_server_builtin">Sanayu</string>
     <string name="together_settings_server_none">Not set</string>
     <string name="together_settings_server_footer">Leave empty to use SHINY\'s server.</string>
     <string name="together_settings_server_footer_custom">Using your own server. Clear it to use SHINY\'s.</string>

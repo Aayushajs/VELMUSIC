@@ -9,7 +9,7 @@
     <string name="shiny_your_profile">Your profile</string>
     <string name="spotify_webview_unavailable">Spotify sign-in could not open. Update Android System WebView or Chrome, then try again.</string>
     <string name="shiny_profile_link">View profile</string>
-    <string name="shiny_profile_guest">Shiny listener</string>
+    <string name="shiny_profile_guest">Sanayu listener</string>
     <string name="liquid_quick_picks">Quick Picks</string>
     <string name="liquid_pinned">Pinned</string>
     <string name="liquid_rediscover">Rediscover</string>
@@ -96,7 +96,7 @@
     <string name="liquid_no_results_body">Try a different spelling, or search for something else.</string>
     <string name="liquid_search_offline_body">Your library is still searchable while you are offline.</string>
     <string name="liquid_browse_offline">Browse needs a connection.</string>
-    <string name="liquid_search_start_title">Search Shiny</string>
+    <string name="liquid_search_start_title">Search Sanayu</string>
     <string name="liquid_top_result">Top Result</string>
     <string name="liquid_song">Song</string>
     <string name="liquid_artist">Artist</string>
@@ -111,7 +111,7 @@
     <string name="liquid_new_fresh">Out Now</string>
     <string name="liquid_new_from_apple">Fresh from Apple Music</string>
     <string name="liquid_new_nothing_title">Nothing New Yet</string>
-    <string name="liquid_new_nothing_body">Shiny could not reach the catalogue. Releases you have already seen stay here.</string>
+    <string name="liquid_new_nothing_body">Sanayu could not reach the catalogue. Releases you have already seen stay here.</string>
     <string name="liquid_new_because_related">Like %1$s, who you play</string>
     <string name="liquid_new_releases">New Releases</string>
     <string name="liquid_charts">Top Charts</string>
@@ -167,7 +167,7 @@
     <string name="liquid_recognized_empty">No Recognized Songs</string>
     <string name="liquid_recognized_empty_message">Songs you identify will appear here.</string>
     <string name="liquid_make_it_yours">Make It Yours</string>
-    <string name="liquid_make_it_yours_body">Choose how Shiny looks. You can change this any time in Settings.</string>
+    <string name="liquid_make_it_yours_body">Choose how Sanayu looks. You can change this any time in Settings.</string>
     <string name="liquid_appearance_caption">Appearance</string>
     <string name="liquid_automatic">Automatic</string>
     <string name="liquid_light">Light</string>
@@ -195,11 +195,11 @@
 
     <!-- Music on this device -->
     <string name="local_sources_title">Music sources</string>
-    <string name="local_sources_sheet_footer">Shiny finds music anywhere on this device, and leaves out voice notes, recordings and system sounds.</string>
+    <string name="local_sources_sheet_footer">Sanayu finds music anywhere on this device, and leaves out voice notes, recordings and system sounds.</string>
     <string name="local_sources_summary_all">Everything</string>
     <string name="local_sources_summary_music_only">Music only</string>
     <string name="local_sources_section_skipped">Left out</string>
-    <string name="local_sources_section_skipped_footer">Shiny recognises these by the folders their apps use and by Android\'s own labels, not by file names. A song without an artist or album is still a song.</string>
+    <string name="local_sources_section_skipped_footer">Sanayu recognises these by the folders their apps use and by Android\'s own labels, not by file names. A song without an artist or album is still a song.</string>
     <string name="local_sources_messaging">Messaging apps</string>
     <string name="local_sources_messaging_desc">WhatsApp and Telegram audio and voice notes</string>
     <string name="local_sources_recordings">Recordings</string>

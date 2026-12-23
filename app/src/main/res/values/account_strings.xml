@@ -3,13 +3,13 @@
 <resources>
     <!-- Account page -->
     <string name="account_signed_out_title">Not signed in</string>
-    <string name="account_signed_out_text">Sign in with Google to bring your YouTube Music library, likes and playlists into Shiny.</string>
+    <string name="account_signed_out_text">Sign in with Google to bring your YouTube Music library, likes and playlists into Sanayu.</string>
     <string name="account_sign_in">Sign In with Google</string>
     <string name="account_youtube_section">YouTube Music</string>
     <string name="account_accounts_section">Accounts on this phone</string>
     <string name="account_add_another">Add Another Account</string>
     <string name="account_switch_title">Switch to %1$s?</string>
-    <string name="account_switch_message">Shiny restarts to load their library.</string>
+    <string name="account_switch_message">Sanayu restarts to load their library.</string>
     <string name="account_switch_confirm">Switch</string>
     <string name="account_remove">Remove from This Phone</string>
     <string name="account_current">Signed in</string>
@@ -28,10 +28,10 @@
 
     <!-- Amazon Music -->
     <string name="amazon_title">Bring music from Amazon</string>
-    <string name="amazon_text">Amazon Music doesn\'t let other apps read your library. To bring a song or album over, open it in Amazon Music, tap Share and choose Shiny — or type its name here.</string>
+    <string name="amazon_text">Amazon Music doesn\'t let other apps read your library. To bring a song or album over, open it in Amazon Music, tap Share and choose Sanayu — or type its name here.</string>
     <string name="amazon_hint">Song or album name</string>
-    <string name="amazon_find">Find in Shiny</string>
-    <string name="amazon_link_hint">Amazon doesn\'t show what\'s behind its links to other apps. Share it from the Amazon Music app to Shiny instead, or type the song\'s name.</string>
+    <string name="amazon_find">Find in Sanayu</string>
+    <string name="amazon_link_hint">Amazon doesn\'t show what\'s behind its links to other apps. Share it from the Amazon Music app to Sanayu instead, or type the song\'s name.</string>
 
     <!-- YouTube Music sign-in -->
     <string name="login_youtube_title">YouTube Music</string>
@@ -42,7 +42,7 @@
     <string name="login_retry">Try Again</string>
 
     <!-- Spotify -->
-    <string name="spotify_page_intro">Bring your Spotify playlists and liked songs into Shiny. Each song is matched on YouTube Music.</string>
+    <string name="spotify_page_intro">Bring your Spotify playlists and liked songs into Sanayu. Each song is matched on YouTube Music.</string>
     <string name="spotify_login_header">Log in to Spotify</string>
     <string name="spotify_login_tip">Signed up with Google or Facebook? Type that email address and ask Spotify for a login code.</string>
     <string name="spotify_blocked_title">%1$s doesn\'t sign in inside apps</string>

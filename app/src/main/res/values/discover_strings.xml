@@ -38,7 +38,7 @@
     </plurals>
 
     <string name="discover_no_match">No exact match for “%1$s”</string>
-    <string name="discover_no_match_body">Shiny won\'t play a guess.</string>
+    <string name="discover_no_match_body">Sanayu won\'t play a guess.</string>
     <string name="discover_choices_body">These come closest. Pick one, or search.</string>
     <string name="discover_choice_song">Song</string>
     <string name="discover_choice_album">Album</string>

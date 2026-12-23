@@ -6,12 +6,12 @@
     <string name="social_sign_in_desc">Sign in to see what friends are playing, get a live profile page, and let friends listen along.</string>
     <string name="social_sign_in_google">Sign in with Google</string>
     <string name="social_signing_in">Signing in…</string>
-    <string name="social_google_unavailable">Sign in with Google isn\'t available in this version of Shiny.</string>
+    <string name="social_google_unavailable">Sign in with Google isn\'t available in this version of Sanayu.</string>
     <string name="social_account">Account</string>
     <string name="social_sign_out">Sign out</string>
     <string name="social_sign_out_confirm">Sign out of Friends &amp; Profile?</string>
     <string name="social_delete_account">Delete account</string>
-    <string name="social_delete_account_title">Delete your Shiny profile?</string>
+    <string name="social_delete_account_title">Delete your Sanayu profile?</string>
     <string name="social_delete_account_message">Your profile, friends and listening status are removed from the server. Your music and library on this phone stay.</string>
     <string name="social_username">Username</string>
     <string name="social_username_hint">Pick a username</string>
@@ -56,7 +56,7 @@
     <string name="social_join_room">Join room</string>
     <string name="social_sign_in_for_friends">Sign in to add friends</string>
     <string name="social_add_from_link">Add @%1$s as a friend?</string>
-    <string name="social_error">Couldn\'t reach Shiny: %1$s</string>
+    <string name="social_error">Couldn\'t reach Sanayu: %1$s</string>
 
     <!-- Discord connection -->
     <string name="discord_settings_title">Discord</string>
