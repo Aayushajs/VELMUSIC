@@ -215,7 +215,7 @@
     <string name="enable_lrclib">LrcLib dalszövegszolgáltató engedélyezése</string>
     <string name="hide_explicit">Szókimondó tartalmak elrejtése</string>
     <string name="discord_integration">Discord-integráció</string>
-    <string name="discord_information">Az Shiny Music a KizzyRPC könyvtár használatával állítja be a Discord-fiókod állapotát. Ez a Discord Gateway-kapcsolat használatával jár, ami a Discord felhasználási feltételeinek megsértésének minősülhet. Ugyanakkor nem ismert olyan eset, amikor emiatt felfüggesztettek volna egy felhasználói fiókot. Csak saját felelősségre használd.\nAz Shiny Music kizárólag a tokenedet nyeri ki, minden más adat helyben tárolódik.</string>
+    <string name="discord_information">Az Sanayu a KizzyRPC könyvtár használatával állítja be a Discord-fiókod állapotát. Ez a Discord Gateway-kapcsolat használatával jár, ami a Discord felhasználási feltételeinek megsértésének minősülhet. Ugyanakkor nem ismert olyan eset, amikor emiatt felfüggesztettek volna egy felhasználói fiókot. Csak saját felelősségre használd.\nAz Sanayu kizárólag a tokenedet nyeri ki, minden más adat helyben tárolódik.</string>
     <string name="options">Beállítások</string>
     <string name="preview">Előnézet</string>
     <string name="enable_discord_rpc">Rich Presence engedélyezése</string>
@@ -273,7 +273,7 @@
     <string name="license">GNU Általános Nyilvános Licenc v3.0</string>
     <string name="standard_lyrics_blur">Normál dalszövegelmosás</string>
     <string name="spotify_import_title">Importálás a Spotifyból</string>
-    <string name="spotify_import_desc">Csatlakoztasd a Spotifyt, válassz lejátszási listákat, majd tükrözd őket helyi Shiny Music-lejátszási listákba.</string>
+    <string name="spotify_import_desc">Csatlakoztasd a Spotifyt, válassz lejátszási listákat, majd tükrözd őket helyi Sanayu Music-lejátszási listákba.</string>
     <string name="spotify_connect">Spotify csatlakoztatása</string>
     <string name="spotify_refresh">Spotify-könyvtár frissítése</string>
     <string name="spotify_select_sources">Spotify-lejátszási listák kiválasztása</string>
@@ -328,10 +328,10 @@
     <string name="recognition_notification_processing">Azonosítás…</string>
     <string name="recognition_notification_no_match">Nincs találat</string>
     <string name="recognition_notification_failed">A felismerés sikertelen</string>
-    <string name="listen_on_shiny_music">Meghallgatás az Shiny Musicban</string>
+    <string name="listen_on_shiny_music">Meghallgatás az Sanayu Musicban</string>
     <string name="qs_tile_music_recognizer">Zene felismerése</string>
-    <string name="shiny_brain_beta">Shiny Brain (béta)</string>
-    <string name="shiny_brain_enable">Shiny Brain engedélyezése</string>
+    <string name="shiny_brain_beta">Sanayu Brain (béta)</string>
+    <string name="shiny_brain_enable">Sanayu Brain engedélyezése</string>
     <string name="shiny_brain_enable_desc">MI-alapú ajánlások automatikus beillesztése a hallgatási szokásaid alapján</string>
     <string name="shiny_brain_profile_statistics">Profilstatisztikák</string>
     <string name="shiny_brain_learning_level">Tanulási szint</string>
@@ -358,9 +358,9 @@
     <string name="listenbrainz_scrobbling">ListenBrainz-scrobbling</string>
     <string name="listenbrainz_scrobbling_description">A meghallgatott számok automatikus elküldése a ListenBrainznek</string>
     <string name="set_listenbrainz_token">ListenBrainz-token beállítása</string>
-    <string name="youtube_decryption_settings">Shiny Extractor</string>
+    <string name="youtube_decryption_settings">Sanayu Extractor</string>
     <string name="youtube_decryption_desc">A kinyerő beállításainak konfigurálása</string>
-    <string name="youtube_decryption_support">Shiny Extractor</string>
+    <string name="youtube_decryption_support">Sanayu Extractor</string>
     <string name="youtube_decryption_support_desc">Automatikusan kinyeri a YouTube lejátszási konfigurációit. Mindig aktív.</string>
     <string name="force_update_cipher">Konfigurációk kényszerített frissítése</string>
     <string name="force_update_cipher_desc">A kinyerő legújabb felülírási leképezéseinek letöltése. Naponta legfeljebb 3 frissítés engedélyezett.</string>

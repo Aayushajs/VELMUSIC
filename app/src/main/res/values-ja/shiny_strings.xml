@@ -243,7 +243,7 @@
     <string name="listen_together">Listen Together</string>
     <string name="decryption_library_pipepipe_api">PipePipe API</string>
     <string name="play_pause">再生/停止</string>
-    <string name="wrapped_intro_title">Shiny Music</string>
+    <string name="wrapped_intro_title">Sanayu</string>
     <string name="apple_music_style">Apple Music</string>
     <string name="karaoke">カラオケ</string>
     <string name="none">なし</string>
@@ -259,7 +259,7 @@
     <string name="eq_disabled">無効</string>
     <string name="error_title">エラー</string>
     <string name="listen_on_youtube_music">YouTube Musicで聴く</string>
-    <string name="visit_shinymusic">Shiny Musicに移動</string>
+    <string name="visit_shinymusic">Sanayu Musicに移動</string>
     <string name="open">開く</string>
     <string name="copied_title">タイトルをコピーしました</string>
     <string name="copied_artist">アーティスト名をコピーしました</string>
@@ -291,7 +291,7 @@
     <string name="crash_title">アプリがクラッシュしました</string>
     <string name="crash_share_logs">クラッシュログを共有</string>
     <string name="crash_share_title">クラッシュレポートを共有</string>
-    <string name="crash_report_subject">Shiny Musicのクラッシュレポート</string>
+    <string name="crash_report_subject">Sanayu Musicのクラッシュレポート</string>
     <string name="crash_close">閉じる</string>
     <string name="crash_no_log">クラッシュログがありません</string>
     <string name="palette_dynamic">ダイナミック</string>
@@ -369,8 +369,8 @@
     <string name="wrapped_total_songs_subtitle">ユニークな曲数</string>
     <string name="wrapped_intro_subtitle">これまでに聴いてきた音楽を振り返りましょう</string>
     <string name="wrapped_intro_button">さあ、始めよう！</string>
-    <string name="wrapped_end_thanks">Shiny Musicで聴いてくれてありがとう！</string>
-    <string name="wrapped_logo_content_description">Shiny Musicロゴ</string>
+    <string name="wrapped_end_thanks">Sanayu Musicで聴いてくれてありがとう！</string>
+    <string name="wrapped_logo_content_description">Sanayu Musicロゴ</string>
     <string name="wrapped_ready_title">あなたのWrappedが完成しました！</string>
     <string name="wrapped_ready_subtitle">今年あなたが夢中になった音楽を見てみましょう。</string>
     <string name="wrapped_thank_you">聴いてくれてありがとう</string>
@@ -387,7 +387,7 @@
     <string name="error_file_open">ファイルを開けません：%1$s</string>
     <string name="error_eq_apply_failed">イコライザープロファイルを適用できません：%1$s</string>
     <string name="progress_percent">進行状況：%s%%</string>
-    <string name="listening_to_shinymusic">Shiny Musicで再生中</string>
+    <string name="listening_to_shinymusic">Sanayu Musicで再生中</string>
     <string name="failed_to_create_image">画像の作成に失敗しました：%s</string>
     <string name="error_playing">再生中にエラーが発生しました</string>
     <string name="failed_to_parse_proxy">プロキシURLを解析できません。</string>
@@ -474,9 +474,9 @@
     <string name="discord_rpc_preview">リッチプレゼンスのプレビュー</string>
     <string name="discord_presence">プレゼンス</string>
     <string name="discord_connect_description">Discordにサインインして、再生中の内容を共有しよう</string>
-    <string name="discord_playing_shinymusic">Shiny Musicで再生中</string>
-    <string name="discord_watching_shinymusic">Shiny Musicで視聴中</string>
-    <string name="discord_competing_shinymusic">Shiny Musicで大会に参加中</string>
+    <string name="discord_playing_shinymusic">Sanayu Musicで再生中</string>
+    <string name="discord_watching_shinymusic">Sanayu Musicで視聴中</string>
+    <string name="discord_competing_shinymusic">Sanayu Musicで大会に参加中</string>
     <string name="discord_activity_name">アクティビティ名</string>
     <string name="discord_activity_name_description">アクティビティのカスタム名（空欄の場合はデフォルトを使用）</string>
     <string name="discord_advanced_mode">詳細設定</string>

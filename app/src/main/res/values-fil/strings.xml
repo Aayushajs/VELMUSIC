@@ -265,7 +265,7 @@
     <string name="backup_create_failed">Hindi magawa ang backup</string>
     <string name="restore_failed">Nabigo ang pag-restore ng backup</string>
     <string name="discord_integration">Pagsasama sa Discord</string>
-    <string name="discord_information">Gumagamit ang Shiny Music ng KizzyRPC library upang itakda ang katayuan ng iyong Discord account. Kabilang dito ang paggamit ng Discord Gateway connection, na maaaring ituring na paglabag sa TOS ng Discord. Gayunpaman, walang kilalang mga kaso ng mga user account na sinuspinde dahil sa kadahilanang ito. Gamitin sa iyong sariling peligro.\n\nShiny Music ay kukuha lamang ng iyong token, at lahat ng iba ay naka-imbak nang lokal.</string>
+    <string name="discord_information">Gumagamit ang Sanayu ng KizzyRPC library upang itakda ang katayuan ng iyong Discord account. Kabilang dito ang paggamit ng Discord Gateway connection, na maaaring ituring na paglabag sa TOS ng Discord. Gayunpaman, walang kilalang mga kaso ng mga user account na sinuspinde dahil sa kadahilanang ito. Gamitin sa iyong sariling peligro.\n\nShiny Music ay kukuha lamang ng iyong token, at lahat ng iba ay naka-imbak nang lokal.</string>
     <string name="options">Mga Opsyon</string>
     <string name="preview">Silipin</string>
     <string name="enable_discord_rpc">I-enable ang Rich Presence</string>
@@ -286,7 +286,7 @@
     <string name="license">GNU General Public License v3.0</string>
     <string name="standard_lyrics_blur">Karaniwang blur ng lyrics</string>
     <string name="spotify_import_title">Mag-import Mula sa Spotify</string>
-    <string name="spotify_import_desc">Ikonekta ang Spotify, pumili ng mga playlist, at i-mirror ang mga ito sa mga lokal na Shiny Music playlist.</string>
+    <string name="spotify_import_desc">Ikonekta ang Spotify, pumili ng mga playlist, at i-mirror ang mga ito sa mga lokal na Sanayu playlist.</string>
     <string name="spotify_connect">Ikonekta ang Spotify</string>
     <string name="spotify_refresh">I-refresh ang Spotify library</string>
     <string name="spotify_select_sources">Pumili ng mga Spotify playlist</string>
@@ -341,10 +341,10 @@
     <string name="recognition_notification_processing">Kinikilala…</string>
     <string name="recognition_notification_no_match">Walang nakitang katugma</string>
     <string name="recognition_notification_failed">Nabigo ang pagkilala</string>
-    <string name="listen_on_shiny_music">Pakinggan sa Shiny Music</string>
+    <string name="listen_on_shiny_music">Pakinggan sa Sanayu</string>
     <string name="qs_tile_music_recognizer">Kilalanin ang musika</string>
-    <string name="shiny_brain_beta">Shiny Brain (Beta)</string>
-    <string name="shiny_brain_enable">Paganahin ang Shiny Brain</string>
+    <string name="shiny_brain_beta">Sanayu Brain (Beta)</string>
+    <string name="shiny_brain_enable">Paganahin ang Sanayu Brain</string>
     <string name="shiny_brain_enable_desc">Awtomatikong magdagdag ng mga rekomendasyon ng AI batay sa iyong mga nakagawian sa pakikinig</string>
     <string name="shiny_brain_profile_statistics">Mga Estadistika ng Profile</string>
     <string name="shiny_brain_learning_level">Antas ng Pagkatuto</string>
@@ -371,9 +371,9 @@
     <string name="listenbrainz_scrobbling">Pag-scrobble sa ListenBrainz</string>
     <string name="listenbrainz_scrobbling_description">Awtomatikong isumite sa ListenBrainz ang mga track na pinakinggan mo</string>
     <string name="set_listenbrainz_token">Itakda ang ListenBrainz Token</string>
-    <string name="youtube_decryption_settings">Shiny Extractor</string>
+    <string name="youtube_decryption_settings">Sanayu Extractor</string>
     <string name="youtube_decryption_desc">I-configure ang mga setting ng extractor</string>
-    <string name="youtube_decryption_support">Shiny Extractor</string>
+    <string name="youtube_decryption_support">Sanayu Extractor</string>
     <string name="youtube_decryption_support_desc">Awtomatikong kinukuha ang mga configuration ng pag-playback sa YouTube. Naka-lock sa Aktibo.</string>
     <string name="force_update_cipher">Sapilitang I-update ang mga Configuration</string>
     <string name="force_update_cipher_desc">I-download ang pinakabagong override mapping ng extractor. Limitado sa 3 update bawat araw.</string>
