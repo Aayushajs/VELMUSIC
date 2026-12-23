@@ -79,7 +79,6 @@ private val LinkGroups = listOf(
     LinkGroup("YouTube Music", listOf("music.youtube.com")),
     LinkGroup("YouTube", listOf("youtube.com", "www.youtube.com", "m.youtube.com")),
     LinkGroup("youtu.be", listOf("youtu.be")),
-    LinkGroup("Shiny links", listOf("shinymusic.in", "www.shinymusic.in")),
 )
 
 private enum class LinkStatus { On, Some, Off, Unknown }

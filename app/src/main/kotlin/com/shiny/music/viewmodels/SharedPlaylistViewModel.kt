@@ -31,7 +31,7 @@ sealed interface SharedPlaylistState {
     data class Failed(val gone: Boolean) : SharedPlaylistState
 }
 
-/** A playlist opened from a `shinymusic.in/p/ID` link: its songs come from Shiny's server. */
+/** A playlist opened from a `/p/ID` link: its songs come from the social server. */
 @HiltViewModel
 class SharedPlaylistViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,

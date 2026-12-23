@@ -122,40 +122,6 @@
                 <data android:host="u" />
             </intent-filter>
 
-            <!-- Shiny's own links on shinymusic.in: songs, playlists, artists, profiles and
-                 Listen Together invites. Verified through /.well-known/assetlinks.json there;
-                 keep the host in step with ShinyLinks.WEB_HOST. -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="https" />
-                <data android:host="shinymusic.in" />
-                <data android:host="www.shinymusic.in" />
-                <data android:pathPrefix="/watch" />
-                <data android:pathPrefix="/playlist" />
-                <data android:pathPrefix="/p/" />
-                <data android:pathPrefix="/channel/" />
-                <data android:pathPrefix="/u/" />
-                <data android:pathPrefix="/j/" />
-                <data android:pathPrefix="/listen" />
-            </intent-filter>
-
-            <!-- Links shared by earlier versions, on addresses that never went live -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="share.shinymusic.in" />
-                <data android:pathPrefix="/" />
-            </intent-filter>
-
             <!-- Youtube filter -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

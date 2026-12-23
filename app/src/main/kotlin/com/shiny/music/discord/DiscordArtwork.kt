@@ -19,7 +19,7 @@ internal class DiscordArtwork(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
-        const val FALLBACK = "${ShinyLinks.WEB_BASE}/icon-512.webp"
+        const val FALLBACK = "https://raw.githubusercontent.com/Aayushajs/VELMUSIC/main/assets/logo.png"
         private val videoId = Regex("[a-zA-Z0-9_-]{11}")
         private val cdns = listOf(
             "googleusercontent.com", "ggpht.com", "ytimg.com", "mzstatic.com",

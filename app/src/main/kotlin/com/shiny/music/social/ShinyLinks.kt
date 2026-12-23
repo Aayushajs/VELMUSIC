@@ -1,37 +1,41 @@
 package com.shiny.music.social
 
 import android.net.Uri
+import com.shiny.music.BuildConfig
 
 /**
- * Shiny's public web address and every link built on it: shares, listen-along links, profiles, badges
- * and Listen Together invites. The site is the social server in `/server` on Shiny's own domain.
+ * Every link the app hands out. Songs, playlists and artists are shared as YouTube Music links, which
+ * open for anyone with or without the app. Profiles and stored playlists need this app's own social
+ * server (`/server`), whose address is `shiny.social.url` in gradle.properties; empty turns them off.
  *
- * Changing the domain: [WEB_HOST] here, the share links in `innertube/.../YTItem.kt` and
- * `core/.../PlaylistEntity.kt` (those modules can't see this one), the app-link hosts in
- * `AndroidManifest.xml`, and `WEB_BASE` + the routes in `server/wrangler.toml`.
+ * The share links in `innertube/.../YTItem.kt` and `core/.../PlaylistEntity.kt` name the same host
+ * (those modules can't see this one).
  */
 object ShinyLinks {
-    const val WEB_HOST = "shinymusic.in"
+    const val WEB_HOST = "music.youtube.com"
     const val WEB_BASE = "https://$WEB_HOST"
+
+    /** Blank when no social server is deployed. */
+    const val SOCIAL_BASE = BuildConfig.SOCIAL_SERVER_URL
 
     fun song(videoId: String) = "$WEB_BASE/watch?v=$videoId"
 
     fun playlist(playlistId: String) = "$WEB_BASE/playlist?list=$playlistId"
 
     /** A playlist whose songs the server keeps ([SharedPlaylist]), for one that isn't on YouTube Music. */
-    fun sharedPlaylist(id: String) = "$WEB_BASE/p/$id"
+    fun sharedPlaylist(id: String) = "$SOCIAL_BASE/p/$id"
 
     fun channel(channelId: String) = "$WEB_BASE/channel/$channelId"
 
-    /** A Listen Together invite: short enough to read out, and it opens the app. */
-    fun room(code: String) = "$WEB_BASE/j/${Uri.encode(code)}"
+    /** A Listen Together invite that opens the app directly, for when no server page can. */
+    fun room(code: String) = "shinymusic://listen?code=${Uri.encode(code)}"
 
-    /** Where people without Shiny get it. */
-    const val DOWNLOAD = "$WEB_BASE/download"
+    /** Where new versions are published. */
+    const val DOWNLOAD = "https://github.com/Aayushajs/VELMUSIC/releases/latest"
 
-    fun profile(username: String) = "$WEB_BASE/u/$username"
+    fun profile(username: String) = "$SOCIAL_BASE/u/$username"
 
-    fun badge(username: String) = "$WEB_BASE/badge/$username.svg"
+    fun badge(username: String) = "$SOCIAL_BASE/badge/$username.svg"
 
     /**
      * [videoId] from where the sharer is now. `t` is the position and `at` when it was taken, so the page

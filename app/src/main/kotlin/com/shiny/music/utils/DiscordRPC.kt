@@ -74,14 +74,14 @@ class DiscordRPC(
         val listenAlong = context.dataStore[DiscordListenAlongButtonKey] ?: true
         val button1Label = context.dataStore[DiscordActivityButton1LabelKey] ?: "Listen on YouTube Music"
         val button1Enabled = context.dataStore[DiscordActivityButton1EnabledKey] ?: true
-        val button2Label = context.dataStore[DiscordActivityButton2LabelKey] ?: "Go to Shiny"
+        val button2Label = context.dataStore[DiscordActivityButton2LabelKey] ?: "Go to Sanayu"
         val button2Enabled = context.dataStore[DiscordActivityButton2EnabledKey] ?: true
         val button1UrlSource = context.dataStore[DiscordActivityButton1UrlSourceKey] ?: "songurl"
         val button1CustomUrl = context.dataStore[DiscordActivityButton1CustomUrlKey] ?: ""
         val button2UrlSource = context.dataStore[DiscordActivityButton2UrlSourceKey] ?: "custom"
         val button2CustomUrl =
             context.dataStore[DiscordActivityButton2CustomUrlKey]
-                ?: "https://github.com/lastdaytheOG/Shiny"
+                ?: "https://github.com/Aayushajs/VELMUSIC"
 
         return buildList {
             // First, so it's the one people see: opens this song where you are in it, in Shiny or on the web.

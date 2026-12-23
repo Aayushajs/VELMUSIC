@@ -108,5 +108,4 @@ val ShinyServices: List<ServiceEndpoint> = listOf(
     ServiceEndpoint("ListenBrainz", ServiceGroup.OTHER, "https://api.listenbrainz.org/"),
     ServiceEndpoint("Discord", ServiceGroup.OTHER, "https://discord.com/api/v10/gateway"),
     ServiceEndpoint("GitHub (updates)", ServiceGroup.OTHER, "https://api.github.com/"),
-    ServiceEndpoint("shinymusic.in", ServiceGroup.OTHER, "https://shinymusic.in/"),
 )

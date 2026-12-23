@@ -6,7 +6,7 @@ import com.shiny.music.db.entities.Song
 import kotlinx.serialization.Serializable
 
 /**
- * A playlist shared as a link, `shinymusic.in/p/ID`. A playlist that only lives on this phone (a
+ * A playlist shared as a link, `/p/ID` on the social server. A playlist that only lives on this phone (a
  * Spotify import, one made in Shiny) has no page anywhere else, so the server keeps its songs and
  * anyone with the link gets them back. See "Shared playlists" in `server/src/index.js`.
  */

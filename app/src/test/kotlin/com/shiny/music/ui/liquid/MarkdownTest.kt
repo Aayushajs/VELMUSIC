@@ -58,11 +58,11 @@ class MarkdownTest {
 
     @Test
     fun `a link keeps its label and carries its address`() {
-        val parsed = parseMarkdown("See [the **site**](https://shinymusic.in/x) now")
+        val parsed = parseMarkdown("See [the **site**](https://example.com/x) now")
         assertEquals("See the site now", parsed.text)
         val link = parsed.spans.single { it.style == MarkdownStyle.LINK }
         assertEquals("the site", parsed.text.substring(link.start, link.end))
-        assertEquals("https://shinymusic.in/x", link.url)
+        assertEquals("https://example.com/x", link.url)
         assertEquals(listOf("site"), span(parsed, MarkdownStyle.BOLD))
     }
 

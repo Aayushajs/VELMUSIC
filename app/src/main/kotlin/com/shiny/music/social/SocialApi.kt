@@ -177,6 +177,7 @@ class SocialApi(private val baseUrl: () -> String) {
         body: JsonElement? = null,
     ): T =
         withContext(Dispatchers.IO) {
+            if (baseUrl().isBlank()) throw IOException("No social server is set up for this app")
             val requestBody =
                 when {
                     body != null -> body.toString().toRequestBody(JSON_TYPE)

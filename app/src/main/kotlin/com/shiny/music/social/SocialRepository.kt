@@ -31,7 +31,7 @@ class SocialRepository @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile
-    private var serverUrl: String = ShinyLinks.WEB_BASE
+    private var serverUrl: String = ShinyLinks.SOCIAL_BASE
 
     val api = SocialApi { serverUrl }
 
@@ -50,7 +50,7 @@ class SocialRepository @Inject constructor(
     init {
         scope.launch {
             context.dataStore.data.collect { prefs ->
-                serverUrl = prefs[SocialServerUrlKey]?.takeIf { BuildConfig.DEBUG && it.isNotBlank() } ?: ShinyLinks.WEB_BASE
+                serverUrl = prefs[SocialServerUrlKey]?.takeIf { BuildConfig.DEBUG && it.isNotBlank() } ?: ShinyLinks.SOCIAL_BASE
                 _privateSession.value = prefs[SocialPrivateSessionKey] ?: false
                 val token = prefs[SocialSessionTokenKey]?.takeIf { it.isNotBlank() }
                 _token.value = token
