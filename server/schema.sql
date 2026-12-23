@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS friend_requests (
 );
 CREATE INDEX IF NOT EXISTS friend_requests_to ON friend_requests(to_id);
 
--- A playlist shared from the app as a link, shinymusic.in/p/ID. A playlist that only lives on a phone
+-- A playlist shared from the app as a link, /p/ID. A playlist that only lives on a phone
 -- (a Spotify import, one made in Shiny) has no page anywhere else, so its songs are kept here.
 CREATE TABLE IF NOT EXISTS shared_playlists (
   id           TEXT PRIMARY KEY,
