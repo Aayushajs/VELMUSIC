@@ -12,6 +12,21 @@ const PAIR_RE = /^[0-9a-f]{32}$/;
 const INVITE_TTL_MS = 24 * 60 * 60_000;
 /** Silent this long, the next song is a new listening session and makes a sound. */
 const SESSION_GAP_MS = 20 * 60_000;
+const PAGE = 50;
+const KEEP_MESSAGES = 5_000;
+/** Messages with a meaning of their own. A song, photo or voice carries something; the rest are gestures. */
+const KINDS = ["text", "song", "photo", "voice", "heart", "miss", "sorry", "space", "talk", "hug", "night"];
+/** These say the two have fallen out. A hug from the other one, or two days, ends it. */
+const UPSET = ["sorry", "space", "talk"];
+const UPSET_MS = 48 * 60 * 60_000;
+/** Asking for some time is answered with quiet: gestures arrive, but don't ring. */
+const SPACE_MS = 2 * 60 * 60_000;
+const PHOTO_MAX_BYTES = 700_000;
+/** About three minutes of speech at the rate the app records. */
+const VOICE_MAX_BYTES = 1_200_000;
+const VOICE_MAX_MS = 5 * 60_000;
+const DAY_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const SONG_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 /** Skipping through songs doesn't send one push each. */
 const MIN_GAP_MS = 5_000;
 
@@ -22,10 +37,65 @@ const text = (value, max) => (typeof value === "string" ? value.replace(/[\u0000
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
 const stub = (env, name) => env.PAIRS.get(env.PAIRS.idFromName(name));
 
+function cleanSong(raw) {
+  const id = text(raw?.id, 64);
+  const title = text(raw?.title, 200);
+  if (!SONG_ID_RE.test(id) || !title) return null;
+  return { id, title, artist: text(raw.artist, 200), thumbnail: /^https:\/\/[^\s"'<>]{1,500}$/.test(raw.thumbnail) ? raw.thumbnail : "" };
+}
+
+/** The pair's live connection: messages, typing, seen, and what the partner plays. */
+export function pairSocket(request, env) {
+  const [id, secret] = (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "").split(".");
+  if (!PAIR_RE.test(id) || !secret) return new Response("unauthorized", { status: 401 });
+  if (request.headers.get("Upgrade") !== "websocket") return new Response("upgrade required", { status: 426 });
+  return stub(env, id).fetch(request);
+}
+
+/** One picture, sent as bytes and kept with the pair. Answers a Response. */
+export async function pairPhoto(request, env, path) {
+  const [id, secret] = (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "").split(".");
+  const refuse = (status, error) => new Response(JSON.stringify({ error }), { status, headers: { "Content-Type": "application/json" } });
+  if (!PAIR_RE.test(id) || !secret) return refuse(401, "unauthorized");
+  const pair = stub(env, id);
+  if (request.method === "POST" && path === "/v1/pairs/photos") {
+    if (Number(request.headers.get("Content-Length")) > PHOTO_MAX_BYTES) return refuse(413, "too_large");
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength > PHOTO_MAX_BYTES) return refuse(413, "too_large");
+    const head = new Uint8Array(bytes.slice(0, 3));
+    if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) return refuse(400, "not_a_jpeg");
+    const saved = await pair.savePhoto(secret, bytes);
+    return saved ? Response.json({ photo: saved }, { status: 201 }) : refuse(401, "unauthorized");
+  }
+  if (request.method === "GET" && path === "/v1/pairs/photos") {
+    const photos = await pair.album(secret);
+    return photos ? Response.json({ photos }) : refuse(401, "unauthorized");
+  }
+  if (request.method === "POST" && path === "/v1/pairs/voices") {
+    if (Number(request.headers.get("Content-Length")) > VOICE_MAX_BYTES) return refuse(413, "too_large");
+    const bytes = await request.arrayBuffer();
+    if (bytes.byteLength > VOICE_MAX_BYTES) return refuse(413, "too_large");
+    // An MP4 file names its kind right after its first length: "ftyp".
+    if (new TextDecoder().decode(bytes.slice(4, 8)) !== "ftyp") return refuse(400, "not_audio");
+    const saved = await pair.saveVoice(secret, bytes);
+    return saved ? Response.json({ voice: saved }, { status: 201 }) : refuse(401, "unauthorized");
+  }
+  const spoken = path.match(/^\/v1\/pairs\/voices\/(\d{1,12})$/);
+  if (request.method === "GET" && spoken) {
+    const bytes = await pair.voice(secret, Number(spoken[1]));
+    return bytes ? new Response(bytes, { headers: { "Content-Type": "audio/mp4", "Cache-Control": "private, max-age=31536000, immutable" } }) : refuse(404, "not_found");
+  }
+  const match = path.match(/^\/v1\/pairs\/photos\/(\d{1,12})$/);
+  if (request.method !== "GET" || !match) return refuse(404, "not_found");
+  const bytes = await pair.photo(secret, Number(match[1]));
+  if (!bytes) return refuse(404, "not_found");
+  return new Response(bytes, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable" } });
+}
+
 /** Answers [status, body] for /v1/pairs requests, or null when the path isn't one. */
 export async function pairRoute(request, env, path) {
   const key = `${request.method} ${path}`;
-  const known = ["POST /v1/pairs", "POST /v1/pairs/join", "GET /v1/pairs/me", "DELETE /v1/pairs/me", "PUT /v1/pairs/token", "POST /v1/pairs/playing", "POST /v1/pairs/invite"];
+  const known = ["POST /v1/pairs", "POST /v1/pairs/join", "GET /v1/pairs/me", "DELETE /v1/pairs/me", "PUT /v1/pairs/token", "POST /v1/pairs/playing", "POST /v1/pairs/room", "POST /v1/pairs/heard"];
   if (!known.includes(key)) return null;
   let body = {};
   if (request.method === "POST" || request.method === "PUT") {
@@ -61,16 +131,271 @@ export async function pairRoute(request, env, path) {
   if (key === "GET /v1/pairs/me") return pair.view(secret);
   if (key === "DELETE /v1/pairs/me") return pair.unlink(secret);
   if (key === "PUT /v1/pairs/token") return pair.setToken(secret, text(body.token, 4096));
-  if (key === "POST /v1/pairs/invite") return pair.invite(secret, text(body.code, 12).toUpperCase());
-  return pair.playing(secret, {
-    id: text(body.id, 64),
-    title: text(body.title, 200),
-    artist: text(body.artist, 200),
-    thumbnail: /^https:\/\/[^\s"'<>]{1,500}$/.test(body.thumbnail) ? body.thumbnail : "",
-  });
+  if (key === "POST /v1/pairs/room") return pair.room(secret);
+  if (key === "POST /v1/pairs/heard") return pair.heard(secret, cleanSong(body));
+  return pair.playing(secret, cleanSong(body));
 }
 
 export class CouplePair extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    // Answered without waking the object, so an open chat that says nothing costs nothing.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    this.sent = new Map();
+  }
+
+  // The chat
+
+  /** Created on first use: an invite code's object never needs it. */
+  table() {
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, side TEXT NOT NULL, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, text TEXT NOT NULL, song TEXT, at INTEGER NOT NULL)",
+    );
+    // Added after the first pairs had messages.
+    if (!this.ctx.storage.sql.exec("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'reply'").toArray().length) {
+      this.ctx.storage.sql.exec("ALTER TABLE messages ADD COLUMN reply INTEGER");
+    }
+    if (!this.ctx.storage.sql.exec("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'photo'").toArray().length) {
+      this.ctx.storage.sql.exec("ALTER TABLE messages ADD COLUMN photo INTEGER");
+    }
+    this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS photos (id INTEGER PRIMARY KEY AUTOINCREMENT, side TEXT NOT NULL, bytes BLOB NOT NULL, at INTEGER NOT NULL)");
+    if (!this.ctx.storage.sql.exec("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'voice'").toArray().length) {
+      this.ctx.storage.sql.exec("ALTER TABLE messages ADD COLUMN voice INTEGER");
+      this.ctx.storage.sql.exec("ALTER TABLE messages ADD COLUMN length INTEGER");
+    }
+    this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS voices (id INTEGER PRIMARY KEY AUTOINCREMENT, side TEXT NOT NULL, bytes BLOB NOT NULL, at INTEGER NOT NULL)");
+    this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS heard (id TEXT PRIMARY KEY, song TEXT NOT NULL, times INTEGER NOT NULL, at INTEGER NOT NULL)");
+  }
+
+  page(me, before = Number.MAX_SAFE_INTEGER) {
+    this.table();
+    return this.ctx.storage.sql
+      .exec("SELECT * FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?", before, PAGE)
+      .toArray()
+      .reverse()
+      .map((row) => this.messageFor(row, me));
+  }
+
+  messageFor(row, member) {
+    const quoted = row.reply ? this.ctx.storage.sql.exec("SELECT * FROM messages WHERE id = ?", row.reply).toArray()[0] : null;
+    const reply = quoted && {
+      id: quoted.id,
+      mine: quoted.side === member.hash,
+      kind: quoted.kind,
+      text: (quoted.text || (quoted.song ? JSON.parse(quoted.song).title : "")).slice(0, 140),
+    };
+    return { reply, id: row.id, key: row.key, mine: row.side === member.hash, kind: row.kind, text: row.text, song: row.song ? JSON.parse(row.song) : null, photo: row.photo ?? null, voice: row.voice ?? null, length: row.length ?? null, at: row.at };
+  }
+
+  async savePhoto(secret, bytes) {
+    const s = await this.sides(secret);
+    if (!s) return null;
+    this.table();
+    return this.ctx.storage.sql.exec("INSERT INTO photos (side, bytes, at) VALUES (?, ?, ?) RETURNING id", s.me.hash, bytes, Date.now()).one().id;
+  }
+
+  async saveVoice(secret, bytes) {
+    const s = await this.sides(secret);
+    if (!s) return null;
+    this.table();
+    return this.ctx.storage.sql.exec("INSERT INTO voices (side, bytes, at) VALUES (?, ?, ?) RETURNING id", s.me.hash, bytes, Date.now()).one().id;
+  }
+
+  async voice(secret, id) {
+    if (!(await this.sides(secret))) return null;
+    this.table();
+    return this.ctx.storage.sql.exec("SELECT bytes FROM voices WHERE id = ?", id).toArray()[0]?.bytes ?? null;
+  }
+
+  /** Every photo sent, newest first, without the pictures themselves. */
+  async album(secret) {
+    const s = await this.sides(secret);
+    if (!s) return null;
+    this.table();
+    return this.ctx.storage.sql
+      .exec("SELECT photo, side, text, at FROM messages WHERE photo IS NOT NULL ORDER BY id DESC LIMIT 1000")
+      .toArray()
+      .map((row) => ({ id: row.photo, mine: row.side === s.me.hash, text: row.text, at: row.at }));
+  }
+
+  async photo(secret, id) {
+    if (!(await this.sides(secret))) return null;
+    this.table();
+    return this.ctx.storage.sql.exec("SELECT bytes FROM photos WHERE id = ?", id).toArray()[0]?.bytes ?? null;
+  }
+
+  /** Counts a song the two heard together, for "our song". */
+  async heard(secret, song) {
+    if (!(await this.sides(secret))) return [401, { error: "unauthorized" }];
+    if (!song) return [400, { error: "bad_track" }];
+    this.table();
+    const now = Date.now();
+    this.ctx.storage.sql.exec(
+      "INSERT INTO heard (id, song, times, at) VALUES (?1, ?2, 1, ?3) ON CONFLICT(id) DO UPDATE SET times = times + 1, song = ?2, at = ?3 WHERE at < ?3 - 60000",
+      song.id, JSON.stringify(song), now,
+    );
+    return [200, { ourSong: this.ourSong() }];
+  }
+
+  ourSong() {
+    this.table();
+    const row = this.ctx.storage.sql.exec("SELECT * FROM heard WHERE times > 1 ORDER BY times DESC, at DESC LIMIT 1").toArray()[0];
+    return row ? { ...JSON.parse(row.song), times: row.times } : null;
+  }
+
+  /** How things stand between them, as [member] sees it. */
+  moodFor(mood, member) {
+    return mood && Date.now() - mood.at < UPSET_MS ? { kind: mood.kind, mine: mood.by === member.hash, at: mood.at } : null;
+  }
+
+  socketsOf(member) {
+    return member ? this.ctx.getWebSockets(member.hash) : [];
+  }
+
+  tell(member, message) {
+    const frame = JSON.stringify(message);
+    for (const ws of this.socketsOf(member)) {
+      try {
+        ws.send(frame);
+      } catch {}
+    }
+  }
+
+  async fetch(request) {
+    const secret = (request.headers.get("Authorization") ?? "").split(".")[1] ?? "";
+    const s = await this.sides(secret);
+    if (!s) return new Response("unauthorized", { status: 401 });
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], [s.me.hash]);
+    pair[1].send(JSON.stringify({
+      t: "hello",
+      you: s.me.name,
+      partner: s.partner?.name ?? null,
+      online: this.socketsOf(s.partner).length > 0,
+      seen: s.partner?.seen ?? 0,
+      playing: s.partner?.song ?? null,
+      messages: this.page(s.me),
+      dates: (await this.ctx.storage.get("dates")) ?? {},
+      mood: this.moodFor(await this.ctx.storage.get("mood"), s.me),
+      ourSong: this.ourSong(),
+    }));
+    this.tell(s.partner, { t: "online", online: true });
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  async webSocketMessage(ws, raw) {
+    const [digest] = this.ctx.getTags(ws);
+    const members = (await this.ctx.storage.get("members")) ?? [];
+    const me = members.find((m) => m.hash === digest);
+    if (!me) return ws.close(4410, "unlinked");
+    const partner = members.find((m) => m !== me) ?? null;
+    if (typeof raw !== "string" || raw.length > 8_192) return;
+    let msg;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (msg?.t === "typing") return this.tell(partner, { t: "typing" });
+    if (msg?.t === "history") return ws.send(JSON.stringify({ t: "history", messages: this.page(me, Number(msg.before) || 0) }));
+    if (msg?.t === "name") {
+      const name = text(msg.name, 24);
+      if (!name || name === me.name) return;
+      me.name = name;
+      await this.ctx.storage.put("members", members);
+      return this.tell(partner, { t: "name", name });
+    }
+    if (msg?.t === "seen") {
+      const id = Number(msg.id) || 0;
+      if (id <= (me.seen ?? 0)) return;
+      me.seen = id;
+      await this.ctx.storage.put("members", members);
+      return this.tell(partner, { t: "seen", id });
+    }
+    if (msg?.t === "dates") {
+      // Either may set any: the day they got together, the day they next meet, and what they call their room.
+      const dates = { ...((await this.ctx.storage.get("dates")) ?? {}) };
+      for (const key of ["since", "meet"]) {
+        if (msg[key] === null) delete dates[key];
+        else if (typeof msg[key] === "string" && DAY_RE.test(msg[key])) dates[key] = msg[key];
+      }
+      if (msg.room === null) delete dates.room;
+      else if (text(msg.room, 30)) dates.room = text(msg.room, 30);
+      await this.ctx.storage.put("dates", dates);
+      for (const member of members) this.tell(member, { t: "dates", dates });
+      return;
+    }
+    if (msg?.t === "okay") {
+      // Whoever asked may let it go; the other one answers with a hug instead.
+      const mood = await this.ctx.storage.get("mood");
+      if (mood?.by !== me.hash) return;
+      await this.ctx.storage.delete("mood");
+      for (const member of members) this.tell(member, { t: "mood", mood: null });
+      return;
+    }
+    if (msg?.t === "send") return this.say(ws, me, partner, msg);
+  }
+
+  async say(ws, me, partner, msg) {
+    const key = text(msg.key, 40);
+    const song = cleanSong(msg.song);
+    const photo = Number.isSafeInteger(msg.photo) ? msg.photo : null;
+    const voice = !photo && Number.isSafeInteger(msg.voice) ? msg.voice : null;
+    const length = voice ? Math.min(VOICE_MAX_MS, Math.max(0, Number(msg.length) || 0)) : null;
+    const kind = photo ? "photo" : voice ? "voice" : song ? "song" : KINDS.includes(msg.kind) && !["photo", "voice", "song"].includes(msg.kind) ? msg.kind : "text";
+    // Line breaks are part of a message; other control characters aren't.
+    const body = typeof msg.text === "string" ? msg.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim().slice(0, 1000) : "";
+    if (!key || (kind === "text" && !body)) return;
+    const now = Date.now();
+    const recent = (this.sent.get(me.hash) ?? []).filter((at) => now - at < 10_000);
+    if (recent.length >= 20) return ws.send(JSON.stringify({ t: "slow_down", key }));
+    this.sent.set(me.hash, [...recent, now]);
+
+    this.table();
+    const sql = this.ctx.storage.sql;
+    if (photo && !sql.exec("SELECT 1 FROM photos WHERE id = ? AND side = ?", photo, me.hash).toArray().length) return;
+    if (voice && !sql.exec("SELECT 1 FROM voices WHERE id = ? AND side = ?", voice, me.hash).toArray().length) return;
+    // A resend after a lost connection carries the same key and is the same message.
+    const known = sql.exec("SELECT * FROM messages WHERE key = ?", key).toArray()[0];
+    if (known) return known.side === me.hash ? ws.send(JSON.stringify({ t: "message", message: this.messageFor(known, me) })) : undefined;
+    const reply = Number.isSafeInteger(msg.reply) && sql.exec("SELECT 1 FROM messages WHERE id = ?", msg.reply).toArray().length ? msg.reply : null;
+    const row = sql
+      .exec("INSERT INTO messages (side, key, kind, text, song, at, reply, photo, voice, length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *", me.hash, key, kind, body, song ? JSON.stringify(song) : null, now, reply, photo, voice, length)
+      .one();
+    sql.exec("DELETE FROM messages WHERE id <= ?", row.id - KEEP_MESSAGES);
+    this.tell(me, { t: "message", message: this.messageFor(row, me) });
+    if (!partner) return;
+    const before = await this.ctx.storage.get("mood");
+    const open = before && now - before.at < UPSET_MS ? before : null;
+    let mood = open;
+    if (UPSET.includes(kind)) mood = { kind, by: me.hash, at: now };
+    // Made up when the one who was asked gives the hug, not the one who asked.
+    else if (kind === "hug" && open && open.by !== me.hash) mood = null;
+    if (mood !== open) {
+      if (mood) await this.ctx.storage.put("mood", mood);
+      else await this.ctx.storage.delete("mood");
+      for (const member of [me, partner]) this.tell(member, { t: "mood", mood: this.moodFor(mood, member) });
+    }
+    if (this.socketsOf(partner).length > 0) return this.tell(partner, { t: "message", message: this.messageFor(row, partner) });
+    if (partner.token) {
+      const data = { type: "partner_message", name: me.name, kind, text: (body || song?.title || "").slice(0, 300), at: String(now) };
+      const quiet = open?.kind === "space" && open.by === partner.hash && now - open.at < SPACE_MS;
+      await this.deliverTo(partner, { ...data, quiet: quiet ? "1" : "0" }, !quiet, "message");
+    }
+  }
+
+  async webSocketClose(ws) {
+    const [digest] = this.ctx.getTags(ws);
+    const members = (await this.ctx.storage.get("members")) ?? [];
+    const me = members.find((m) => m.hash === digest);
+    if (!me || this.socketsOf(me).some((other) => other !== ws)) return;
+    this.tell(members.find((m) => m !== me), { t: "online", online: false });
+  }
+
+  async webSocketError(ws) {
+    await this.webSocketClose(ws);
+  }
+
   // As an invite code
 
   async reserve(pairId) {
@@ -130,6 +455,7 @@ export class CouplePair extends DurableObject {
   async unlink(secret) {
     if (!(await this.sides(secret))) return [401, { error: "unauthorized" }];
     await this.ctx.storage.deleteAll();
+    for (const ws of this.ctx.getWebSockets()) ws.close(4410, "unlinked");
     return [200, { unlinked: true }];
   }
 
@@ -144,9 +470,14 @@ export class CouplePair extends DurableObject {
   async playing(secret, track) {
     const s = await this.sides(secret);
     if (!s) return [401, { error: "unauthorized" }];
-    if (!/^[A-Za-z0-9_-]{11}$/.test(track.id) || !track.title) return [400, { error: "bad_track" }];
+    if (!track) return [400, { error: "bad_track" }];
     const now = Date.now();
     const last = s.me.last;
+    if (s.me.song?.id !== track.id) {
+      s.me.song = { ...track, at: now };
+      await this.ctx.storage.put("members", s.members);
+      this.tell(s.partner, { t: "playing", song: s.me.song });
+    }
     if (!s.partner?.token) return [200, { result: "no_partner" }];
     const fresh = !last || now - last.at > SESSION_GAP_MS;
     if (!fresh && (last.id === track.id || now - last.at < MIN_GAP_MS)) {
@@ -159,30 +490,43 @@ export class CouplePair extends DurableObject {
     }
     s.me.last = { id: track.id, at: now };
     await this.ctx.storage.put("members", s.members);
-    const data = { type: "partner_playing", from: s.me.name, alert: fresh ? "1" : "0", at: String(now), ...track };
-    return [200, { result: await this.deliver(secret, s.partner.token, data, fresh), alert: fresh }];
+    const data = { type: "partner_playing", name: s.me.name, alert: fresh ? "1" : "0", at: String(now), ...track };
+    // An open chat already shows the song.
+    if (this.socketsOf(s.partner).length > 0) return [200, { result: "shown", alert: false }];
+    return [200, { result: await this.deliverTo(s.partner, data, fresh, "playing"), alert: fresh }];
   }
 
-  /** Asks the partner into a room that has just been opened. */
-  async invite(secret, code) {
-    const s = await this.sides(secret);
-    if (!s) return [401, { error: "unauthorized" }];
-    if (!CODE_RE.test(code)) return [400, { error: "bad_code" }];
-    if (!s.partner?.token) return [200, { result: "no_partner" }];
-    const now = Date.now();
-    if (now - (s.me.invitedAt ?? 0) < MIN_GAP_MS) return [200, { result: "skipped" }];
-    s.me.invitedAt = now;
-    await this.ctx.storage.put("members", s.members);
-    return [200, { result: await this.deliver(secret, s.partner.token, { type: "partner_invite", from: s.me.name, code }, true) }];
+  /**
+   * The pair's one listening room: the live one, or a new one when that has emptied out. The two
+   * never see its code; they hold its key because they are linked.
+   */
+  async room(secret) {
+    if (!(await this.sides(secret))) return [401, { error: "unauthorized" }];
+    // Both phones may ask at the same moment and must get the same room.
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const at = (code) => this.env.ROOMS.get(this.env.ROOMS.idFromName(code));
+      const held = await this.ctx.storage.get("room");
+      if (held && (await at(held.code).fetch("https://room/preview")).ok) return [200, held];
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const room = { code: newCode(), key: random(16) };
+        const claimed = await at(room.code).fetch(`https://room/claim?code=${room.code}&key=${room.key}`, { method: "POST" });
+        if (!claimed.ok) continue;
+        await this.ctx.storage.put("room", room);
+        return [200, room];
+      }
+      return [503, { error: "busy" }];
+    });
   }
 
-  async deliver(secret, token, data, urgent) {
-    const result = await push(this.env, token, data, { urgent });
+  async deliverTo(member, data, urgent, topic) {
+    const { token } = member;
+    const result = await push(this.env, token, data, { urgent, topic });
     if (result === "gone") {
-      const again = await this.sides(secret);
-      if (again?.partner?.token === token) {
-        again.partner.token = null;
-        await this.ctx.storage.put("members", again.members);
+      const members = (await this.ctx.storage.get("members")) ?? [];
+      const now = members.find((m) => m.token === token);
+      if (now) {
+        now.token = null;
+        await this.ctx.storage.put("members", members);
       }
     }
     return result;

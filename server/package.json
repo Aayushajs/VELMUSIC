@@ -10,7 +10,7 @@
     "deploy": "wrangler deploy",
     "together:dev": "wrangler dev -c together/wrangler.toml --port 8788 --ip 0.0.0.0",
     "together:deploy": "wrangler deploy -c together/wrangler.toml",
-    "together:dev:group": "wrangler dev -c together/wrangler.toml --port 8789 --var ROOM_SIZE:32",
+    "together:dev:two": "wrangler dev -c together/wrangler.toml --port 8789 --inspector-port 9331 --var ROOM_SIZE:2",
     "together:test": "node together/test/couple.mjs",
     "together:test:pair": "node together/test/pair.mjs",
     "together:test:group": "node together/test/smoke.mjs"

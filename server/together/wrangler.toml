@@ -5,9 +5,8 @@ main = "src/index.js"
 compatibility_date = "2024-09-23"
 
 [vars]
-# People per room. "2": a room belongs to a couple and both may control the music.
-# Up to "32" gives the original group listening.
-ROOM_SIZE = "2"
+# People in a room opened with a code, up to 32. A linked couple's own room always holds two.
+ROOM_SIZE = "32"
 # Where the invite page sends people who don't have Shiny yet.
 # Empty: the page shows no download button.
 APP_DOWNLOAD_URL = ""

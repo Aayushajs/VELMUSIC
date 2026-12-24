@@ -1,7 +1,7 @@
-// Two-person rooms (ROOM_SIZE = "2"): `npm run together:dev`, then `npm run together:test`.
+// Two-person rooms (ROOM_SIZE = "2"): `npm run together:dev:two`, then `npm run together:test`.
 import WebSocket from "ws";
 
-const BASE = process.env.TOGETHER_URL ?? "http://127.0.0.1:8788";
+const BASE = process.env.TOGETHER_URL ?? "http://127.0.0.1:8789";
 let failures = 0;
 let checks = 0;
 const check = (ok, label) => {

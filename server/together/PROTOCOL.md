@@ -66,7 +66,8 @@ guestsCanControl?, votesReorder?}` (opening the door lets everyone waiting in), 
 
 ## Pairs
 
-With `ROOM_SIZE = "2"` in `wrangler.toml` a room holds two people and `guestsCanControl` starts on. A partner who
+A linked pair's room (`POST /v1/pairs/room` gives both phones its code and key), or any room with
+`ROOM_SIZE = "2"`, holds two people and `guestsCanControl` starts on. A partner who
 drops keeps their seat until forgotten (see Upkeep), and the same `device` gets its seat back without a token.
 Anyone else gets `denied {reason:"full"}`, also when approved after the room filled up. One skip vote is enough.
 

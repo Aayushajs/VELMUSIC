@@ -1,8 +1,8 @@
-// End-to-end check of the Together server: `npm run together:dev:group`, then `npm run together:test:group`.
+// End-to-end check of the Together server: `npm run together:dev`, then `npm run together:test:group`.
 // Plays a host and three guests through a whole session and asserts what each one sees.
 import WebSocket from "ws";
 
-const BASE = process.env.TOGETHER_URL ?? "http://127.0.0.1:8789";
+const BASE = process.env.TOGETHER_URL ?? "http://127.0.0.1:8788";
 const WS_BASE = BASE.replace(/^http/, "ws");
 let failures = 0;
 let checks = 0;

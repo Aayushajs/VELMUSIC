@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { invitePage, homePage } from "./pages.js";
-import { pairRoute } from "./pair.js";
+import { pairPhoto, pairRoute, pairSocket } from "./pair.js";
 
 export { CouplePair } from "./pair.js";
 
@@ -27,6 +27,8 @@ const MAX_MEMBERS = 32;
 const MAX_QUEUE = 200;
 const MAX_CHAT = 60;
 const HOST_GRACE_MS = 45_000;
+/** In a couple's own room either of the two can carry on, so there is less to wait for. */
+const PAIR_GRACE_MS = 8_000;
 const MEMBER_FORGET_MS = 10 * 60_000;
 const EMPTY_ROOM_TTL_MS = 15 * 60_000;
 const PENDING_ADD_TTL_MS = 8_000;
@@ -59,6 +61,8 @@ async function route(request, env) {
   if (path === "/v1/health") return json({ ok: true, protocol: PROTOCOL, time: Date.now() });
   if (path === "/v1/rooms" && method === "POST") return createRoom(url, env);
 
+  if (path === "/v1/pairs/socket" && method === "GET") return pairSocket(request, env);
+  if (path.startsWith("/v1/pairs/photos") || path.startsWith("/v1/pairs/voices")) return pairPhoto(request, env, path);
   if (path.startsWith("/v1/pairs")) {
     const answer = await pairRoute(request, env, path);
     if (answer) return json(answer[1], answer[0]);
@@ -115,8 +119,9 @@ export class TogetherRoom extends DurableObject {
     this.buckets = new Map();
   }
 
-  /** How many people a room holds. Set ROOM_SIZE to "2" for rooms that belong to a couple. */
+  /** A linked pair's room (it has a key) holds two. Any other holds ROOM_SIZE. */
   get size() {
+    if (this.room?.key) return 2;
     return clamp(Math.floor(num(this.env.ROOM_SIZE)) || MAX_MEMBERS, 2, MAX_MEMBERS);
   }
 
@@ -146,7 +151,7 @@ export class TogetherRoom extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     await this.load();
-    if (url.pathname === "/claim") return this.claim(url.searchParams.get("code"));
+    if (url.pathname === "/claim") return this.claim(url.searchParams.get("code"), url.searchParams.get("key"));
     if (url.pathname === "/preview") {
       if (!this.room || this.room.ended) return json({ error: "not_found" }, 404);
       return json(this.preview());
@@ -169,7 +174,8 @@ export class TogetherRoom extends DurableObject {
     return json({ error: "not_found" }, 404);
   }
 
-  async claim(code) {
+  /** With a [key] the room belongs to a linked pair: whoever has it walks in, nobody else can ask. */
+  async claim(code, key = null) {
     // A code is free if it was never used or its session is over.
     if (this.room && !this.room.ended) return json({ error: "taken" }, 409);
     await this.ctx.storage.deleteAll();
@@ -177,9 +183,10 @@ export class TogetherRoom extends DurableObject {
       code,
       createdAt: Date.now(),
       hostKey: randomToken(16),
+      key,
       hostId: null,
       ended: false,
-      settings: { approval: "ask", guestsCanAdd: true, guestsCanControl: this.isPair, votesReorder: true },
+      settings: { approval: key ? "open" : "ask", guestsCanAdd: true, guestsCanControl: !!key || this.isPair, votesReorder: true },
       members: {},
       pending: {},
       banned: [],
@@ -295,6 +302,7 @@ export class TogetherRoom extends DurableObject {
         if (member.id === room.hostId) room.hostGoneSince = null;
         ws.serializeAttachment({ ...attachment, memberId: member.id });
         room.emptySince = null;
+        this.takeOver(member);
         await this.save();
         this.welcome(ws, member);
         this.broadcastRoom(ws);
@@ -305,6 +313,12 @@ export class TogetherRoom extends DurableObject {
     if (device && room.banned.includes(device)) {
       safeSend(ws, { t: "denied", reason: "blocked" });
       ws.close(4403, "blocked");
+      return;
+    }
+
+    if (room.key && msg.key !== room.key) {
+      safeSend(ws, { t: "denied", reason: "declined" });
+      ws.close(4403, "declined");
       return;
     }
 
@@ -332,10 +346,25 @@ export class TogetherRoom extends DurableObject {
       room.hostId = member.id;
       room.hostGoneSince = null;
     }
+    this.takeOver(member);
     ws.serializeAttachment({ ...attachment, memberId: member.id });
     await this.save();
     this.welcome(ws, member);
     this.broadcastRoom(ws);
+  }
+
+  get hostGrace() {
+    return this.room.key ? PAIR_GRACE_MS : HOST_GRACE_MS;
+  }
+
+  /** Someone walking into their pair's room after the other has gone leads it at once. */
+  takeOver(member) {
+    const room = this.room;
+    if (!room.key || room.hostId === member.id) return;
+    const host = room.members[room.hostId];
+    if (host?.connected || (host && Date.now() - (room.hostGoneSince ?? 0) < PAIR_GRACE_MS)) return;
+    room.hostId = member.id;
+    room.hostGoneSince = null;
   }
 
   addMember(name, device, mode) {
@@ -709,7 +738,7 @@ export class TogetherRoom extends DurableObject {
         changed = true;
       }
     }
-    if (room.hostGoneSince && now - room.hostGoneSince >= HOST_GRACE_MS) {
+    if (room.hostGoneSince && now - room.hostGoneSince >= this.hostGrace) {
       if (this.promoteHost()) changed = true;
     }
     if (changed) {
@@ -725,7 +754,7 @@ export class TogetherRoom extends DurableObject {
     const times = [];
     if (room.ended) times.push(Date.now() + 60_000);
     if (room.emptySince) times.push(room.emptySince + EMPTY_ROOM_TTL_MS);
-    if (room.hostGoneSince) times.push(room.hostGoneSince + HOST_GRACE_MS);
+    if (room.hostGoneSince) times.push(room.hostGoneSince + this.hostGrace);
     for (const m of Object.values(room.members)) if (!m.connected) times.push(m.lastSeen + MEMBER_FORGET_MS);
     if (!times.length) return;
     await this.ctx.storage.setAlarm(Math.max(Date.now() + 1_000, Math.min(...times)));

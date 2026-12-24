@@ -28,10 +28,11 @@ async function accessToken(account, env) {
 }
 
 /**
- * Sends [data] to one phone. Answers "sent", "gone" (the app was removed or its token replaced),
+ * Sends [data] to one phone. FCM refuses the keys "from", "message_type" and any starting "google" or "gcm".
+ * Answers "sent", "gone" (the app was removed or its token replaced),
  * "off" (no FCM_SERVICE_ACCOUNT secret on this server) or "failed".
  */
-export async function push(env, token, data, { urgent }) {
+export async function push(env, token, data, { urgent, topic }) {
   if (!env.FCM_SERVICE_ACCOUNT) return "off";
   try {
     const account = JSON.parse(env.FCM_SERVICE_ACCOUNT);
@@ -40,13 +41,13 @@ export async function push(env, token, data, { urgent }) {
       headers: { Authorization: `Bearer ${await accessToken(account, env)}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         // Data only: the app writes the notification itself, in the phone's language.
-        message: { token, data, android: { priority: urgent ? "HIGH" : "NORMAL", ttl: "600s", collapse_key: "playing" } },
+        message: { token, data, android: { priority: urgent ? "HIGH" : "NORMAL", ttl: topic === "message" ? "86400s" : "600s", collapse_key: topic } },
       }),
     });
     if (res.ok) return "sent";
     const text = await res.text();
     if (res.status === 404 || text.includes("UNREGISTERED")) return "gone";
-    console.error("push failed", res.status);
+    console.error("push failed", res.status, text.slice(0, 300));
     return "failed";
   } catch (error) {
     console.error("push failed", error.message);
