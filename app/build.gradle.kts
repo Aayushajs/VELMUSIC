@@ -45,8 +45,8 @@ android {
         applicationId = "com.sanayu.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 164
-        versionName = "1.0.0"
+        versionCode = 165
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

@@ -2,6 +2,16 @@
 
 The same notes appear in the app under *Settings → About → What's New*. APKs are on the [Releases](https://github.com/Aayushajs/VELMUSIC/releases) page. `scripts/release.sh` publishes the section whose heading is the current version.
 
+## 1.1.0
+
+**Make a status**, for everyone, with or without a partner. It is on Home.
+
+- **Ten topics:** good morning, good night, suvichar, shayari, travel, love, festivals, birthday, attitude and friends.
+- **Twelve designs,** drawn for the app: sunrise and chai, a moonlit night, old paper, marigolds and lamps, a postcard, a film roll and more.
+- **Lines in Hindi, Hinglish and English,** with new ones every day, or write your own and sign it with your name.
+- **Your photo:** pinch and drag to place it, with six looks. Drag the words anywhere, and change their font, colour and size.
+- **Status or post size,** shared straight to WhatsApp and Instagram or saved to your gallery.
+
 ## 1.0.0
 
 The first Sanayu: a music app for two people who are far apart.

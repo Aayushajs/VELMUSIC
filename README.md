@@ -34,6 +34,12 @@ Link your phones, hear the same song at the same moment, and know when the other
 - **Dates.** Days together, a countdown to your next meeting, a shared album and your song.
 - **Three sweet notes a day,** if you want them.
 
+### Make a status
+- **For everyone,** with or without a partner: good morning, good night, suvichar, shayari, travel, love, festivals, birthday, attitude and friends.
+- **Twelve designs** drawn for the app, three of them for your own photo.
+- **Lines in Hindi, Hinglish and English,** with new ones every day, or your own words.
+- **Edit** the font, colour, size and place of the words, and crop and colour the photo. In status or post size.
+
 ### With friends
 - **Listen Together:** up to 32 phones on the same song, each with their own headphones.
 - **Status cards:** five designs with your song and photo, ready for WhatsApp and Instagram.
