@@ -361,6 +361,16 @@ fun PlayerMenu(
             Material3MenuGroup(
                 glyphs = MenuGlyphs.Leading,
                 items = buildList {
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.card_make)) },
+                            icon = { Icon(painterResource(R.drawable.ic_launcher_nobg), contentDescription = null, modifier = Modifier.size(24.dp)) },
+                            onClick = {
+                                onDismiss()
+                                com.shiny.music.ui.liquid.share.SongCardRequest.open(navController, mediaMetadata)
+                            },
+                        )
+                    )
                     if (artists.isNotEmpty()) {
                         add(
                             Material3MenuItemData(

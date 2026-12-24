@@ -355,6 +355,14 @@ fun YouTubeSongMenu(
             Material3MenuGroup(
                 items = listOfNotNull(
                     Material3MenuItemData(
+                        title = { Text(text = stringResource(R.string.card_make)) },
+                        icon = { Icon(painterResource(R.drawable.ic_launcher_nobg), contentDescription = null, modifier = Modifier.size(24.dp)) },
+                        onClick = {
+                            onDismiss()
+                            com.shiny.music.ui.liquid.share.SongCardRequest.open(navController, song.toMediaMetadata())
+                        },
+                    ),
+                    Material3MenuItemData(
                         title = { Text(text = stringResource(R.string.play_next)) },
                         description = { Text(text = stringResource(R.string.play_next_desc)) },
                         icon = {
