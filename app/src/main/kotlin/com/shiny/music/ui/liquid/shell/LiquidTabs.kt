@@ -16,6 +16,6 @@ fun liquidTabIcon(screen: Screens): ImageVector = when (screen) {
     Screens.Home -> Icons.Rounded.Home
     Screens.Explore -> LiquidIcons.Grid
     Screens.Library -> LiquidIcons.Library
-    Screens.ListenTogether -> LiquidIcons.Waves
+    Screens.ListenTogether -> LiquidIcons.Birds
     else -> Icons.Rounded.Search
 }

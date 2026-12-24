@@ -142,6 +142,14 @@ fun NavGraphBuilder.navigationBuilder(
         screen("reels/${kind.name}") { com.shiny.music.reels.ReelsScreen(navController, kind) }
     }
 
+    screen("card") {
+        com.shiny.music.ui.liquid.share.SongCardScreen(navController)
+    }
+
+    screen("partner/photos") {
+        com.shiny.music.partner.PartnerAlbumScreen(navController)
+    }
+
     screen("partner") {
         com.shiny.music.partner.PartnerScreen(navController)
     }

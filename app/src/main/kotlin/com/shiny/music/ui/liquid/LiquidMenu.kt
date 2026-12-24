@@ -256,6 +256,8 @@ fun LiquidAlert(
     message: String? = null,
     dismissLabel: String = androidx.compose.ui.res.stringResource(android.R.string.cancel),
     destructive: Boolean = false,
+    /** Between the message and the buttons, such as a field to type in. */
+    content: (@Composable () -> Unit)? = null,
 ) {
     val colors = Liquid.colors
     val surface = if (colors.isDark) Color(0xFF2C2C2E) else Color(0xFFF9F9F9)
@@ -301,6 +303,7 @@ fun LiquidAlert(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
+            content?.invoke()
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                 AlertButton(dismissLabel, colors.fill, colors.label, Modifier.weight(1f), onDismiss)

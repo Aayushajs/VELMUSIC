@@ -24,7 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +40,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
+import com.music.innertube.models.SongItem
 import com.shiny.music.R
 import com.shiny.music.ui.liquid.ActivityIndicator
 import com.shiny.music.ui.liquid.ButtonTone
@@ -62,7 +65,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.util.Calendar
 import javax.inject.Inject
 
 @HiltViewModel
@@ -197,22 +199,10 @@ internal fun ReelsChip(text: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** Home's first lines: a greeting for the time of day and one-tap ways into the music. */
+/** Home's head: the birds under today's weather, then one-tap ways into the music. */
 @Composable
 internal fun HomeGreeting(navController: NavController) {
-    val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-    Text(
-        text = stringResource(
-            when (hour) {
-                in 5..11 -> R.string.home_good_morning
-                in 12..16 -> R.string.home_good_afternoon
-                else -> R.string.home_good_evening
-            }
-        ),
-        style = LiquidTypography.title1,
-        color = Liquid.colors.label,
-        modifier = Modifier.padding(start = HomeInset, end = HomeInset, bottom = 14.dp),
-    )
+    com.shiny.music.partner.HomeTop(navController)
     LazyRow(contentPadding = PaddingValues(horizontal = HomeInset), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(ReelsKind.entries, key = { it.name }) { kind ->
             ReelsChip(stringResource(kind.label), selected = false) { navController.navigate("reels/${kind.name}") }
@@ -225,7 +215,9 @@ internal fun HomeGreeting(navController: NavController) {
 internal fun ReelsShelf(activeId: String?, actions: LiquidActions, viewModel: ReelsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsState()
     LaunchedEffect(Unit) { viewModel.show(ReelsKind.All) }
-    val songs = state.page?.songs.orEmpty()
+    // Keeps what it first showed: the fuller list arrives in another order and would shuffle under the finger.
+    var songs by remember { mutableStateOf(emptyList<SongItem>()) }
+    LaunchedEffect(state.page) { if (songs.isEmpty()) songs = state.page?.songs.orEmpty() }
     if (songs.isEmpty()) return
     val title = stringResource(R.string.reels_title)
     Column {

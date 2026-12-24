@@ -131,7 +131,6 @@ private val TileWidth = HomeCardSize
 private val RecentWidth = HomeCardSize
 private val ArtistWidth = HomeCardSize
 private val AlbumWidth = HomeCardSize
-private val ShortcutHeight = 58.dp
 private val HomeHeadingStyle = LiquidTypography.title2
 private val HomeHeadingTop = 34.dp
 private val HomeHeadingBottom = 12.dp
@@ -359,22 +358,23 @@ internal fun RecentArtistsShelf(section: RecentArtistsSection, actions: LiquidAc
 internal fun ShortcutsRow(section: ShortcutsSection, actions: LiquidActions) {
     val combine by rememberPreference(CombineDownloadsWithDeviceKey, false)
     val tiles = remember(section, combine) { if (combine) combineDeviceTiles(section.tiles) else section.tiles }
-    ShortcutGrid(tiles) { tile, modifier -> Shortcut(tile, actions, modifier) }
+    ShortcutGrid(tiles, isWide = { it is LikedTile }) { tile, modifier -> Shortcut(tile, actions, modifier) }
 }
 
 @Composable
-internal fun <T> ShortcutGrid(tiles: List<T>, cell: @Composable (T, Modifier) -> Unit) {
+internal fun <T> ShortcutGrid(tiles: List<T>, isWide: (T) -> Boolean, cell: @Composable (T, Modifier) -> Unit) {
     val rows = remember(tiles) {
-        if (tiles.size % 2 == 1) listOf(tiles.take(1)) + tiles.drop(1).chunked(2) else tiles.chunked(2)
+        val (wide, small) = tiles.partition(isWide)
+        wide.map { listOf(it) } + small.chunked(2)
     }
     Column(
         Modifier
             .fillMaxWidth()
             .padding(start = PageMargin, end = PageMargin, top = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { tile -> cell(tile, Modifier.weight(1f)) }
             }
         }
@@ -385,11 +385,10 @@ internal fun <T> ShortcutGrid(tiles: List<T>, cell: @Composable (T, Modifier) ->
 private fun Shortcut(tile: LatelyTile, actions: LiquidActions, modifier: Modifier) {
     val nav = actions.navController
     when (tile) {
-        is LikedTile -> ShortcutCell(
+        is LikedTile -> LikedCard(
             title = stringResource(R.string.home_tile_liked),
-            cover = null,
-            icon = Icons.Rounded.Favorite,
-            plate = Liquid.colors.accent,
+            count = tile.count,
+            covers = latestLikedCovers(),
             onClick = {
                 nav.navigate(if (tile.fromSpotify) "local_playlist/${SpotifyImportRepository.LIKED_SONGS_PLAYLIST_ID}" else "auto_playlist/liked")
             },
@@ -399,6 +398,7 @@ private fun Shortcut(tile: LatelyTile, actions: LiquidActions, modifier: Modifie
             title = tile.playlist.title,
             cover = tile.playlist.thumbnails.firstOrNull(),
             icon = Icons.AutoMirrored.Rounded.QueueMusic,
+            shade = CardShade.Plum,
             onClick = { actions.open(tile.playlist) },
             onLongClick = { actions.menu(tile.playlist) },
             modifier = modifier,
@@ -409,6 +409,7 @@ private fun Shortcut(tile: LatelyTile, actions: LiquidActions, modifier: Modifie
                 title = tile.item.title,
                 cover = tile.item.thumbnailUrl,
                 icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                shade = CardShade.Plum,
                 onClick = { item?.let(actions::open) },
                 onLongClick = item?.let { { actions.menu(it) } },
                 modifier = modifier,
@@ -418,6 +419,8 @@ private fun Shortcut(tile: LatelyTile, actions: LiquidActions, modifier: Modifie
             title = stringResource(R.string.home_tile_downloads),
             cover = tile.cover,
             icon = Icons.Rounded.DownloadDone,
+            shade = CardShade.Lagoon,
+            count = tile.count,
             onClick = { nav.navigate("auto_playlist/downloaded") },
             modifier = modifier,
         )
@@ -425,6 +428,8 @@ private fun Shortcut(tile: LatelyTile, actions: LiquidActions, modifier: Modifie
             title = stringResource(R.string.home_tile_device),
             cover = tile.cover,
             icon = Icons.Rounded.PhoneAndroid,
+            shade = CardShade.Night,
+            count = tile.count,
             onClick = { nav.navigate("local_songs") },
             modifier = modifier,
         )
@@ -432,6 +437,7 @@ private fun Shortcut(tile: LatelyTile, actions: LiquidActions, modifier: Modifie
             title = stringResource(R.string.liquid_recently_added),
             cover = tile.cover,
             icon = Icons.Rounded.LibraryAdd,
+            shade = CardShade.Clay,
             onClick = { nav.navigate("recently_added") },
             modifier = modifier,
         )
@@ -439,65 +445,11 @@ private fun Shortcut(tile: LatelyTile, actions: LiquidActions, modifier: Modifie
             title = stringResource(R.string.liquid_history),
             cover = tile.cover,
             icon = Icons.Rounded.History,
+            shade = CardShade.Plum,
             onClick = { nav.navigate("history") },
             modifier = modifier,
         )
         else -> Unit
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun ShortcutCell(
-    title: String,
-    cover: String?,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier,
-    plate: Color? = null,
-    onLongClick: (() -> Unit)? = null,
-) {
-    val colors = Liquid.colors
-    val interaction = remember { MutableInteractionSource() }
-    val px = with(LocalDensity.current) { ShortcutHeight.roundToPx() }
-    val model = remember(cover, px) { cover?.resize(px, px) }
-    val fill = if (colors.isDark) Color.White.copy(alpha = 0.1f) else colors.gray6
-    Row(
-        modifier
-            .height(ShortcutHeight)
-            .pressScale(interaction, 0.97f)
-            .clip(RoundedCornerShape(8.dp).withCoverRounding())
-            .background(fill)
-            .combinedClickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (model != null) {
-            Artwork(model = model, shape = RectangleShape, hairline = false, modifier = Modifier.size(ShortcutHeight))
-        } else {
-            Box(
-                Modifier
-                    .size(ShortcutHeight)
-                    .background(plate ?: colors.gray5),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, null, tint = if (plate != null) Color.White else colors.label, modifier = Modifier.size(24.dp))
-            }
-        }
-        Text(
-            text = title,
-            style = LiquidTypography.footnote.copy(fontWeight = FontWeight.Bold),
-            color = colors.label,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp),
-        )
     }
 }
 

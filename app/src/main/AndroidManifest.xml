@@ -114,6 +114,7 @@
                 <data android:host="listen" />
                 <!-- Listen Together itself (the join-request notification opens it) -->
                 <data android:host="together" />
+                <data android:host="partner" />
                 <!-- Opened from Shiny's web pages: listen along, shared playlists and artists, profiles -->
                 <data android:host="watch" />
                 <data android:host="playlist" />

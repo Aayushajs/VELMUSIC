@@ -127,6 +127,8 @@ class App : Application(), SingletonImageLoader.Factory {
         applicationScope.launch(Dispatchers.IO) {
             com.shiny.music.telemetry.Telemetry.install(this@App)
             com.shiny.music.partner.PartnerPush.register(this@App, partnerRepository.get())
+            partnerRepository.get().partner.map { it.joined && it.dailyNotes }.distinctUntilChanged()
+                .collect { com.shiny.music.partner.DailyNoteWorker.plan(this@App, on = it) }
         }
 
         applicationScope.launch(Dispatchers.IO) {

@@ -22,6 +22,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
+import com.music.innertube.models.WatchEndpoint
 import com.shiny.music.R
 import com.shiny.music.constants.HomeChartsCountryKey
 import com.shiny.music.home.AdjacentSection
@@ -50,6 +52,10 @@ import com.shiny.music.home.NewReason
 import com.shiny.music.home.NewRelease
 import com.shiny.music.home.NewSection
 import com.shiny.music.home.YourArtistsSection
+import com.shiny.music.models.toMediaMetadata
+import com.shiny.music.playback.queues.YouTubeQueue
+import com.shiny.music.reels.ReelsKind
+import com.shiny.music.reels.ReelsViewModel
 import com.shiny.music.ui.liquid.Artwork
 import com.shiny.music.ui.liquid.EmptyState
 import com.shiny.music.ui.liquid.LargeTitlePage
@@ -74,6 +80,8 @@ import com.shiny.music.ui.liquid.discover.DiscoverLifecycle
 import com.shiny.music.ui.liquid.discover.DiscoverNoticeHost
 import com.shiny.music.ui.liquid.discover.DiscoverChartSelection
 import com.shiny.music.ui.liquid.discover.DiscoverRegionSheet
+import com.shiny.music.ui.liquid.discover.MoodDoors
+import com.shiny.music.ui.liquid.discover.SurpriseCard
 import com.shiny.music.ui.liquid.discover.DISCOVER_ALBUMS
 import com.shiny.music.ui.liquid.discover.DISCOVER_ARTISTS
 import com.shiny.music.ui.liquid.discover.DISCOVER_SONGS
@@ -85,13 +93,8 @@ import com.shiny.music.discover.ChartRegions
 import com.shiny.music.utils.rememberPreference
 
 /**
- * Discover: Apple's public charts for the chosen region (see [discoverCharts]), then what is
- * worth hearing that the listener has not heard.
- *
- * Three distances, each with its own shape, so the page has a rhythm rather than five
- * carousels — one release set apart, the listener's own artists as a list to
- * read down, adjacent artists as a shelf to browse, the rest as a grid to scan, and the
- * Apple Music's current releases as a small discovery shelf.
+ * Discover: songs by feeling ([MoodDoors]), one picked by chance ([SurpriseCard]), Apple's public
+ * charts for the chosen region (see [discoverCharts]), then new releases.
  *
  * Every section comes from [com.shiny.music.home.NewFeedBuilder], and none of them is drawn
  * when it has nothing real in it.
@@ -123,6 +126,9 @@ fun LiquidNewScreen(
     var chartSelection by rememberSaveable { mutableStateOf(DiscoverChartSelection.Songs) }
     var showRegionSheet by remember { mutableStateOf(false) }
     var chartsCountry by rememberPreference(HomeChartsCountryKey, HomeCharts.AUTO)
+    val reels = hiltViewModel<ReelsViewModel>()
+    val viral by reels.state.collectAsState()
+    LaunchedEffect(Unit) { reels.show(ReelsKind.All) }
     DiscoverLifecycle(discover)
     DiscoverEvents(discover, actions)
 
@@ -158,6 +164,16 @@ fun LiquidNewScreen(
             state = listState,
             scrollToTopSignal = navController,
         ) {
+            item(key = "moods", contentType = "moods") {
+                MoodDoors(moving = !reduceMotion) { navController.navigate("reels/${it.name}") }
+            }
+            item(key = "surprise", contentType = "surprise") {
+                SurpriseCard(moving = !reduceMotion, waiting = viral.page == null && viral.loading) {
+                    val song = viral.page?.songs.orEmpty().filter { it.id != mediaMetadata?.id }.randomOrNull()
+                    if (song != null) actions.playerConnection.playQueue(YouTubeQueue(WatchEndpoint(videoId = song.id), song.toMediaMetadata()))
+                    else reels.show(ReelsKind.All)
+                }
+            }
             discoverCharts(
                 charts = charts,
                 region = chartRegion,

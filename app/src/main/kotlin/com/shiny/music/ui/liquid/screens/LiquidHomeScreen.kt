@@ -283,7 +283,6 @@ fun LiquidHomeScreen(
             val greets = homeStyle == com.shiny.music.ui.liquid.customize.HomeStyle.HopIn && !hasCustomOrder
             if (greets) {
                 item(key = "greeting", contentType = "greeting") {
-                    if (!firstSession) Spacer(Modifier.height(statusBarHeight() + 66.dp)) else Spacer(Modifier.height(24.dp))
                     com.shiny.music.reels.HomeGreeting(navController)
                 }
             }

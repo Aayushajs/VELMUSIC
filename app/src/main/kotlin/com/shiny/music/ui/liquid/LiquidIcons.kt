@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
@@ -94,6 +95,57 @@ object LiquidIcons {
                 arcTo(9.6f, 9.6f, 0f, false, false, 5.2f, 18.8f)
                 moveTo(18.8f, 5.2f)
                 arcTo(9.6f, 9.6f, 0f, false, true, 18.8f, 18.8f)
+            }
+        }.build()
+    }
+
+    /** The two birds on their wire, a heart between them. */
+    val Birds: ImageVector by lazy {
+        ImageVector.Builder("LiquidBirds", 24.dp, 24.dp, 24f, 24f).apply {
+            val ink = SolidColor(Color.Black)
+            path(fill = ink, pathFillType = PathFillType.EvenOdd) {
+                moveTo(4.0f, 11.6f)
+                curveTo(5.2f, 8.2f, 9.6f, 8.4f, 10.2f, 11.4f)
+                lineTo(11.7f, 12.4f)
+                lineTo(10.5f, 13.3f)
+                curveTo(11.2f, 16.6f, 9.6f, 18.9f, 6.9f, 18.9f)
+                curveTo(5.4f, 18.9f, 4.3f, 18.3f, 3.7f, 17.3f)
+                lineTo(1.0f, 18.6f)
+                lineTo(0.8f, 17.2f)
+                lineTo(3.2f, 14.6f)
+                curveTo(3.2f, 13.4f, 3.5f, 12.5f, 4.0f, 11.6f)
+                close()
+                moveTo(7.4f, 11.6f)
+                arcTo(0.85f, 0.85f, 0f, true, true, 9.1f, 11.6f)
+                arcTo(0.85f, 0.85f, 0f, true, true, 7.4f, 11.6f)
+                close()
+            }
+            path(fill = ink, pathFillType = PathFillType.EvenOdd) {
+                moveTo(20.0f, 11.6f)
+                curveTo(18.8f, 8.2f, 14.4f, 8.4f, 13.8f, 11.4f)
+                lineTo(12.3f, 12.4f)
+                lineTo(13.5f, 13.3f)
+                curveTo(12.8f, 16.6f, 14.4f, 18.9f, 17.1f, 18.9f)
+                curveTo(18.6f, 18.9f, 19.7f, 18.3f, 20.3f, 17.3f)
+                lineTo(23.0f, 18.6f)
+                lineTo(23.2f, 17.2f)
+                lineTo(20.8f, 14.6f)
+                curveTo(20.8f, 13.4f, 20.5f, 12.5f, 20.0f, 11.6f)
+                close()
+                moveTo(16.6f, 11.6f)
+                arcTo(0.85f, 0.85f, 0f, true, false, 14.9f, 11.6f)
+                arcTo(0.85f, 0.85f, 0f, true, false, 16.6f, 11.6f)
+                close()
+            }
+            path(fill = ink) {
+                moveTo(12f, 8.2f)
+                curveTo(8.6f, 5.8f, 10.2f, 3.2f, 12f, 4.8f)
+                curveTo(13.8f, 3.2f, 15.4f, 5.8f, 12f, 8.2f)
+                close()
+            }
+            path(stroke = ink, strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round) {
+                moveTo(1.6f, 20.6f)
+                quadTo(12f, 22.4f, 22.4f, 20.6f)
             }
         }.build()
     }

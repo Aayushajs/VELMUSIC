@@ -7,6 +7,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -275,6 +278,8 @@ fun LiquidCollectionPage(
                         ink = ink,
                         extra = headerExtra,
                         showCover = !minimal,
+                        tones = tones,
+                        scrollOffset = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 0 },
                     )
                 }
                 content(ink)
@@ -349,19 +354,37 @@ private fun CollectionHeader(
     ink: CollectionInk,
     extra: (@Composable () -> Unit)?,
     showCover: Boolean = true,
+    tones: ArtworkTones,
+    scrollOffset: () -> Int,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val coverSize = (maxWidth * 0.66f).coerceAtMost(300.dp)
+        val coverSize = (maxWidth * 0.60f).coerceAtMost(280.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = topInset + 58.dp),
         ) {
             val coverShape = RoundedCornerShape(20.dp).withCoverRounding()
-            if (showCover) Box(
+            // The cover as a sleeve with its record sliding out; it rolls as the page is scrolled.
+            if (showCover) Box(Modifier.align(Alignment.CenterHorizontally).size(width = coverSize * 1.26f, height = coverSize)) {
+                val out = remember { Animatable(0f) }
+                LaunchedEffect(Unit) { out.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 90f)) }
+                Record(
+                    tones,
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .size(coverSize)
+                        .graphicsLayer {
+                            translationX = size.width * (0.04f + 0.22f * out.value)
+                            rotationZ = 160f * out.value + scrollOffset() * 0.25f
+                            scaleX = 0.93f
+                            scaleY = 0.93f
+                        },
+                )
+                Box(
                 Modifier
-                    .align(Alignment.CenterHorizontally)
+                    .align(Alignment.CenterStart)
                     .size(coverSize)
                     .shadow(28.dp, coverShape, ambientColor = Color.Black, spotColor = Color.Black)
                     .clip(coverShape),
@@ -378,31 +401,33 @@ private fun CollectionHeader(
                     )
                 }
             }
-            Spacer(Modifier.height(if (showCover) 24.dp else 30.dp))
+            }
+            Spacer(Modifier.height(if (showCover) 26.dp else 30.dp))
             Text(
                 text = title,
                 color = ink.primary,
-                fontSize = if (showCover) 24.sp else 34.sp,
-                lineHeight = if (showCover) 28.sp else 38.sp,
+                fontSize = if (showCover) 28.sp else 34.sp,
+                lineHeight = if (showCover) 33.sp else 38.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-1.2).sp,
+                letterSpacing = (-0.8).sp,
+                textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = HeaderInset),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HeaderInset),
             )
             if (!subtitle.isNullOrBlank()) {
                 val interaction = remember { MutableInteractionSource() }
                 Text(
                     text = subtitle,
-                    color = ink.primary.copy(alpha = 0.86f),
-                    fontSize = 15.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
+                    style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                    color = ink.primary.copy(alpha = 0.88f),
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .padding(horizontal = HeaderInset, vertical = 3.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .padding(horizontal = HeaderInset)
+                        .padding(top = 6.dp)
                         .then(
                             if (onSubtitleClick != null) {
                                 Modifier.combinedClickable(interactionSource = interaction, indication = null, onClick = onSubtitleClick)
@@ -415,33 +440,15 @@ private fun CollectionHeader(
             if (!meta.isNullOrBlank()) {
                 Text(
                     text = meta,
+                    style = LiquidTypography.footnote,
                     color = ink.secondary,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = HeaderInset, vertical = 2.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HeaderInset).padding(top = 4.dp),
                 )
             }
-            Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.padding(horizontal = HeaderInset),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CollectionButton(
-                    text = stringResource(R.string.liquid_play),
-                    icon = Icons.Rounded.PlayArrow,
-                    onClick = onPlay,
-                    enabled = playEnabled,
-                    filled = true,
-                )
-                Spacer(Modifier.width(9.dp))
-                ShuffleCircle(onClick = onShuffle, enabled = playEnabled)
-                if (onSmartShuffle != null) {
-                    Spacer(Modifier.width(6.dp))
-                    SmartShuffleButton(onClick = onSmartShuffle, enabled = playEnabled)
-                }
-            }
+            Spacer(Modifier.height(20.dp))
+            PlayRow(onPlay, onShuffle, onSmartShuffle, playEnabled, Modifier.align(Alignment.CenterHorizontally))
             extra?.invoke()
             if (!description.isNullOrBlank()) {
                 val interaction = remember { MutableInteractionSource() }
@@ -579,24 +586,7 @@ private fun FlowHeader(
             }
         }
         Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.padding(horizontal = HeaderInset),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CollectionButton(
-                text = stringResource(R.string.liquid_play),
-                icon = Icons.Rounded.PlayArrow,
-                onClick = onPlay,
-                enabled = playEnabled,
-                filled = true,
-            )
-            Spacer(Modifier.width(9.dp))
-            ShuffleCircle(onClick = onShuffle, enabled = playEnabled)
-            if (onSmartShuffle != null) {
-                Spacer(Modifier.width(6.dp))
-                SmartShuffleButton(onClick = onSmartShuffle, enabled = playEnabled)
-            }
-        }
+        PlayRow(onPlay, onShuffle, onSmartShuffle, playEnabled, Modifier.align(Alignment.CenterHorizontally))
         extra?.invoke()
         if (!description.isNullOrBlank()) {
             val interaction = remember { MutableInteractionSource() }
@@ -617,6 +607,40 @@ private fun FlowHeader(
     }
 }
 
+/** Play, wide and in the middle, with the two ways of shuffling at its sides. */
+@Composable
+private fun PlayRow(onPlay: () -> Unit, onShuffle: () -> Unit, onSmartShuffle: (() -> Unit)?, enabled: Boolean, modifier: Modifier) {
+    Row(modifier.padding(horizontal = HeaderInset), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        ShuffleCircle(onClick = onShuffle, enabled = enabled)
+        CollectionButton(text = stringResource(R.string.liquid_play), icon = Icons.Rounded.PlayArrow, onClick = onPlay, enabled = enabled, modifier = Modifier.widthIn(min = 164.dp))
+        if (onSmartShuffle != null) SmartShuffleButton(onClick = onSmartShuffle, enabled = enabled)
+        // Keeps Play in the middle.
+        else Spacer(Modifier.size(SideButton))
+    }
+}
+
+/** A record: grooves, a sweep of light, and a label in the cover's colour. */
+@Composable
+private fun Record(tones: ArtworkTones, modifier: Modifier) {
+    Canvas(modifier) {
+        val r = size.minDimension / 2
+        drawCircle(Color(0xFF101013), r)
+        for (i in 0 until 9) drawCircle(Color.White.copy(alpha = if (i % 3 == 0) 0.09f else 0.045f), r * (0.95f - i * 0.062f), style = Stroke(1.dp.toPx()))
+        drawCircle(
+            Brush.sweepGradient(
+                0f to Color.Transparent, 0.08f to Color.White.copy(alpha = 0.16f), 0.17f to Color.Transparent,
+                0.5f to Color.Transparent, 0.58f to Color.White.copy(alpha = 0.16f), 0.67f to Color.Transparent, 1f to Color.Transparent,
+            ),
+            r,
+        )
+        drawCircle(tones.vivid, r * 0.34f)
+        drawCircle(Color.White.copy(alpha = 0.22f), r * 0.27f, style = Stroke(1.dp.toPx()))
+        // Off the middle, so the turning shows.
+        drawCircle(Color.White.copy(alpha = 0.5f), r * 0.022f, center + Offset(0f, -r * 0.2f))
+        drawCircle(Color(0xFF101013), r * 0.045f)
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CollectionButton(
@@ -624,28 +648,25 @@ private fun CollectionButton(
     icon: ImageVector,
     onClick: () -> Unit,
     enabled: Boolean,
-    filled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val press = rememberGlassPress(interaction)
-    val bg = if (filled) PillFill else Color.White.copy(alpha = 0.16f)
-    val fg = if (filled) PillInk else Color.White
     Row(
         modifier = modifier
-            .height(38.dp)
+            .height(54.dp)
             .glassPressScale(press, -0.05f)
             .clip(CircleShape)
-            .background(bg)
+            .background(PillFill)
             .combinedClickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(start = 18.dp, end = 22.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = PillInk, modifier = Modifier.size(26.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+        Text(text, color = PillInk, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
     }
 }
 
@@ -659,10 +680,10 @@ private fun ShuffleCircle(onClick: () -> Unit, enabled: Boolean) {
     val spin = remember { Animatable(0f) }
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(SideButton)
             .glassPressScale(press, -0.08f)
             .clip(CircleShape)
-            .background(PillFill)
+            .background(Color.White.copy(alpha = 0.16f))
             .combinedClickable(interactionSource = interaction, indication = null, enabled = enabled) {
                 scope.launch {
                     spin.snapTo(0f)
@@ -676,16 +697,17 @@ private fun ShuffleCircle(onClick: () -> Unit, enabled: Boolean) {
         Icon(
             Icons.Rounded.Shuffle,
             contentDescription = stringResource(R.string.liquid_shuffle),
-            tint = PillInk,
+            tint = Color.White,
             modifier = Modifier
-                .size(19.dp)
+                .size(22.dp)
                 .graphicsLayer { rotationZ = spin.value * 360f },
         )
     }
 }
 
 private val HeaderInset = 28.dp
-private val PillFill = Color.White.copy(alpha = 0.64f)
+private val SideButton = 48.dp
+private val PillFill = Color.White.copy(alpha = 0.95f)
 private val PillInk = Color(0xFF2F2F2F)
 
 /**
@@ -703,7 +725,7 @@ private fun SmartShuffleButton(onClick: () -> Unit, enabled: Boolean) {
     val explanation = stringResource(R.string.liquid_smart_shuffle_subtitle)
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(SideButton)
             .glassPressScale(press, -0.08f)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.16f))

@@ -5,6 +5,7 @@ import com.music.innertube.YouTube
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.shiny.music.R
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -12,6 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
@@ -67,11 +69,14 @@ internal fun rankViral(lists: List<List<SongItem>>): List<SongItem> {
     return byKey.values.sortedWith(compareByDescending<Entry> { it.votes }.thenBy { it.best }).map { it.song }.distinctBy { it.id }
 }
 
-private val Extras = Regex("""\(.*?\)|\[.*?]|\|.*|[^\p{L}\p{M}\p{N}]+""")
+private val Extras = Regex("""\(.*?\)|\[.*?]|\|.*""")
+private val Symbols = Regex("""[^\p{L}\p{M}\p{N}]+""")
+
+private fun String.bare() = lowercase().replace(Extras, "").replace(Symbols, "")
 
 internal fun viralKey(song: SongItem): String {
-    val title = song.title.lowercase().replace(Extras, "")
-    val artist = song.artists.firstOrNull()?.name?.lowercase()?.replace(Extras, "").orEmpty()
+    val title = song.title.bare()
+    val artist = song.artists.firstOrNull()?.name?.bare().orEmpty()
     return if (title.isEmpty()) song.id else "$title|$artist"
 }
 
@@ -87,7 +92,8 @@ class ReelsRepository @Inject constructor() {
     /** [onFirst] gets a short list early; the full one, from dozens of playlists, is the result. */
     suspend fun load(kind: ReelsKind, force: Boolean = false, onFirst: (ReelsPage) -> Unit = {}): Result<ReelsPage> = locks.getValue(kind).withLock {
         held[kind]?.takeIf { !force && System.currentTimeMillis() - it.at < FRESH_MS }?.let { return@withLock Result.success(it.page) }
-        val page = fetch(kind, onFirst)
+        // Parsing and ranking thousands of songs would freeze the screen on the main thread.
+        val page = withContext(Dispatchers.Default) { fetch(kind, onFirst) }
         if (page.songs.isEmpty()) return@withLock Result.failure(IOException("No songs for $kind"))
         held[kind] = Held(page, System.currentTimeMillis())
         Result.success(page)

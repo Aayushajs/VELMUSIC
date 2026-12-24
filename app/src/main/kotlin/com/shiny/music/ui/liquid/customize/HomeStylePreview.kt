@@ -138,9 +138,8 @@ private fun PreviewShortcuts(order: List<HomePart>, tracks: List<MediaMetadata>)
     val combine by rememberPreference(CombineDownloadsWithDeviceKey, false)
     val parts = order.filter { it.parentFor(HomeStyle.HopIn) == HomePart.Top || it == HomePart.History }
         .map { if (combine && it == HomePart.Downloads) HomePart.OnDevice else it }.distinct()
-    ShortcutGrid(parts) { part, modifier ->
+    ShortcutGrid(parts, isWide = { it == HomePart.LikedSongs }) { part, modifier ->
         val icon = when (part) {
-            HomePart.LikedSongs -> Icons.Rounded.Favorite
             HomePart.Downloads -> Icons.Rounded.DownloadDone
             HomePart.OnDevice -> Icons.Rounded.PhoneAndroid
             HomePart.RecentlyAdded -> Icons.Rounded.LibraryAdd
@@ -151,7 +150,14 @@ private fun PreviewShortcuts(order: List<HomePart>, tracks: List<MediaMetadata>)
             HomePart.RecentlyAdded -> tracks.last().thumbnailUrl
             else -> null
         }
-        ShortcutCell(part.label(HomeStyle.HopIn), cover, icon, {}, modifier,
-            plate = if (part == HomePart.LikedSongs) Liquid.colors.accent else null)
+        val shade = when (part) {
+            HomePart.Downloads -> CardShade.Lagoon
+            HomePart.OnDevice -> CardShade.Night
+            HomePart.RecentlyAdded -> CardShade.Clay
+            else -> CardShade.Plum
+        }
+        val label = part.label(HomeStyle.HopIn)
+        if (part == HomePart.LikedSongs) LikedCard(label, 0, tracks.mapNotNull { it.thumbnailUrl }.distinct().take(3), {}, modifier)
+        else ShortcutCell(label, cover, icon, shade, {}, modifier)
     }
 }

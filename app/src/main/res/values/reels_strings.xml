@@ -30,4 +30,24 @@
     <string name="home_good_morning">Good morning</string>
     <string name="home_good_afternoon">Good afternoon</string>
     <string name="home_good_evening">Good evening</string>
+    <string name="home_greeting_name">%1$s, %2$s</string>
+    <string name="home_our_room">Open our room</string>
+    <string name="home_hearing_together">You and %1$s are listening</string>
+    <string name="together_add_chat">In Chat</string>
+    <string name="partner_change_song">Change song</string>
+    <string name="card_make">Status card</string>
+    <string name="card_title">Status Card</string>
+    <string name="card_birds">Two Birds</string>
+    <string name="card_polaroid">Polaroid</string>
+    <string name="card_photo">Your Photo</string>
+    <string name="card_record">Record</string>
+    <string name="card_letter">Letter</string>
+    <string name="card_words">Write something sweet</string>
+    <string name="card_whatsapp">WhatsApp</string>
+    <string name="card_instagram">Instagram</string>
+    <string name="card_no_instagram">Instagram isn\'t on this phone</string>
+    <string name="card_add_photo">Photo</string>
+    <string name="card_more">More</string>
+    <string name="card_failed">The card couldn\'t be made. Try again.</string>
+    <string name="card_no_whatsapp">WhatsApp isn\'t on this phone</string>
 </resources>

@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.music.innertube.models.ArtistItem
 import com.shiny.music.R
+import com.shiny.music.discover.ChartEntry
 import com.shiny.music.discover.ChartRegion
 import com.shiny.music.discover.ChartRegions
 import com.shiny.music.ui.liquid.EmptyState
@@ -153,17 +154,14 @@ internal fun LazyListScope.discoverCharts(
                 DiscoverChartSelection.Songs -> {
                     val songs = charts.songs.entries
                     val title = stringResource(R.string.discover_chart_queue_title, ChartRegions.name(charts.region.storefront))
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        songs.take(10).forEachIndexed { index, entry ->
-                            val active = activeId != null && vm.playingId(entry) == activeId
-                            val waiting = busy == vm.songKey(entry)
-                            val play: () -> Unit = { if (active) ui.actions.togglePlayPause() else vm.playSong(entry, songs, title) }
-                            if (index == 0) {
-                                ChartHero(entry, active && isPlaying, waiting, ui.heroDrift, play) { vm.songMenu(entry) }
-                            } else {
-                                ChartSongRow(entry, active, isPlaying, waiting, play, { vm.songMenu(entry) },
-                                    showSeparator = false, artworkSize = 52.dp, highestRank = 10)
-                            }
+                    fun active(entry: ChartEntry) = activeId != null && vm.playingId(entry) == activeId
+                    fun play(entry: ChartEntry) = if (active(entry)) ui.actions.togglePlayPause() else vm.playSong(entry, songs, title)
+                    Column(Modifier.fillMaxWidth()) {
+                        songs.firstOrNull()?.let { first ->
+                            ChartHero(first, active(first) && isPlaying, busy == vm.songKey(first), ui.heroDrift, { play(first) }) { vm.songMenu(first) }
+                        }
+                        ChartPosters(songs.drop(1).take(9)) { entry ->
+                            ChartPoster(entry, active(entry), isPlaying, busy == vm.songKey(entry), { play(entry) }) { vm.songMenu(entry) }
                         }
                     }
                 }

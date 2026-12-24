@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="liquid_tab_discover">Discover</string>
+    <string name="discover_hour_morning">Start the day softly</string>
+    <string name="discover_hour_day">Turn the day up</string>
+    <string name="discover_hour_evening">An evening for two</string>
+    <string name="discover_hour_night">Lights off, volume low</string>
+    <string name="discover_surprise">Surprise us</string>
+    <string name="discover_surprise_body">One song neither of you picked</string>
 
     <string name="discover_hero_eyebrow">Top 100 · %1$s</string>
     <string name="discover_hero_title">Most Played in %1$s</string>
