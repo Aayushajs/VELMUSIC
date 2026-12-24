@@ -1,4 +1,4 @@
-Shiny is a free music player for Android, designed like Apple Music. It plays the YouTube Music catalogue with no ads and no account, and it is open source.
+Sanayu is a free music player for Android, designed like Apple Music. It plays the YouTube Music catalogue with no ads and no account, and it is open source.
 
 LISTEN
 • Now Playing built around the artwork, with Lyrics and Up Next one swipe away
@@ -23,11 +23,11 @@ YOUR LIBRARY
 TOGETHER
 • Listen Together: friends join with a code, a link or a QR code and hear the same moment
 • One shared queue with votes, reactions and chat
-• Friends, a profile page and a Discord status that opens the song in Shiny
+• Friends, a profile page and a Discord status that opens the song in Sanayu
 
 LOOK AND FEEL
 • Liquid Glass design with light, dark and AMOLED black
 • Pick an accent colour or take it from the artwork
 • 50+ interface languages
 
-Shiny is free software under the GPL-3.0. It is not affiliated with Google, YouTube, Spotify or Discord.
+Sanayu is free software under the GPL-3.0. It is not affiliated with Google, YouTube, Spotify or Discord.

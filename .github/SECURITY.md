@@ -16,7 +16,7 @@ You'll get a reply once the report has been read, and credit in the release note
 | :-- | :-- |
 | **Supported** | The latest release, and `main` |
 | **In scope** | The Android app, the code in `server/` |
-| **Out of scope** | YouTube, Spotify, Discord and other services Shiny talks to; report those to their owners. Modified or re-signed builds of Shiny |
+| **Out of scope** | YouTube, Spotify, Discord and other services Sanayu talks to; report those to their owners. Modified or re-signed builds of Sanayu |
 
 ## Checking that an APK is genuine
 
@@ -26,7 +26,7 @@ Official releases are signed with one key. Its SHA-256 fingerprint is:
 F3:70:1C:9C:1C:87:54:F4:79:A9:D2:20:D6:E6:56:B1:12:1C:CA:43:B6:1C:7B:BE:FD:15:D8:32:A8:2B:19:46
 ```
 
-Check a download with `apksigner verify --print-certs Shiny-*.apk`. An APK with any other fingerprint was not built by this project.
+Check a download with `apksigner verify --print-certs Sanayu-*.apk`. An APK with any other fingerprint was not built by this project.
 
 ## If you contribute
 

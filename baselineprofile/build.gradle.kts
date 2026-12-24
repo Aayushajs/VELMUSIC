@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.shiny.music.baselineprofile"
+    namespace = "com.sanayu.music.baselineprofile"
     compileSdk = 36
 
     defaultConfig {
@@ -46,10 +46,10 @@ dependencies {
 }
 
 // Benchmarks run against one device at a time, so only one abi/variant pair is built and run:
-// -Pshiny.benchmark.abi (default x86_64, the emulator) and -Pshiny.benchmark.variant (default gms,
+// -Psanayu.benchmark.abi (default x86_64, the emulator) and -Psanayu.benchmark.variant (default gms,
 // the flavor CI ships). Without this, :app:generateBaselineProfile builds and runs every flavor.
-val benchmarkAbi = providers.gradleProperty("shiny.benchmark.abi").getOrElse("x86_64")
-val benchmarkVariant = providers.gradleProperty("shiny.benchmark.variant").getOrElse("gms")
+val benchmarkAbi = providers.gradleProperty("sanayu.benchmark.abi").getOrElse("x86_64")
+val benchmarkVariant = providers.gradleProperty("sanayu.benchmark.variant").getOrElse("gms")
 
 androidComponents {
     beforeVariants { variant ->

@@ -1,4 +1,4 @@
-# Building Shiny
+# Building Sanayu
 
 Everything needed to get from a fresh clone to an APK on your phone.
 
@@ -51,10 +51,10 @@ The APK lands in `app/build/outputs/apk/`. On Windows use `gradlew.bat`. For the
 
 ## 4. Optional: the `gms` variant
 
-`gms` builds add Google sign-in for Shiny Social, crash reports and playback-health events. Without a `google-services.json` a `gms` build still compiles, but those features have nothing to talk to. To make them work, use your own Firebase project:
+`gms` builds add Google sign-in for Sanayu Social, crash reports and playback-health events. Without a `google-services.json` a `gms` build still compiles, but those features have nothing to talk to. To make them work, use your own Firebase project:
 
 1. Create a project in the [Firebase console](https://console.firebase.google.com/).
-2. Add two Android apps: `com.shiny.music` and `com.shiny.music.debug`.
+2. Add two Android apps: `com.sanayu.music` and `com.sanayu.music.debug`.
 3. Add the SHA-1 of the key you sign with to each, or Google sign-in will fail.
 4. Download `google-services.json` into `app/`.
 
@@ -63,12 +63,12 @@ The APK lands in `app/build/outputs/apk/`. On Windows use `gradlew.bat`. For the
 Release builds are signed, and stop at the signing step without a key. Create your own keystore, keep it outside the repository, and tell Gradle where it is:
 
 ```bash
-export SHINY_KEYSTORE_PATH=/somewhere/outside/the/repo/my-release.jks
-export SHINY_KEYSTORE_PASSWORD=...
+export SANAYU_KEYSTORE_PATH=/somewhere/outside/the/repo/my-release.jks
+export SANAYU_KEYSTORE_PASSWORD=...
 ./gradlew assembleUniversalGmsRelease
 ```
 
-A build signed with your key can't be installed over an official Shiny release; Android treats it as a different app's update. Uninstall the official one first, or use a debug build, which installs alongside it.
+A build signed with your key can't be installed over an official Sanayu release; Android treats it as a different app's update. Uninstall the official one first, or use a debug build, which installs alongside it.
 
 ## Files that never go in a commit
 

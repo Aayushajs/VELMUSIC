@@ -1,6 +1,6 @@
-# Contributing to Shiny
+# Contributing to Sanayu
 
-Thanks for wanting to help. Shiny gets better through bug reports, translations and pull requests alike, and you don't need to write code to be useful.
+Thanks for wanting to help. Sanayu gets better through bug reports, translations and pull requests alike, and you don't need to write code to be useful.
 
 ## Ways to help
 
@@ -9,7 +9,7 @@ Thanks for wanting to help. Shiny gets better through bug reports, translations 
 - **Fix something.** Small, focused pull requests are reviewed fastest.
 - **Report a security problem.** Privately, as described in [SECURITY.md](SECURITY.md).
 
-For anything larger than a fix, open an issue first. Shiny has a deliberate design, and it's a shame to build something that then doesn't fit.
+For anything larger than a fix, open an issue first. Sanayu has a deliberate design, and it's a shame to build something that then doesn't fit.
 
 ## Build it
 
@@ -26,7 +26,7 @@ The `foss` build needs no Firebase file or signing key, so it is the one to deve
 
 ## Before you write code
 
-Three documents describe how Shiny is put together. Read the one that matches your change:
+Three documents describe how Sanayu is put together. Read the one that matches your change:
 
 | If you're changing | Read |
 | :-- | :-- |
@@ -44,7 +44,7 @@ A few things reviewers will always check:
 
 ## Using other people's code
 
-Shiny is GPL-3.0. Code you bring in must have a compatible licence, and must be credited in the same pull request:
+Sanayu is GPL-3.0. Code you bring in must have a compatible licence, and must be credited in the same pull request:
 
 1. Add the project to the table in the README's Acknowledgements.
 2. Add it to `licenses/bundled.json`, and put its licence file in `licenses/notices/` if it isn't GPL.
@@ -64,7 +64,7 @@ Say plainly in the pull request what was copied and from where.
 4. Write the commit summary as one plain sentence saying what the change does, such as `Fix lyrics drifting after a seek`.
 5. In the description, say what changed, why, and how you tested it. Add a screenshot or a short recording for anything visual, and link the issue it closes.
 
-By sending a pull request you agree that your contribution is licensed under the GPL-3.0, like the rest of Shiny.
+By sending a pull request you agree that your contribution is licensed under the GPL-3.0, like the rest of Sanayu.
 
 ## Conduct
 

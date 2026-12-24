@@ -22,8 +22,8 @@ TOGETHER_BASE = ""
 
 [[d1_databases]]
 binding = "DB"
-database_name = "shiny-social"
-# Create your own with `npx wrangler d1 create shiny-social` and put its id here before deploying.
+database_name = "sanayu-social"
+# Create your own with `npx wrangler d1 create sanayu-social` and put its id here before deploying.
 database_id = "00000000-0000-0000-0000-000000000000"
 
 # Listen Together's session server, called directly for /j/CODE invite pages.

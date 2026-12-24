@@ -65,7 +65,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="false"
         android:largeHeap="true"
-        android:theme="@style/Theme.shinymusic"
+        android:theme="@style/Theme.SanayuMusic"
         tools:targetApi="tiramisu">
         <uses-library
             android:name="org.apache.http.legacy"
@@ -74,7 +74,7 @@
         <activity
             android:name=".ui.screens.CrashActivity"
             android:exported="false"
-            android:theme="@style/Theme.shinymusic"
+            android:theme="@style/Theme.SanayuMusic"
             android:excludeFromRecents="true"
             android:process=":crash" />
 
@@ -82,7 +82,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.Shiny.Starting"
+            android:theme="@style/Theme.Sanayu.Starting"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -110,12 +110,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="shinymusic" />
+                <data android:scheme="sanayu" />
                 <data android:host="listen" />
                 <!-- Listen Together itself (the join-request notification opens it) -->
                 <data android:host="together" />
                 <data android:host="partner" />
-                <!-- Opened from Shiny's web pages: listen along, shared playlists and artists, profiles -->
+                <!-- Opened from Sanayu's web pages: listen along, shared playlists and artists, profiles -->
                 <data android:host="watch" />
                 <data android:host="playlist" />
                 <data android:host="p" />
@@ -307,9 +307,9 @@
             android:label="@string/widget_music_player">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.shiny.music.widget.PLAY_PAUSE" />
-                <action android:name="com.shiny.music.widget.LIKE" />
-                <action android:name="com.shiny.music.widget.UPDATE_WIDGET" />
+                <action android:name="com.sanayu.music.widget.PLAY_PAUSE" />
+                <action android:name="com.sanayu.music.widget.LIKE" />
+                <action android:name="com.sanayu.music.widget.UPDATE_WIDGET" />
             </intent-filter>
 
             <meta-data
@@ -324,9 +324,9 @@
             android:label="@string/widget_turntable">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.shiny.music.widget.TURNTABLE_PLAY_PAUSE" />
-                <action android:name="com.shiny.music.widget.TURNTABLE_LIKE" />
-                <action android:name="com.shiny.music.widget.UPDATE_TURNTABLE_WIDGET" />
+                <action android:name="com.sanayu.music.widget.TURNTABLE_PLAY_PAUSE" />
+                <action android:name="com.sanayu.music.widget.TURNTABLE_LIKE" />
+                <action android:name="com.sanayu.music.widget.UPDATE_TURNTABLE_WIDGET" />
             </intent-filter>
 
             <meta-data
@@ -341,9 +341,9 @@
             android:label="@string/widget_music_player">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.shiny.music.widget.PLAY_PAUSE" />
-                <action android:name="com.shiny.music.widget.LIKE" />
-                <action android:name="com.shiny.music.widget.UPDATE_WIDGET" />
+                <action android:name="com.sanayu.music.widget.PLAY_PAUSE" />
+                <action android:name="com.sanayu.music.widget.LIKE" />
+                <action android:name="com.sanayu.music.widget.UPDATE_WIDGET" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -370,9 +370,9 @@
             android:label="@string/widget_turntable">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.shiny.music.widget.TURNTABLE_PLAY_PAUSE" />
-                <action android:name="com.shiny.music.widget.TURNTABLE_LIKE" />
-                <action android:name="com.shiny.music.widget.UPDATE_TURNTABLE_WIDGET" />
+                <action android:name="com.sanayu.music.widget.TURNTABLE_PLAY_PAUSE" />
+                <action android:name="com.sanayu.music.widget.TURNTABLE_LIKE" />
+                <action android:name="com.sanayu.music.widget.UPDATE_TURNTABLE_WIDGET" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -380,7 +380,7 @@
         </receiver>
 
         <activity
-            android:name="com.shiny.music.discord.DiscordOAuthCallbackActivity"
+            android:name="com.sanayu.music.discord.DiscordOAuthCallbackActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:noHistory="true">
@@ -398,14 +398,14 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:noHistory="true"
-            android:theme="@style/Theme.Shiny.Transparent" />
+            android:theme="@style/Theme.Sanayu.Transparent" />
 
         <activity
-            android:name=".shinymusic.updater.UpdateActionActivity"
+            android:name=".extras.updater.UpdateActionActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:noHistory="true"
-            android:theme="@style/Theme.Shiny.Transparent" />
+            android:theme="@style/Theme.Sanayu.Transparent" />
 
         <!-- Music Recognizer Widget -->
         <receiver
@@ -414,9 +414,9 @@
             android:label="@string/widget_recognizer_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.shiny.music.widget.recognizer.TAP_MIC" />
-                <action android:name="com.shiny.music.widget.recognizer.UPDATE" />
-                <action android:name="com.shiny.music.widget.recognizer.RESET" />
+                <action android:name="com.sanayu.music.widget.recognizer.TAP_MIC" />
+                <action android:name="com.sanayu.music.widget.recognizer.UPDATE" />
+                <action android:name="com.sanayu.music.widget.recognizer.RESET" />
             </intent-filter>
 
             <meta-data
@@ -438,7 +438,7 @@
         <service
             android:name=".quicksettings.MusicRecognizerTileService"
             android:label="@string/qs_tile_music_recognizer"
-            android:icon="@drawable/ic_qs_shiny_logo"
+            android:icon="@drawable/ic_qs_sanayu_logo"
             android:exported="true"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

@@ -9,8 +9,8 @@ export function invitePage(code, preview, origin, env) {
   const description = preview
     ? playing ? `Now playing ${playing.title}${playing.artist ? ` · ${playing.artist}` : ""}` : "Join the session and hear the same song at the same moment."
     : "Ask whoever invited you for a new code.";
-  const appLink = `shinymusic://listen?code=${code}`;
-  const intentLink = `intent://listen?code=${code}#Intent;scheme=shinymusic;${env.APP_DOWNLOAD_URL ? `S.browser_fallback_url=${encodeURIComponent(env.APP_DOWNLOAD_URL)};` : ""}end`;
+  const appLink = `sanayu://listen?code=${code}`;
+  const intentLink = `intent://listen?code=${code}#Intent;scheme=sanayu;${env.APP_DOWNLOAD_URL ? `S.browser_fallback_url=${encodeURIComponent(env.APP_DOWNLOAD_URL)};` : ""}end`;
   const art = playing?.thumbnail ? `<img class="art" src="${escapeHtml(playing.thumbnail)}" alt="">` : `<div class="art empty">♪</div>`;
   const listeners = preview?.listeners ?? 0;
 

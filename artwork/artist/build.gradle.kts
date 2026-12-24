@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.shiny.music.artistvideo"
+    namespace = "com.sanayu.music.artistvideo"
     compileSdk = 36
 
     defaultConfig {

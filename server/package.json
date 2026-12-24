@@ -1,12 +1,12 @@
 {
-  "name": "shiny-social",
+  "name": "sanayu-social",
   "private": true,
   "type": "module",
-  "description": "Shiny's social server: Google sign-in, friends, live now playing, profile pages, badges and listen-along links.",
+  "description": "Sanayu's social server: Google sign-in, friends, live now playing, profile pages, badges and listen-along links.",
   "scripts": {
     "dev": "wrangler dev",
-    "db:local": "wrangler d1 execute shiny-social --local --file=schema.sql",
-    "db:remote": "wrangler d1 execute shiny-social --remote --file=schema.sql",
+    "db:local": "wrangler d1 execute sanayu-social --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute sanayu-social --remote --file=schema.sql",
     "deploy": "wrangler deploy",
     "together:dev": "wrangler dev -c together/wrangler.toml --port 8788 --ip 0.0.0.0",
     "together:deploy": "wrangler deploy -c together/wrangler.toml",

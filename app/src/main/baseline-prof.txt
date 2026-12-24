@@ -5,16 +5,16 @@
 # interpreted until ART had profiled it itself, and the lyrics stuttered (measured on the phone,
 # 2026-09-30). These rules compile the Liquid UI ahead of time until the profile is regenerated.
 
-HSPLcom/shiny/music/ui/liquid/player/**;->**(**)**
-Lcom/shiny/music/ui/liquid/player/**;
-HSPLcom/shiny/music/ui/liquid/*;->**(**)**
-Lcom/shiny/music/ui/liquid/*;
-HSPLcom/shiny/music/ui/liquid/home/**;->**(**)**
-Lcom/shiny/music/ui/liquid/home/**;
-HSPLcom/shiny/music/ui/liquid/screens/**;->**(**)**
-Lcom/shiny/music/ui/liquid/screens/**;
-HSPLcom/shiny/music/ui/component/backdrop/**;->**(**)**
-Lcom/shiny/music/ui/component/backdrop/**;
-HPLcom/shiny/music/ui/liquid/shell/**;->**(**)**
-HPLcom/shiny/music/home/HomeFeedBuilder**;->**(**)**
-HPLcom/shiny/music/ui/theme/MotionKt**;->**(**)**
+HSPLcom/sanayu/music/ui/liquid/player/**;->**(**)**
+Lcom/sanayu/music/ui/liquid/player/**;
+HSPLcom/sanayu/music/ui/liquid/*;->**(**)**
+Lcom/sanayu/music/ui/liquid/*;
+HSPLcom/sanayu/music/ui/liquid/home/**;->**(**)**
+Lcom/sanayu/music/ui/liquid/home/**;
+HSPLcom/sanayu/music/ui/liquid/screens/**;->**(**)**
+Lcom/sanayu/music/ui/liquid/screens/**;
+HSPLcom/sanayu/music/ui/component/backdrop/**;->**(**)**
+Lcom/sanayu/music/ui/component/backdrop/**;
+HPLcom/sanayu/music/ui/liquid/shell/**;->**(**)**
+HPLcom/sanayu/music/home/HomeFeedBuilder**;->**(**)**
+HPLcom/sanayu/music/ui/theme/MotionKt**;->**(**)**

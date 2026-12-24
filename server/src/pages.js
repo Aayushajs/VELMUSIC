@@ -48,7 +48,7 @@ function layout({ title, description, image, body, script }) {
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
 <meta name="theme-color" content="#000000">
-<meta property="og:site_name" content="Shiny">
+<meta property="og:site_name" content="Sanayu">
 <meta property="og:title" content="${escapeHtml(title)}">
 <meta property="og:description" content="${escapeHtml(description)}">
 ${image ? `<meta property="og:image" content="${escapeHtml(image)}">\n<meta name="twitter:card" content="summary_large_image">` : `<meta name="twitter:card" content="summary">`}
@@ -64,16 +64,16 @@ ${script ? `<script>${script}</script>` : ""}
 }
 
 const footer = (env) =>
-  `<footer>Shiny is a free music app for Android · <a href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Shiny</a></footer>`;
+  `<footer>Sanayu is a free music app for Android · <a href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Sanayu</a></footer>`;
 
 // Shared by pages that open the app: an intent:// link on Android falls back to the download page
-// when Shiny isn't installed.
+// when Sanayu isn't installed.
 const APP_LINK_SCRIPT = `
 const isAndroid = /Android/i.test(navigator.userAgent);
 function appLink(path, fallback) {
   return isAndroid
-    ? "intent://" + path + "#Intent;scheme=shinymusic;S.browser_fallback_url=" + encodeURIComponent(fallback) + ";end"
-    : "shinymusic://" + path;
+    ? "intent://" + path + "#Intent;scheme=sanayu;S.browser_fallback_url=" + encodeURIComponent(fallback) + ";end"
+    : "sanayu://" + path;
 }
 function clock(seconds) {
   seconds = Math.max(0, Math.floor(seconds));
@@ -83,13 +83,13 @@ function clock(seconds) {
 
 export function notFoundPage(env) {
   return layout({
-    title: "Not found · Shiny",
+    title: "Not found · Sanayu",
     description: "This link doesn't lead anywhere.",
     body: `<main>
-  <p class="eyebrow">Shiny</p>
+  <p class="eyebrow">Sanayu</p>
   <h1>Nothing here</h1>
   <p class="sub">This link doesn't lead anywhere. It may have been typed wrong, or the profile was deleted.</p>
-  <div class="actions"><a class="btn" href="/">Go to Shiny</a></div>
+  <div class="actions"><a class="btn" href="/">Go to Sanayu</a></div>
 </main>`,
   });
 }
@@ -97,10 +97,10 @@ export function notFoundPage(env) {
 /** Listen along: one song, starting where the sharer was. `at` lets the start time keep moving. */
 export function watchPage({ videoId, t, at, d, title, author }, env) {
   const art = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-  const heading = title ?? "Listen on Shiny";
+  const heading = title ?? "Listen on Sanayu";
   return layout({
     title: author ? `${heading} · ${author}` : heading,
-    description: "Listen along on Shiny.",
+    description: "Listen along on Sanayu.",
     image: art,
     body: `<div class="backdrop" style="background-image:url('${escapeHtml(art)}')"></div>
 <main>
@@ -112,9 +112,9 @@ export function watchPage({ videoId, t, at, d, title, author }, env) {
   </div>
   <p class="muted" id="start"></p>
   <div class="actions">
-    <a class="btn primary" id="open" hidden>Open in Shiny</a>
+    <a class="btn primary" id="open" hidden>Open in Sanayu</a>
     <a class="btn" id="yt">Play on YouTube Music</a>
-    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}" id="get">Get Shiny</a>
+    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}" id="get">Get Sanayu</a>
   </div>
   ${footer(env)}
 </main>`,
@@ -145,18 +145,18 @@ setInterval(refresh, 1000);`,
   });
 }
 
-/** A shared playlist or artist: open it in Shiny on Android, or on YouTube Music anywhere. */
+/** A shared playlist or artist: open it in Sanayu on Android, or on YouTube Music anywhere. */
 export function linkPage({ kind, appPath, webUrl }, env) {
   return layout({
-    title: `${kind} on Shiny`,
-    description: `Someone shared a ${kind.toLowerCase()} with you on Shiny.`,
+    title: `${kind} on Sanayu`,
+    description: `Someone shared a ${kind.toLowerCase()} with you on Sanayu.`,
     body: `<main>
   <p class="eyebrow">${escapeHtml(kind)}</p>
-  <h1>Open this ${escapeHtml(kind.toLowerCase())} in Shiny</h1>
+  <h1>Open this ${escapeHtml(kind.toLowerCase())} in Sanayu</h1>
   <div class="actions">
-    <a class="btn primary" id="open" hidden>Open in Shiny</a>
+    <a class="btn primary" id="open" hidden>Open in Sanayu</a>
     <a class="btn" href="${escapeHtml(webUrl)}">Open on YouTube Music</a>
-    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Shiny</a>
+    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Sanayu</a>
   </div>
   ${footer(env)}
 </main>`,
@@ -175,7 +175,7 @@ const YOUTUBE_LIST_MAX = 50;
 /** Google's image hosts size artwork by a suffix: ask for what the page shows, not what the app stored. */
 const sized = (url, px) => url.replace(/=w\d+-h\d+[^/]*$/, `=w${px}-h${px}-l90-rj`);
 
-/** A playlist shared from the app: its songs, and a way to play them with or without Shiny. */
+/** A playlist shared from the app: its songs, and a way to play them with or without Sanayu. */
 export function sharedPlaylistPage(playlist, env) {
   const { songs } = playlist;
   const count = `${songs.length} ${songs.length === 1 ? "song" : "songs"}`;
@@ -199,7 +199,7 @@ export function sharedPlaylistPage(playlist, env) {
   const youtube = `https://www.youtube.com/watch_videos?video_ids=${songs.slice(0, YOUTUBE_LIST_MAX).map((song) => song.id).join(",")}`;
 
   return layout({
-    title: `${playlist.name} · Shiny`,
+    title: `${playlist.name} · Sanayu`,
     description: who ? `${count} · ${who}` : count,
     image: covers[0] ? sized(covers[0], 600) : null,
     body: `${covers[0] ? `<div class="backdrop" style="background-image:url('${escapeHtml(sized(covers[0], 300))}')"></div>` : ""}
@@ -211,14 +211,14 @@ export function sharedPlaylistPage(playlist, env) {
     <p class="sub">${count}</p>
   </div>
   <div class="actions">
-    <a class="btn primary" id="open" hidden>Open in Shiny</a>
+    <a class="btn primary" id="open" hidden>Open in Sanayu</a>
     <a class="btn" href="${escapeHtml(youtube)}">${songs.length > YOUTUBE_LIST_MAX ? `Play the first ${YOUTUBE_LIST_MAX} on YouTube` : "Play on YouTube"}</a>
-    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Shiny</a>
+    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Sanayu</a>
   </div>
   <ol class="tracks">
 ${rows}
   </ol>
-  ${songs.length > SHARED_SONGS_SHOWN ? `<p class="muted">and ${songs.length - SHARED_SONGS_SHOWN} more in Shiny</p>` : ""}
+  ${songs.length > SHARED_SONGS_SHOWN ? `<p class="muted">and ${songs.length - SHARED_SONGS_SHOWN} more in Sanayu</p>` : ""}
   ${footer(env)}
 </main>`,
     script: `${APP_LINK_SCRIPT}
@@ -230,15 +230,15 @@ open.hidden = !isAndroid;`,
 
 export function roomPage(code, env) {
   return layout({
-    title: "Join a Listen Together room · Shiny",
-    description: "Someone invited you to listen together on Shiny.",
+    title: "Join a Listen Together room · Sanayu",
+    description: "Someone invited you to listen together on Sanayu.",
     body: `<main>
   <p class="eyebrow">Listen Together</p>
   <h1>You're invited to listen together</h1>
   <p class="sub">Room <code>${escapeHtml(code)}</code></p>
   <div class="actions">
-    <a class="btn primary" id="open">Join in Shiny</a>
-    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Shiny</a>
+    <a class="btn primary" id="open">Join in Sanayu</a>
+    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Sanayu</a>
   </div>
   <p class="muted" id="hint" hidden>Open this link on your Android phone to join.</p>
   ${footer(env)}
@@ -252,7 +252,7 @@ document.getElementById("hint").hidden = isAndroid;`,
 /** A public profile: what they're playing now, refreshed every 15 seconds. */
 export function profilePage(profile, env) {
   const playing = profile.nowPlaying;
-  const title = `@${profile.username} on Shiny`;
+  const title = `@${profile.username} on Sanayu`;
   const description = playing?.title
     ? `Listening to ${playing.title}${playing.artist ? ` by ${playing.artist}` : ""}`
     : profile.isPublic
@@ -264,10 +264,10 @@ export function profilePage(profile, env) {
       title,
       description,
       body: `<main>
-  <p class="eyebrow">Shiny</p>
+  <p class="eyebrow">Sanayu</p>
   <h1>@${escapeHtml(profile.username)}</h1>
   <p class="sub">This profile is private.</p>
-  <div class="actions"><a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Shiny</a></div>
+  <div class="actions"><a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Sanayu</a></div>
   ${footer(env)}
 </main>`,
     });
@@ -293,7 +293,7 @@ export function profilePage(profile, env) {
   <div class="actions">
     <a class="btn primary" id="listen" hidden>Listen along</a>
     <a class="btn" id="room" hidden>Join their room</a>
-    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Shiny</a>
+    <a class="btn" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Sanayu</a>
   </div>
   ${footer(env)}
 </main>`,
@@ -313,7 +313,7 @@ function render() {
   if (!song) {
     $("state").textContent = "";
     $("title").textContent = "Not listening right now";
-    $("artist").textContent = "Check back later, or get Shiny and add them as a friend.";
+    $("artist").textContent = "Check back later, or get Sanayu and add them as a friend.";
     $("backdrop").style.backgroundImage = profile.avatar ? "url('" + profile.avatar + "')" : "";
     return;
   }
@@ -373,19 +373,19 @@ export function badgeSvg(profile, artDataUri, requestedUsername) {
   let line1;
   let line2;
   if (!profile) {
-    eyebrow = "SHINY";
+    eyebrow = "SANAYU";
     line1 = "No such profile";
     line2 = username ? `@${username}` : "";
   } else if (!profile.isPublic) {
-    eyebrow = "SHINY";
+    eyebrow = "SANAYU";
     line1 = `@${username}`;
     line2 = "Profile is private";
   } else if (!song) {
-    eyebrow = "SHINY";
+    eyebrow = "SANAYU";
     line1 = `@${username}`;
     line2 = "Not listening right now";
   } else {
-    eyebrow = song.isPlaying ? "LISTENING ON SHINY" : "PAUSED ON SHINY";
+    eyebrow = song.isPlaying ? "LISTENING ON SANAYU" : "PAUSED ON SANAYU";
     line1 = song.title ?? "Unknown song";
     line2 = song.artist ?? `@${username}`;
   }

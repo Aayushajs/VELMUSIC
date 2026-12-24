@@ -1,0 +1,120 @@
+package com.sanayu.music.ui.liquid.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.navigation.NavController
+import com.sanayu.music.constants.KeepScreenOn
+import com.sanayu.music.ui.liquid.LiquidPrefs
+import com.sanayu.music.utils.rememberPreference
+
+@Composable
+fun NowPlayingSettingsScreen(navController: NavController) {
+    var motionCovers by rememberPreference(LiquidPrefs.MotionArtwork, true)
+    var appleCovers by rememberPreference(LiquidPrefs.AppleCovers, true)
+    var showVolume by rememberPreference(LiquidPrefs.ShowVolume, true)
+    var keepScreenOn by rememberPreference(KeepScreenOn, false)
+
+    SettingsPage(title = "Now Playing", navController = navController) {
+        item(key = "motion") {
+            SettingsSection(
+                title = "Artwork",
+                footer = "Off while Data Saver is on.",
+            ) {
+                SettingsToggleRow(
+                    title = "Official covers",
+                    subtitle = "Replace video stills with the album cover",
+                    checked = appleCovers,
+                    onCheckedChange = { appleCovers = it },
+                )
+                SettingsToggleRow(
+                    title = "Animated covers",
+                    subtitle = "When the album has one",
+                    checked = motionCovers,
+                    onCheckedChange = { motionCovers = it },
+                    divider = false,
+                )
+            }
+        }
+
+        item(key = "controls") {
+            SettingsSection(title = "Controls") {
+                SettingsToggleRow(
+                    title = "Volume slider",
+                    checked = showVolume,
+                    onCheckedChange = { showVolume = it },
+                )
+                SettingsToggleRow(
+                    title = "Keep the screen on",
+                    subtitle = "While playing",
+                    checked = keepScreenOn,
+                    onCheckedChange = { keepScreenOn = it },
+                    divider = false,
+                )
+            }
+        }
+
+        if (SettingsVisibility.LYRICS) {
+            item(key = "lyrics") {
+                SettingsSection(title = "Lyrics") {
+                    SettingsNavRow(
+                        title = "Lyrics",
+                        subtitle = "Word timing, focus and pronunciation",
+                        onClick = { navController.navigate("settings/lyrics") },
+                        divider = false,
+                    )
+                }
+            }
+        }
+
+        item(key = "tail") { SettingsTailSpace() }
+    }
+}
+
+/**
+ * Lyrics, for both places Sanayu shows them: the Now Playing pane and the full-screen
+ * ambient view. They are one renderer, so this is one set of controls.
+ */
+@Composable
+fun LyricsSettingsScreen(navController: NavController) {
+    var wordByWord by rememberPreference(LiquidPrefs.WordByWord, true)
+
+    SettingsPage(title = "Lyrics", navController = navController) {
+        item(key = "motion") {
+            SettingsSection(
+                title = "Timing",
+                footer = "Songs whose provider supplies per-word timings fill as they are sung. " +
+                    "The rest estimate word timing from the line, so they fill too.",
+            ) {
+                SettingsToggleRow(
+                    title = "Fill word by word",
+                    subtitle = "Light each word as it is sung rather than the whole line",
+                    checked = wordByWord,
+                    onCheckedChange = { wordByWord = it },
+                    divider = false,
+                )
+            }
+        }
+
+        item(key = "language") {
+            SettingsSection(
+                title = "Language",
+                footer = "Romanisation appears under the original line for the scripts you choose.",
+            ) {
+                SettingsNavRow(
+                    title = "Pronunciation",
+                    subtitle = "Romanise Japanese, Korean, Chinese, Cyrillic and more",
+                    onClick = { navController.navigate("settings/content/romanization") },
+                )
+                SettingsNavRow(
+                    title = "Lyrics sources",
+                    subtitle = "Which providers to search, and in what order",
+                    onClick = { navController.navigate("settings/content") },
+                    divider = false,
+                )
+            }
+        }
+
+        item(key = "tail") { SettingsTailSpace() }
+    }
+}

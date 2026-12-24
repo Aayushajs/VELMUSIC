@@ -6,8 +6,8 @@
         android:shortcutId="search"
         android:shortcutShortLabel="@string/search">
         <intent
-            android:action="com.shiny.music.action.SEARCH"
-            android:targetClass="com.shiny.music.MainActivity"
+            android:action="com.sanayu.music.action.SEARCH"
+            android:targetClass="com.sanayu.music.MainActivity"
             android:targetPackage="com.sanayu.app" />
     </shortcut>
     <shortcut
@@ -16,8 +16,8 @@
         android:shortcutId="library"
         android:shortcutShortLabel="@string/filter_library">
         <intent
-            android:action="com.shiny.music.action.LIBRARY"
-            android:targetClass="com.shiny.music.MainActivity"
+            android:action="com.sanayu.music.action.LIBRARY"
+            android:targetClass="com.sanayu.music.MainActivity"
             android:targetPackage="com.sanayu.app" />
     </shortcut>
 </shortcuts>

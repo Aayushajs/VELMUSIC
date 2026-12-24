@@ -7,7 +7,7 @@ export { LineBook } from "./lines.js";
 export { CouplePair } from "./pair.js";
 
 /**
- * Shiny Together — the room server.
+ * Sanayu Together — the room server.
  *
  * Every session is one Durable Object named by its code. The host's phone is the conductor:
  * it plays the music and tells the room what is playing and what is next. Everyone else

@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Shiny is a small project, built in spare time by people who like music. These few rules keep it a place worth spending that time in. They apply to issues, pull requests, discussions and anywhere else the project is talked about.
+Sanayu is a small project, built in spare time by people who like music. These few rules keep it a place worth spending that time in. They apply to issues, pull requests, discussions and anywhere else the project is talked about.
 
 ## How we work together
 

@@ -1,6 +1,6 @@
 # FFmpegKit audio: licences of the bundled native libraries
 
-Shiny ships `com.arthenica:ffmpeg-kit-audio:6.0-2` unmodified. Its native libraries were built with the
+Sanayu ships `com.arthenica:ffmpeg-kit-audio:6.0-2` unmodified. Its native libraries were built with the
 configure flags embedded in `libavcodec.so` (`--enable-version3`, no `--enable-gpl`, and
 `--enable-libmp3lame --enable-iconv --enable-libvorbis --enable-libopencore-amrnb --enable-libshine
 --enable-libspeex --enable-libilbc --enable-libopus --enable-libsoxr --enable-libtwolame --enable-libvo-amrwbenc`).
@@ -10,7 +10,7 @@ https://github.com/arthenica/ffmpeg-kit/wiki/Licenses , for exactly those librar
 libvorbis requires), libsndfile (whose licence file the AAR also ships, as res/raw/license_libsndfile.txt)
 and cpu_features (linked through `-lndk_compat`). FFmpegKit itself and the FFmpeg
 libraries in this build are under the GNU LGPL v3.0; its full text is shipped in the AAR as
-`res/raw/license.txt` and in Shiny's licence screen.
+`res/raw/license.txt` and in Sanayu's licence screen.
 
 ## FFmpeg
 

@@ -25,9 +25,9 @@ fun gitOutput(vararg args: String): String? = runCatching {
 val gitCommit: String = gitOutput("rev-parse", "HEAD")?.takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: "unknown"
 val gitTreeDirty: Boolean = gitOutput("status", "--porcelain")?.isNotEmpty() ?: true
 
-// The public source location (gradle.properties `shiny.sourceCodeUrl`). Anything that is not an
+// The public source location (gradle.properties `sanayu.sourceCodeUrl`). Anything that is not an
 // https:// URL counts as unset, and the app then says the link is not published yet.
-val sourceCodeUrl: String = (project.findProperty("shiny.sourceCodeUrl") as String?)
+val sourceCodeUrl: String = (project.findProperty("sanayu.sourceCodeUrl") as String?)
     .orEmpty().trim().takeIf { it.startsWith("https://") }.orEmpty()
 
 if (hasGoogleServicesConfig) {
@@ -36,7 +36,7 @@ if (hasGoogleServicesConfig) {
 }
 
 android {
-    namespace = "com.shiny.music"
+    namespace = "com.sanayu.music"
     compileSdk = 36
     ndkVersion = "27.0.12077973"
 
@@ -51,7 +51,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 
-        // SHINY's own Discord application: public client, PKCE, no secret.
+        // Sanayu's own Discord application: public client, PKCE, no secret.
         val discordApplicationId = "1549351860807270513"
         val discordApplicationIdLong = 1549351860807270513L
         val discordRedirectScheme = "discord-$discordApplicationId"
@@ -61,17 +61,17 @@ android {
         buildConfigField("String", "DISCORD_REDIRECT_SCHEME", "\"$discordRedirectScheme\"")
         manifestPlaceholders["discordRedirectScheme"] = discordRedirectScheme
 
-        // Shiny Together's room server (server/together). Set `shiny.together.url` in
+        // Sanayu Together's room server (server/together). Set `sanayu.together.url` in
         // gradle.properties once it is deployed; users can also override it in Settings.
-        val togetherUrl = (project.findProperty("shiny.together.url") as String?).orEmpty().trimEnd('/')
+        val togetherUrl = (project.findProperty("sanayu.together.url") as String?).orEmpty().trimEnd('/')
         buildConfigField("String", "TOGETHER_SERVER_URL", "\"$togetherUrl\"")
 
         // The accounts, friends and shared-playlist server (server/src). Empty: those features are off.
-        val socialUrl = (project.findProperty("shiny.social.url") as String?).orEmpty().trimEnd('/')
+        val socialUrl = (project.findProperty("sanayu.social.url") as String?).orEmpty().trimEnd('/')
         buildConfigField("String", "SOCIAL_SERVER_URL", "\"$socialUrl\"")
 
         // GitHub "owner/repo" whose releases this app updates from. Empty: it never checks.
-        val updateRepository = (project.findProperty("shiny.updateRepository") as String?).orEmpty().trim()
+        val updateRepository = (project.findProperty("sanayu.updateRepository") as String?).orEmpty().trim()
         buildConfigField("String", "UPDATE_REPOSITORY", "\"$updateRepository\"")
 
         // Shown in Settings > About, so a user can find the source of exactly this build.
@@ -130,14 +130,14 @@ android {
     }
 
     signingConfigs {
-        // Shiny's own release key. CI decodes it from the SHINY_KEYSTORE_BASE64 secret; locally, set
-        // SHINY_KEYSTORE_PATH and SHINY_KEYSTORE_PASSWORD. Without them, release builds stop at signing.
+        // Sanayu's own release key. CI decodes it from the SANAYU_KEYSTORE_BASE64 secret; locally, set
+        // SANAYU_KEYSTORE_PATH and SANAYU_KEYSTORE_PASSWORD. Without them, release builds stop at signing.
         create("release") {
-            System.getenv("SHINY_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { storeFile = file(it) }
-            storePassword = System.getenv("SHINY_KEYSTORE_PASSWORD")
-            keyAlias = "shiny-release"
+            System.getenv("SANAYU_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { storeFile = file(it) }
+            storePassword = System.getenv("SANAYU_KEYSTORE_PASSWORD")
+            keyAlias = "sanayu-release"
             // PKCS12 keystores have one password for the store and the key.
-            keyPassword = System.getenv("SHINY_KEYSTORE_PASSWORD")
+            keyPassword = System.getenv("SANAYU_KEYSTORE_PASSWORD")
         }
         getByName("debug") {
             keyAlias = "androiddebugkey"
@@ -151,7 +151,7 @@ android {
         release {
             // Notifications need an app id that app/google-services.json knows. Phones only update an
             // app with the same id, so keep the suffix the first release had.
-            providers.gradleProperty("shiny.release.suffix").orNull?.let { applicationIdSuffix = it }
+            providers.gradleProperty("sanayu.release.suffix").orNull?.let { applicationIdSuffix = it }
             isMinifyEnabled = true
             isShrinkResources = true
             isCrunchPngs = false
@@ -238,10 +238,10 @@ baselineProfile {
 // benchmarkRelease and nonMinifiedRelease are created by the Baseline Profile plugin as copies of
 // release. Release is signed with a keystore only CI has, so these two measurement-only build
 // types are debug-signed; release itself is unchanged.
-// `-Pshiny.measure.suffix=.debug` installs them under that suffix instead of over the real app:
-// release-speed code on a phone whose com.shiny.music must not be replaced (debuggable builds
+// `-Psanayu.measure.suffix=.debug` installs them under that suffix instead of over the real app:
+// release-speed code on a phone whose com.sanayu.music must not be replaced (debuggable builds
 // run largely interpreted, which inflates every UI-thread measurement).
-val measureSuffix = providers.gradleProperty("shiny.measure.suffix").orNull
+val measureSuffix = providers.gradleProperty("sanayu.measure.suffix").orNull
 androidComponents {
     onVariants(selector().withBuildType("benchmarkRelease")) { variant ->
         variant.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
@@ -319,7 +319,7 @@ tasks.register("verifyReleaseSource") {
     val dirty = gitTreeDirty
     doLast {
         val problems = buildList {
-            if (url.isEmpty()) add("shiny.sourceCodeUrl in gradle.properties is not a public https:// URL")
+            if (url.isEmpty()) add("sanayu.sourceCodeUrl in gradle.properties is not a public https:// URL")
             if (commit == "unknown") add("the git commit could not be read")
             if (dirty) add("the working tree has uncommitted or untracked changes, so no commit matches this build")
         }
@@ -349,7 +349,7 @@ dependencies {
     // "Your partner is listening" (partner/PartnerPush.kt in the gms source set)
     "gmsImplementation"(libs.firebase.messaging)
 
-    // Sign in with Google for Shiny social (social/GoogleSignIn.kt in the gms source set)
+    // Sign in with Google for Sanayu social (social/GoogleSignIn.kt in the gms source set)
     "gmsImplementation"(libs.credentials)
     "gmsImplementation"(libs.credentials.play.services.auth)
     "gmsImplementation"(libs.googleid)

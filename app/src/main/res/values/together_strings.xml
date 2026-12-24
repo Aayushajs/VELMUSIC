@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Listen Together (Shiny Together): sessions, the shared queue, sync, reactions. -->
+<!-- Listen Together (Sanayu Together): sessions, the shared queue, sync, reactions. -->
 <resources>
     <!-- Lobby -->
     <string name="together_start">Start a Session</string>
@@ -155,8 +155,8 @@
     <string name="together_settings_server_address">Address</string>
     <string name="together_settings_server_builtin">Sanayu</string>
     <string name="together_settings_server_none">Not set</string>
-    <string name="together_settings_server_footer">Leave empty to use SHINY\'s server.</string>
-    <string name="together_settings_server_footer_custom">Using your own server. Clear it to use SHINY\'s.</string>
+    <string name="together_settings_server_footer">Leave empty to use Sanayu\'s server.</string>
+    <string name="together_settings_server_footer_custom">Using your own server. Clear it to use Sanayu\'s.</string>
     <string name="together_settings_test">Test Connection</string>
     <string name="together_settings_test_ok">Listen Together server is reachable</string>
     <string name="together_settings_test_failed">Couldn\'t reach the Listen Together server</string>

@@ -1,0 +1,812 @@
+package com.sanayu.music.ui.liquid.screens
+
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import android.widget.Toast
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import com.sanayu.music.R
+import com.sanayu.music.ui.component.backdrop.backdrops.layerBackdrop
+import com.sanayu.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
+import com.sanayu.music.ui.liquid.ArtworkTones
+import com.sanayu.music.ui.liquid.Artwork
+import com.sanayu.music.ui.liquid.customize.withCoverRounding
+import com.sanayu.music.ui.liquid.DetailTopBar
+import com.sanayu.music.ui.liquid.LiquidTypography
+import com.sanayu.music.ui.liquid.LocalLiquidBackdrop
+import com.sanayu.music.ui.liquid.PageMargin
+import com.sanayu.music.ui.liquid.glassPressScale
+import com.sanayu.music.ui.liquid.liquidBottomPadding
+import com.sanayu.music.ui.liquid.rememberArtworkTones
+import com.sanayu.music.ui.liquid.rememberGlassPress
+import com.sanayu.music.ui.liquid.smartShuffleGlyph
+import com.sanayu.music.ui.liquid.statusBarHeight
+import com.sanayu.music.ui.liquid.ActivityIndicator
+import com.sanayu.music.ui.liquid.NavPeek
+import com.sanayu.music.ui.utils.resize
+
+/** Ink for white type on an artwork-coloured page. */
+@Immutable
+data class CollectionInk(
+    val primary: Color = Color.White,
+    val secondary: Color = Color.White.copy(alpha = 0.68f),
+    val tertiary: Color = Color.White.copy(alpha = 0.42f),
+    val separator: Color = Color.White.copy(alpha = 0.16f),
+    val fill: Color = Color.White.copy(alpha = 0.14f),
+)
+
+val DefaultCollectionInk = CollectionInk()
+
+/**
+ * An album or playlist, laid out as the Music app lays them out: the cover centred high
+ * on a page that has taken the cover's colour, the title and who made it underneath, the
+ * paired Play and Shuffle buttons (and, for playlists, the round Smart Shuffle button), an
+ * editorial note, then the tracks — and a quiet footer of facts. Everything below the
+ * header is supplied by the caller.
+ */
+@Composable
+fun LiquidCollectionPage(
+    title: String,
+    subtitle: String?,
+    meta: String?,
+    artwork: Any?,
+    toneSource: String?,
+    onBack: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    modifier: Modifier = Modifier,
+    collage: List<String>? = null,
+    placeholder: ImageVector? = null,
+    placeholderTint: Color? = null,
+    description: String? = null,
+    onSubtitleClick: (() -> Unit)? = null,
+    playEnabled: Boolean = true,
+    listState: LazyListState = rememberLazyListState(),
+    headerExtra: (@Composable () -> Unit)? = null,
+    onSmartShuffle: (() -> Unit)? = null,
+    topActions: @Composable RowScope.(CollectionInk) -> Unit = {},
+    content: LazyListScope.(CollectionInk) -> Unit,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val tones = rememberArtworkTones(
+        toneSource,
+        ArtworkTones(
+            deep = placeholderTint ?: Color(0xFF0E0F13),
+            vivid = Color(0xFF282C36),
+            accent = Color(0xFF3A3F4E),
+            isMonochrome = placeholderTint == null,
+        ),
+    )
+    val pageColor = tones.deep
+    val ink = DefaultCollectionInk
+
+    DisposableEffect(Unit) {
+        val window = (context as? android.app.Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val previous = controller?.isAppearanceLightStatusBars
+        controller?.isAppearanceLightStatusBars = false
+        onDispose { if (previous != null) controller.isAppearanceLightStatusBars = previous }
+    }
+
+    val pageBackdrop = rememberLayerBackdrop {
+        drawRect(pageColor)
+        drawContent()
+    }
+    val topInset = statusBarHeight()
+    val style by com.sanayu.music.utils.rememberEnumPreference(
+        com.sanayu.music.ui.liquid.customize.CustomizePrefs.PlaylistStyle,
+        com.sanayu.music.ui.liquid.customize.PlaylistStyle.Classic,
+    )
+    val flowCover = style == com.sanayu.music.ui.liquid.customize.PlaylistStyle.Flow && (artwork != null || !collage.isNullOrEmpty())
+    val minimal = style == com.sanayu.music.ui.liquid.customize.PlaylistStyle.Minimal
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(pageColor)
+    ) {
+        // Dual-orb luminous glow behind the header, melting smoothly into the deep velvet page ground.
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(if (minimal) 440.dp else 580.dp)
+                .graphicsLayer {
+                    val offset = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else size.height
+                    translationY = -offset * 0.5f
+                    alpha = (1f - offset / size.height).coerceIn(0f, 1f)
+                },
+        ) {
+            val w = size.width
+            val h = size.height
+            val maxDim = maxOf(w, h)
+            val monoScale = if (tones.isMonochrome) 0.55f else 1f
+            val pAlpha = (if (minimal) 0.58f else 0.44f) * monoScale
+            val aAlpha = (if (minimal) 0.42f else 0.32f) * monoScale
+
+            val c1 = Offset(w * 0.25f, h * 0.22f)
+            val r1 = maxDim * 0.85f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0f to tones.vivid.copy(alpha = pAlpha),
+                    0.55f to tones.vivid.copy(alpha = pAlpha * 0.38f),
+                    1f to Color.Transparent,
+                    center = c1,
+                    radius = r1,
+                ),
+                radius = r1,
+                center = c1,
+            )
+
+            val c2 = Offset(w * 0.84f, h * 0.34f)
+            val r2 = maxDim * 0.72f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0f to tones.accent.copy(alpha = aAlpha),
+                    0.55f to tones.accent.copy(alpha = aAlpha * 0.34f),
+                    1f to Color.Transparent,
+                    center = c2,
+                    radius = r2,
+                ),
+                radius = r2,
+                center = c2,
+            )
+
+            drawRect(
+                Brush.verticalGradient(
+                    0.55f to Color.Transparent,
+                    1f to pageColor,
+                )
+            )
+        }
+
+        CompositionLocalProvider(LocalLiquidBackdrop provides null) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(pageBackdrop),
+                contentPadding = PaddingValues(bottom = liquidBottomPadding()),
+            ) {
+                item(key = "collection_header") {
+                    if (flowCover) {
+                        FlowHeader(
+                            title = title,
+                            subtitle = subtitle,
+                            meta = meta,
+                            artwork = artwork,
+                            collage = collage,
+                            placeholder = placeholder,
+                            description = description,
+                            pageColor = pageColor,
+                            onSubtitleClick = onSubtitleClick,
+                            playEnabled = playEnabled,
+                            onPlay = onPlay,
+                            onShuffle = onShuffle,
+                            onSmartShuffle = onSmartShuffle,
+                            ink = ink,
+                            extra = headerExtra,
+                            scrollOffset = {
+                                if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 0
+                            },
+                        )
+                        return@item
+                    }
+                    CollectionHeader(
+                        title = title,
+                        subtitle = subtitle,
+                        meta = meta,
+                        artwork = artwork,
+                        collage = collage,
+                        placeholder = placeholder,
+                        description = description,
+                        onSubtitleClick = onSubtitleClick,
+                        playEnabled = playEnabled,
+                        onPlay = onPlay,
+                        onShuffle = onShuffle,
+                        onSmartShuffle = onSmartShuffle,
+                        topInset = topInset,
+                        ink = ink,
+                        extra = headerExtra,
+                        showCover = !minimal,
+                        tones = tones,
+                        scrollOffset = { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 0 },
+                    )
+                }
+                content(ink)
+            }
+        }
+
+        val headerPx = with(density) {
+            when {
+                flowCover -> screenWidth.toPx() + 40.dp.toPx()
+                minimal -> 150.dp.toPx()
+                else -> 380.dp.toPx()
+            }
+        }
+        DetailTopBar(
+            backdrop = pageBackdrop,
+            edgeBackdrop = pageBackdrop,
+            edgeBackground = pageColor,
+            title = title,
+            onBack = onBack,
+            contentColor = ink.primary,
+            titleAlpha = {
+                if (listState.firstVisibleItemIndex > 0) 1f
+                else ((listState.firstVisibleItemScrollOffset - headerPx * 0.7f) / (headerPx * 0.15f)).coerceIn(0f, 1f)
+            },
+            actions = { topActions(ink) },
+        )
+    }
+}
+
+/**
+ * The page a tapped tile opens, before its tracks arrive: the title, maker and cover the
+ * tile already showed, on the cover's colour, with the tracks still loading below.
+ */
+@Composable
+fun LiquidCollectionPlaceholder(peek: NavPeek.Peek, onBack: () -> Unit) {
+    LiquidCollectionPage(
+        title = peek.title,
+        subtitle = peek.subtitle,
+        meta = null,
+        artwork = peek.artwork?.resize(1080, 1080),
+        toneSource = peek.artwork?.resize(544, 544),
+        playEnabled = false,
+        onBack = onBack,
+        onPlay = {},
+        onShuffle = {},
+    ) { ink ->
+        item(key = "loading") {
+            Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                ActivityIndicator(color = ink.secondary)
+            }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CollectionHeader(
+    title: String,
+    subtitle: String?,
+    meta: String?,
+    artwork: Any?,
+    collage: List<String>?,
+    placeholder: ImageVector?,
+    description: String?,
+    onSubtitleClick: (() -> Unit)?,
+    playEnabled: Boolean,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    onSmartShuffle: (() -> Unit)?,
+    topInset: Dp,
+    ink: CollectionInk,
+    extra: (@Composable () -> Unit)?,
+    showCover: Boolean = true,
+    tones: ArtworkTones,
+    scrollOffset: () -> Int,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val coverSize = (maxWidth * 0.60f).coerceAtMost(280.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = topInset + 58.dp),
+        ) {
+            val coverShape = RoundedCornerShape(20.dp).withCoverRounding()
+            // The cover as a sleeve with its record sliding out; it rolls as the page is scrolled.
+            if (showCover) Box(Modifier.align(Alignment.CenterHorizontally).size(width = coverSize * 1.26f, height = coverSize)) {
+                val out = remember { Animatable(0f) }
+                LaunchedEffect(Unit) { out.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 90f)) }
+                Record(
+                    tones,
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .size(coverSize)
+                        .graphicsLayer {
+                            translationX = size.width * (0.04f + 0.22f * out.value)
+                            rotationZ = 160f * out.value + scrollOffset() * 0.25f
+                            scaleX = 0.93f
+                            scaleY = 0.93f
+                        },
+                )
+                Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .size(coverSize)
+                    .shadow(28.dp, coverShape, ambientColor = Color.Black, spotColor = Color.Black)
+                    .clip(coverShape),
+            ) {
+                if (!collage.isNullOrEmpty() && collage.size >= 4 && artwork == null) {
+                    CollageCover(collage.take(4), Modifier.fillMaxSize())
+                } else {
+                    Artwork(
+                        model = artwork ?: collage?.firstOrNull(),
+                        shape = coverShape,
+                        scaleCorners = false,
+                        placeholder = placeholder ?: androidx.compose.material.icons.Icons.Rounded.PlayArrow,
+                        modifier = Modifier.fillMaxSize().albumFlightTarget(),
+                    )
+                }
+            }
+            }
+            Spacer(Modifier.height(if (showCover) 26.dp else 30.dp))
+            Text(
+                text = title,
+                color = ink.primary,
+                fontSize = if (showCover) 28.sp else 34.sp,
+                lineHeight = if (showCover) 33.sp else 38.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.8).sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = HeaderInset),
+            )
+            if (!subtitle.isNullOrBlank()) {
+                val interaction = remember { MutableInteractionSource() }
+                Text(
+                    text = subtitle,
+                    style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                    color = ink.primary.copy(alpha = 0.88f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(horizontal = HeaderInset)
+                        .padding(top = 6.dp)
+                        .then(
+                            if (onSubtitleClick != null) {
+                                Modifier.combinedClickable(interactionSource = interaction, indication = null, onClick = onSubtitleClick)
+                            } else {
+                                Modifier
+                            }
+                        ),
+                )
+            }
+            if (!meta.isNullOrBlank()) {
+                Text(
+                    text = meta,
+                    style = LiquidTypography.footnote,
+                    color = ink.secondary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = HeaderInset).padding(top = 4.dp),
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            PlayRow(onPlay, onShuffle, onSmartShuffle, playEnabled, Modifier.align(Alignment.CenterHorizontally))
+            extra?.invoke()
+            if (!description.isNullOrBlank()) {
+                val interaction = remember { MutableInteractionSource() }
+                Text(
+                    text = description,
+                    style = LiquidTypography.subheadline,
+                    color = ink.secondary,
+                    maxLines = if (expanded) Int.MAX_VALUE else 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PageMargin)
+                        .padding(top = 18.dp)
+                        .combinedClickable(interactionSource = interaction, indication = null) { expanded = !expanded },
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FlowHeader(
+    title: String,
+    subtitle: String?,
+    meta: String?,
+    artwork: Any?,
+    collage: List<String>?,
+    placeholder: ImageVector?,
+    description: String?,
+    pageColor: Color,
+    onSubtitleClick: (() -> Unit)?,
+    playEnabled: Boolean,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    onSmartShuffle: (() -> Unit)?,
+    ink: CollectionInk,
+    extra: (@Composable () -> Unit)?,
+    scrollOffset: () -> Int,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val widthPx = with(LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
+    val sharp = remember(artwork, widthPx) { (artwork as? String)?.resize(widthPx, widthPx) ?: artwork }
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val y = scrollOffset().toFloat()
+                        translationY = y * 0.45f
+                        alpha = (1f - y / size.height).coerceIn(0f, 1f)
+                    },
+            ) {
+                if (!collage.isNullOrEmpty() && collage.size >= 4 && artwork == null) {
+                    CollageCover(collage.take(4), Modifier.fillMaxSize())
+                } else {
+                    Artwork(
+                        model = sharp ?: collage?.firstOrNull(),
+                        shape = RoundedCornerShape(0.dp),
+                        hairline = false,
+                        scaleCorners = false,
+                        placeholder = placeholder ?: Icons.Rounded.PlayArrow,
+                        modifier = Modifier.fillMaxSize().albumFlightTarget(),
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.5f),
+                                0.22f to Color.Transparent,
+                                0.5f to Color.Transparent,
+                                0.86f to pageColor.copy(alpha = 0.86f),
+                                1f to pageColor,
+                            )
+                        )
+                )
+            }
+            Column(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = HeaderInset),
+            ) {
+                Text(
+                    text = title,
+                    color = ink.primary,
+                    fontSize = 32.sp,
+                    lineHeight = 36.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-1.4).sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    val interaction = remember { MutableInteractionSource() }
+                    Text(
+                        text = subtitle,
+                        color = ink.primary.copy(alpha = 0.86f),
+                        fontSize = 15.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(vertical = 3.dp)
+                            .then(
+                                if (onSubtitleClick != null) {
+                                    Modifier.combinedClickable(interactionSource = interaction, indication = null, onClick = onSubtitleClick)
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                    )
+                }
+                if (!meta.isNullOrBlank()) {
+                    Text(
+                        text = meta,
+                        color = ink.secondary,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(vertical = 2.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        PlayRow(onPlay, onShuffle, onSmartShuffle, playEnabled, Modifier.align(Alignment.CenterHorizontally))
+        extra?.invoke()
+        if (!description.isNullOrBlank()) {
+            val interaction = remember { MutableInteractionSource() }
+            Text(
+                text = description,
+                style = LiquidTypography.subheadline,
+                color = ink.secondary,
+                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PageMargin)
+                    .padding(top = 18.dp)
+                    .combinedClickable(interactionSource = interaction, indication = null) { expanded = !expanded },
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+    }
+}
+
+/** Play, wide and in the middle, with the two ways of shuffling at its sides. */
+@Composable
+private fun PlayRow(onPlay: () -> Unit, onShuffle: () -> Unit, onSmartShuffle: (() -> Unit)?, enabled: Boolean, modifier: Modifier) {
+    Row(modifier.padding(horizontal = HeaderInset), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        ShuffleCircle(onClick = onShuffle, enabled = enabled)
+        CollectionButton(text = stringResource(R.string.liquid_play), icon = Icons.Rounded.PlayArrow, onClick = onPlay, enabled = enabled, modifier = Modifier.widthIn(min = 164.dp))
+        if (onSmartShuffle != null) SmartShuffleButton(onClick = onSmartShuffle, enabled = enabled)
+        // Keeps Play in the middle.
+        else Spacer(Modifier.size(SideButton))
+    }
+}
+
+/** A record: grooves, a sweep of light, and a label in the cover's colour. */
+@Composable
+private fun Record(tones: ArtworkTones, modifier: Modifier) {
+    Canvas(modifier) {
+        val r = size.minDimension / 2
+        drawCircle(Color(0xFF101013), r)
+        for (i in 0 until 9) drawCircle(Color.White.copy(alpha = if (i % 3 == 0) 0.09f else 0.045f), r * (0.95f - i * 0.062f), style = Stroke(1.dp.toPx()))
+        drawCircle(
+            Brush.sweepGradient(
+                0f to Color.Transparent, 0.08f to Color.White.copy(alpha = 0.16f), 0.17f to Color.Transparent,
+                0.5f to Color.Transparent, 0.58f to Color.White.copy(alpha = 0.16f), 0.67f to Color.Transparent, 1f to Color.Transparent,
+            ),
+            r,
+        )
+        drawCircle(tones.vivid, r * 0.34f)
+        drawCircle(Color.White.copy(alpha = 0.22f), r * 0.27f, style = Stroke(1.dp.toPx()))
+        // Off the middle, so the turning shows.
+        drawCircle(Color.White.copy(alpha = 0.5f), r * 0.022f, center + Offset(0f, -r * 0.2f))
+        drawCircle(Color(0xFF101013), r * 0.045f)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CollectionButton(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val press = rememberGlassPress(interaction)
+    Row(
+        modifier = modifier
+            .height(54.dp)
+            .glassPressScale(press, -0.05f)
+            .clip(CircleShape)
+            .background(PillFill)
+            .combinedClickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+            .padding(start = 18.dp, end = 22.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = PillInk, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, color = PillInk, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
+    }
+}
+
+// shuffle is a round button next to the pill, its arrows spin round once when tapped
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShuffleCircle(onClick: () -> Unit, enabled: Boolean) {
+    val interaction = remember { MutableInteractionSource() }
+    val press = rememberGlassPress(interaction)
+    val scope = rememberCoroutineScope()
+    val spin = remember { Animatable(0f) }
+    Box(
+        modifier = Modifier
+            .size(SideButton)
+            .glassPressScale(press, -0.08f)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.16f))
+            .combinedClickable(interactionSource = interaction, indication = null, enabled = enabled) {
+                scope.launch {
+                    spin.snapTo(0f)
+                    spin.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 260f))
+                }
+                onClick()
+            }
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Rounded.Shuffle,
+            contentDescription = stringResource(R.string.liquid_shuffle),
+            tint = Color.White,
+            modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer { rotationZ = spin.value * 360f },
+        )
+    }
+}
+
+private val HeaderInset = 28.dp
+private val SideButton = 48.dp
+private val PillFill = Color.White.copy(alpha = 0.95f)
+private val PillInk = Color(0xFF2F2F2F)
+
+/**
+ * Smart Shuffle as a round button at the end of the Play and Shuffle pair: the mark alone,
+ * in the Shuffle button's material. A long press says what it does, since there is no label.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SmartShuffleButton(onClick: () -> Unit, enabled: Boolean) {
+    val context = LocalContext.current
+    val interaction = remember { MutableInteractionSource() }
+    val press = rememberGlassPress(interaction)
+    val glyph = remember { smartShuffleGlyph(Color.White) }
+    val label = stringResource(R.string.liquid_smart_shuffle)
+    val explanation = stringResource(R.string.liquid_smart_shuffle_subtitle)
+    Box(
+        modifier = Modifier
+            .size(SideButton)
+            .glassPressScale(press, -0.08f)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.16f))
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                onClickLabel = label,
+                onClick = onClick,
+                onLongClick = { Toast.makeText(context, "$label · $explanation", Toast.LENGTH_SHORT).show() },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = rememberVectorPainter(glyph),
+            contentDescription = label,
+            modifier = Modifier
+                .size(21.dp)
+                .graphicsLayer { alpha = if (enabled) 1f else 0.4f },
+        )
+    }
+}
+
+/** Four covers in a square, for playlists that have no artwork of their own. */
+@Composable
+fun CollageCover(urls: List<String>, modifier: Modifier = Modifier) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        userScrollEnabled = false,
+        modifier = modifier,
+    ) {
+        items(urls.take(4)) { url ->
+            Artwork(
+                model = url,
+                shape = RoundedCornerShape(0.dp),
+                hairline = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f),
+            )
+        }
+    }
+}
+
+/** The small print under a track list: date, length, and the like. */
+fun LazyListScope.collectionFooter(lines: List<String>, ink: CollectionInk) {
+    if (lines.isEmpty()) return
+    item(key = "collection_footer") {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PageMargin, vertical = 18.dp),
+        ) {
+            lines.forEach { line ->
+                Text(line, style = LiquidTypography.footnote, color = ink.secondary)
+            }
+        }
+    }
+}
+
+/** The neutral stand-in for a collection page while its data loads. */
+@Composable
+fun LiquidLoadingPage(onBack: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xFF232327))
+    ) {
+        com.sanayu.music.ui.liquid.ActivityIndicator(
+            color = Color.White.copy(alpha = 0.7f),
+            modifier = Modifier.align(Alignment.Center),
+        )
+        com.sanayu.music.ui.liquid.GlassIconButton(
+            icon = androidx.compose.material.icons.Icons.Rounded.ChevronLeft,
+            onClick = onBack,
+            iconSize = 28.dp,
+            tint = Color.White,
+            kind = com.sanayu.music.ui.liquid.GlassKind.Clear,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = statusBarHeight() + 4.dp, start = 14.dp),
+        )
+    }
+}

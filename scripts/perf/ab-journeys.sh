@@ -4,7 +4,7 @@ source "$(dirname "$0")/env.sh"
 DATA="$1"; ROUNDS="$2"; ITER="$3"; TESTS="$4"; shift 4
 mkdir "$OUT/.lock" 2>/dev/null || { echo "STOP: another measuring run holds $OUT/.lock" >&2; exit 8; }
 trap 'rmdir "$OUT/.lock"' EXIT
-DEBUG="$(dirname "$0")/../../Shiny-universal-gms-debug-2026-10-31-intelligence.apk"
+DEBUG="$(dirname "$0")/../../Sanayu-universal-gms-debug-2026-10-31-intelligence.apk"
 for round in $(seq 1 "$ROUNDS"); do
   for b in "$@"; do
     wait_cool "${COOL_LIMIT:-385}"

@@ -16,7 +16,7 @@ dependencyResolutionManagement {
 //     id("org.gradle.toolchains.foojay-resolver-convention") version("1.0.0")
 // }
 
-rootProject.name = "shinymusic"
+rootProject.name = "sanayu"
 include(
     ":app",
     ":youtube",
@@ -47,7 +47,7 @@ listOf("apple", "artist", "motion").forEach {
 
 
 // Use a local copy of BravePipe Extractor.
-// We assume, that shinymusic and BravePipe Extractor have the same parent directory.
+// We assume, that sanayu and BravePipe Extractor have the same parent directory.
 // If this is not the case, please change the path in includeBuild().
 //
 // For this to work you also need to change the implementation in youtube/build.gradle.kts

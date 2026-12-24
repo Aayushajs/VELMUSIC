@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Shiny social: Friends & Profile -->
+    <!-- Sanayu social: Friends & Profile -->
     <string name="social_title">Friends &amp; Profile</string>
     <string name="social_sign_in_title">Share what you listen to</string>
     <string name="social_sign_in_desc">Sign in to see what friends are playing, get a live profile page, and let friends listen along.</string>

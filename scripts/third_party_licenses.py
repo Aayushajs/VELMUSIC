@@ -112,7 +112,7 @@ def parse_modules(report: str) -> dict[tuple[str, str], str]:
 
 def fetch(url: str) -> bytes | None:
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "shiny-license-inventory"}), timeout=30) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "sanayu-license-inventory"}), timeout=30) as r:
             return r.read()
     except (urllib.error.URLError, TimeoutError):
         return None

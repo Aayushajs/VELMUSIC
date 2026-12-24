@@ -1,10 +1,10 @@
 # Architecture and conventions
 
-How Shiny is put together, and the rules every change follows. Read it before your first pull request, and correct it in the same change when it stops being true.
+How Sanayu is put together, and the rules every change follows. Read it before your first pull request, and correct it in the same change when it stops being true.
 
-## What Shiny is
+## What Sanayu is
 
-A free Android music player (Kotlin, Jetpack Compose) that plays the YouTube Music catalogue, designed after Apple Music. Package `com.shiny.music`, debug builds `com.shiny.music.debug`. The interface is Shiny's own "Liquid" design system; the product goals are in [PRODUCT.md](PRODUCT.md) and the design rules in [DESIGN.md](DESIGN.md).
+A free Android music player (Kotlin, Jetpack Compose) that plays the YouTube Music catalogue, designed after Apple Music. Package `com.sanayu.music`, debug builds `com.sanayu.music.debug`. The interface is Sanayu's own "Liquid" design system; the product goals are in [PRODUCT.md](PRODUCT.md) and the design rules in [DESIGN.md](DESIGN.md).
 
 ## Rules
 
@@ -36,9 +36,9 @@ A free Android music player (Kotlin, Jetpack Compose) that plays the YouTube Mus
 | `:lyrics-unison` | `lyrics/unison/` | Shared lyrics utilities |
 | `:baselineprofile` | `baselineprofile/` | Baseline profile generation |
 
-Outside Gradle: `server/` is the Cloudflare Worker behind Listen Together, Shiny Social, shared links and partner notifications (`server/together/PROTOCOL.md` describes the session protocol).
+Outside Gradle: `server/` is the Cloudflare Worker behind Listen Together, Sanayu Social, shared links and partner notifications (`server/together/PROTOCOL.md` describes the session protocol).
 
-Inside `app/src/main/kotlin/com/shiny/music/`:
+Inside `app/src/main/kotlin/com/sanayu/music/`:
 
 ```
 ui/liquid/      the design system and every current screen
@@ -79,7 +79,7 @@ Variants are ABI × flavour × type: `universal` / `arm64` / `armeabi` / `x86` /
 
 - `local.properties` (from `local.properties.template`): the SDK path.
 - `app/google-services.json`: optional. Without it a `gms` build compiles with Firebase unconfigured.
-- Release signing: Gradle reads `SHINY_KEYSTORE_PATH` and `SHINY_KEYSTORE_PASSWORD`. CI decodes the `SHINY_KEYSTORE_BASE64` secret and checks the APK's certificate. Official SHA-256:
+- Release signing: Gradle reads `SANAYU_KEYSTORE_PATH` and `SANAYU_KEYSTORE_PASSWORD`. CI decodes the `SANAYU_KEYSTORE_BASE64` secret and checks the APK's certificate. Official SHA-256:
   `F3:70:1C:9C:1C:87:54:F4:79:A9:D2:20:D6:E6:56:B1:12:1C:CA:43:B6:1C:7B:BE:FD:15:D8:32:A8:2B:19:46`.
 - Never commit `local.properties`, a keystore or its password, or a real `google-services.json`.
 

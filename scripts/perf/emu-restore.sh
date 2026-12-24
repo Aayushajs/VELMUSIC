@@ -3,7 +3,7 @@
 export MSYS_NO_PATHCONV=1
 ADB=/c/Users/Lenovo/AppData/Local/Android/Sdk/platform-tools/adb.exe
 A="$ADB -s emulator-5554"
-P=com.shiny.music.debug
+P=com.sanayu.music.debug
 st() { $A shell "run-as $P sh -c 'stat -c \"%n %Y %s\" files/persistent_queue.data files/persistent_player_state.data files/persistent_automix.data'" | tr -d '\r' | sed 's#files/persistent_##; s#.data##' | awk '{printf "%s=%s(%sB) ", $1,$2,$3}'; echo; }
 pos() { $A shell dumpsys media_session | tr -d '\r' | grep -A20 "package=$P" | grep -m1 -oE "state=[A-Z_]+\([0-9]+\), position=[0-9]+"; }
 item() { $A shell dumpsys media_session | tr -d '\r' | grep -A25 "package=$P" | grep -m1 -E "metadata:" | cut -c1-120; }
@@ -20,7 +20,7 @@ echo "t70 $(st)"
 echo "before kill: $(pos) $(item)"
 $A shell am force-stop $P
 sleep 2
-$A shell am start -W -n $P/com.shiny.music.MainActivity | grep -E "TotalTime"
+$A shell am start -W -n $P/com.sanayu.music.MainActivity | grep -E "TotalTime"
 sleep 7
 echo "restored: $(pos) $(item)"
 $A shell dumpsys window | grep -m1 mCurrentFocus

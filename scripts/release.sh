@@ -4,16 +4,16 @@
 #   scripts/release.sh            uses versionName from app/build.gradle.kts and the notes in docs/RELEASE_INFO.md
 #
 # Needs: a clean tree on the commit being released, `gh` signed in, app/google-services.json with
-# the release's app id, and SHINY_KEYSTORE_PATH and SHINY_KEYSTORE_PASSWORD. Every version must have
+# the release's app id, and SANAYU_KEYSTORE_PATH and SANAYU_KEYSTORE_PASSWORD. Every version must have
 # the same app id and be signed with the same key, or Android refuses to install it over the last one.
 #
-# SHINY_RELEASE_SUFFIX is added to com.sanayu.app when google-services.json knows the app by another id.
+# SANAYU_RELEASE_SUFFIX is added to com.sanayu.app when google-services.json knows the app by another id.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
 tag="v$version"
-suffix="${SHINY_RELEASE_SUFFIX:-}"
+suffix="${SANAYU_RELEASE_SUFFIX:-}"
 notes=$(awk -v v="## $version" '$0 == v {on=1; next} /^## / {on=0} on' docs/RELEASE_INFO.md)
 
 fail() { echo "Not released: $1" >&2; exit 1; }
@@ -23,10 +23,10 @@ git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "push this commit to main first"
 ! gh release view "$tag" >/dev/null 2>&1 || fail "$tag already exists; raise versionName and versionCode"
 grep -q "\"com.sanayu.app$suffix\"" app/google-services.json 2>/dev/null || fail "app/google-services.json has no com.sanayu.app$suffix"
-[ -f "${SHINY_KEYSTORE_PATH:-}" ] && [ -n "${SHINY_KEYSTORE_PASSWORD:-}" ] || fail "set SHINY_KEYSTORE_PATH and SHINY_KEYSTORE_PASSWORD"
+[ -f "${SANAYU_KEYSTORE_PATH:-}" ] && [ -n "${SANAYU_KEYSTORE_PASSWORD:-}" ] || fail "set SANAYU_KEYSTORE_PATH and SANAYU_KEYSTORE_PASSWORD"
 
 ./gradlew :app:assembleArm64GmsRelease "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-  ${suffix:+"-Pshiny.release.suffix=$suffix"} -Pkotlin.compiler.execution.strategy=in-process --max-workers=4
+  ${suffix:+"-Psanayu.release.suffix=$suffix"} -Pkotlin.compiler.execution.strategy=in-process --max-workers=4
 
 mkdir -p build/release
 apk="build/release/Sanayu-$tag.apk"

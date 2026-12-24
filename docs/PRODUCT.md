@@ -6,18 +6,18 @@ product
 
 ## Users
 People who listen to a lot of music on Android and care how their player looks and feels. Many
-come from Apple Music or Spotify and judge Shiny against them. They use it on the move, at a desk,
+come from Apple Music or Spotify and judge Sanayu against them. They use it on the move, at a desk,
 and with the phone propped up while doing something else (Ambient Mode).
 
 ## Product Purpose
-Shiny Music is a free, ad-free Android player on YouTube Music's library, with synced lyrics,
+Sanayu Music is a free, ad-free Android player on YouTube Music's library, with synced lyrics,
 offline downloads, device files, Spotify import and Listen Together. It exists to give Android
 listeners a player that feels as considered as Apple Music, and to beat its upstream on
 experience. Success: it feels premium and calm, starts fast, and never looks generated.
 
 ## Brand Personality
 Premium, calm, confident. Apple Music in iOS 26/27 is the reference: neutral grounds, one tint
-(Shiny Rose), large bold type, the Now Playing screen as the artwork's own world. The interface
+(Sanayu Rose), large bold type, the Now Playing screen as the artwork's own world. The interface
 steps back so the music and the cover lead.
 
 ## Anti-references

@@ -34,7 +34,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Shiny version
+      label: Sanayu version
       description: Settings → About. Add whether it's the gms or foss build if you know.
       placeholder: 1.2.4 (gms)
     validations:

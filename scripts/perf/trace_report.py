@@ -16,10 +16,10 @@ start = rows(f"""
 t0 = start[0].ts if start else rows("SELECT MIN(ts) AS ts FROM slice")[0].ts
 print("launch slice ms", round(start[0].dur / 1e6, 1) if start else "not found")
 
-print("\n-- Shiny sections (start after launch, ms)")
+print("\n-- Sanayu sections (start after launch, ms)")
 for r in rows("""
     SELECT s.name AS name, s.ts AS ts, s.dur AS dur FROM slice s
-    WHERE s.name LIKE 'Shiny%' ORDER BY s.ts
+    WHERE s.name LIKE 'Sanayu%' ORDER BY s.ts
 """):
     print(f"{r.name:24s} at {(r.ts - t0) / 1e6:8.1f}  dur {r.dur / 1e6:8.1f}")
 

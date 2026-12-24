@@ -1,12 +1,12 @@
-# Shiny Music Design — "Liquid"
+# Sanayu Music Design — "Liquid"
 
-Shiny's interface is modelled on **Apple Music in iOS 26/27 with Liquid Glass**: neutral iOS
+Sanayu's interface is modelled on **Apple Music in iOS 26/27 with Liquid Glass**: neutral iOS
 grounds, one tint colour, large bold titles, floating glass chrome, and a Now Playing screen
 that is the artwork's own world. It is *inspired by*, not copied from, Apple Music: the tint
-is **Shiny Rose** (iOS systemPink, `#FF2D55` / `#FF375F`) rather than Apple Music red, the
+is **Sanayu Rose** (iOS systemPink, `#FF2D55` / `#FF375F`) rather than Apple Music red, the
 type is **Inter** rather than SF Pro, and every asset is our own.
 
-All new UI lives in `app/src/main/kotlin/com/shiny/music/ui/liquid/`. Build new screens from
+All new UI lives in `app/src/main/kotlin/com/sanayu/music/ui/liquid/`. Build new screens from
 it; do not add new screens on the old `ui/component` look.
 
 ---
@@ -24,24 +24,24 @@ it; do not add new screens on the old `ui/component` look.
 | `label` / `secondaryLabel` / `tertiaryLabel` | black / 60% / 30% | white / 60% / 30% | text tiers |
 | `separator` | `rgba(60,60,67,.29)` | `rgba(84,84,88,.6)` | hairlines |
 | `fill` … `quaternaryFill` | system fills | system fills | controls, highlights |
-| `accent` | Shiny Rose | Shiny Rose | **only** things you can tap |
+| `accent` | Sanayu Rose | Sanayu Rose | **only** things you can tap |
 | `green` | `#34C759` | `#30D158` | switches |
 | `sheetBackground` | `#F2F2F7` | `#131315` (AMOLED `#0A0A0B`) | ground of an option sheet |
 | `panel` | `#FFFFFF` | white 7.5% | grouped panels: menu sections, Settings index groups |
 | `panelRim` | none | white 13% | the light a panel's upper edge catches |
 | `panelSeparator` | `rgba(60,60,67,.2)` | white 9% | hairlines between rows inside a panel |
 
-`ShinyTheme` (`ui/theme/Theme.kt`) provides these and projects them onto the Material
+`SanayuTheme` (`ui/theme/Theme.kt`) provides these and projects them onto the Material
 `ColorScheme` via `liquidMaterialColorScheme`, so any screen still using `MaterialTheme`
 lands on the same grounds. `themeColor` (the user's chosen colour) only replaces the tint.
 Dynamic (artwork-seeded) theming now defaults **off**.
 
-**Accent** (`ui/liquid/appearance/`) is Shiny Rose, Artwork, Mono or Custom. Rose and Mono
+**Accent** (`ui/liquid/appearance/`) is Sanayu Rose, Artwork, Mono or Custom. Rose and Mono
 are stored sentinels resolved per theme (Mono is graphite `#8E8E93` / `#636366`, which
 keeps white glyphs on accent fills above 3:1). The artwork accent is decoded at 128px
 once per cover (`ArtworkAccent`), ranked with Score and pulled into the luminance band
 0.12–0.30 (`AppearanceColor.sanitizeAccent`), so it reads as text on black and under
-white glyphs; a cover with no usable colour falls back to Shiny Rose.
+white glyphs; a cover with no usable colour falls back to Sanayu Rose.
 
 **AMOLED** (`liquidAmoledColors`) — the dark grounds are already `#000000`, so AMOLED
 lowers what is raised off them: secondary/tertiary grounds `#111113` / `#1C1C1E`, the
@@ -108,7 +108,7 @@ glass falls back to a solid translucent fill with a hairline rim — call sites 
 The **finish** (Appearance → Material) re-tunes all three kinds at once: *Adaptive* is the
 table above; *Clear* thins blur and tint (panels keep most of theirs) with a stronger
 lens; *Frosted* blurs harder with a calmer lens and no dispersion. The finish comes from
-`LocalShinyAppearance`, so there is one glass system, not a per-component tuning page.
+`LocalSanayuAppearance`, so there is one glass system, not a per-component tuning page.
 `ScrollEdgeEffect` is iOS 26's progressive blur + fade under the status bar.
 
 ---
@@ -240,7 +240,7 @@ lens; *Frosted* blurs harder with a calmer lens and no dispersion. The finish co
   stored, "Custom" otherwise), then Theme, Accent, Now Playing (Atmosphere, Artwork glow),
   Surfaces (Material), Motion (Artwork motion, Page transitions), Layout (Interface size;
   enlarging stops at 320dp wide / 720dp tall so Now Playing still fits) and *Reset appearance*, which clears only appearance keys.
-  Every default is the look Shiny shipped with.
+  Every default is the look Sanayu shipped with.
 - **Onboarding** (`LiquidWelcome.kt`) — appearance setup shown from `MainActivity`; release notes
   remain available only from Settings → About.
 
@@ -331,7 +331,7 @@ One screen, three modes, one gesture each (the mode-driven design):
 
 ### Living artwork (`player/LiquidLivingArtwork.kt`)
 
-If the track has motion artwork (Apple Music, Tidal, or the Shiny canvas providers —
+If the track has motion artwork (Apple Music, Tidal, or the Sanayu canvas providers —
 validated and cached) it loops in the cover's place, silently. A track without it shows its
 cover as it is: a still picture, never moved to look like one that has it.
 

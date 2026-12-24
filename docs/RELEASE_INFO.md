@@ -6,6 +6,7 @@ The same notes appear in the app under *Settings → About → What's New*. APKs
 
 - The title of *Make a status* is no longer cut off on narrow phones.
 - Songs you uploaded are no longer written to the phone's log.
+- If you keep a Sanayu widget on your home screen, add it once more after this update.
 
 ## 1.1.0
 

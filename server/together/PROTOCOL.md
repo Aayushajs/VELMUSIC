@@ -1,4 +1,4 @@
-# Shiny Together protocol (v1)
+# Sanayu Together protocol (v1)
 
 One WebSocket per member at `wss://<server>/v1/rooms/<CODE>/socket`. Frames are JSON text; `t` is the type.
 Codes are six characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0/O/1/I), case-insensitive.
@@ -9,7 +9,7 @@ Codes are six characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0/O/1/I), c
 |---|---|
 | `POST /v1/rooms` | `201 {code, hostKey, invite}` — a new session; `hostKey` makes the first hello the host |
 | `GET /v1/rooms/<CODE>` | `{code, host, listeners, approval, playing:{title, artist, thumbnail}}` or 404 |
-| `GET /j/<CODE>` | the invite page (opens `shinymusic://listen?code=` on Android) |
+| `GET /j/<CODE>` | the invite page (opens `sanayu://listen?code=` on Android) |
 | `GET /v1/health` | `{ok, protocol, time}` |
 
 ## Joining

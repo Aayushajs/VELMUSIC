@@ -8,14 +8,14 @@
 #                                           audible, diff the player cache; no X Y sends a media key
 #
 # Before tracing a fresh debug install, pre-verify it or launch timing is all DEX verification:
-#   adb shell cmd package compile -m verify -f com.shiny.music.debug
+#   adb shell cmd package compile -m verify -f com.sanayu.music.debug
 # Find the mini player's play button with `adb shell uiautomator dump`: the bar above the tab bar
 # holding exactly two clickable children; play/pause is the left one.
 export MSYS_NO_PATHCONV=1
 # adb from $ADB, else from $ANDROID_HOME, else from PATH.
 ADB="${ADB:-${ANDROID_HOME:+$ANDROID_HOME/platform-tools/}adb}"
-P="${PKG:-com.shiny.music.debug}"
-A=$P/com.shiny.music.MainActivity
+P="${PKG:-com.sanayu.music.debug}"
+A=$P/com.sanayu.music.MainActivity
 OUT="${OUT:-$(dirname "$0")/../baselineprofile/build/perf-cold-trace}"
 SEED="${SEED:-Rr1Cdli5nE8}"
 mkdir -p "$OUT"

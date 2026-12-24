@@ -1,0 +1,166 @@
+package com.sanayu.music.partner
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavController
+import coil3.compose.AsyncImage
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
+import coil3.request.ImageRequest
+import com.sanayu.music.R
+import com.sanayu.music.ui.liquid.ActivityIndicator
+import com.sanayu.music.ui.liquid.Liquid
+import com.sanayu.music.ui.liquid.LiquidBackButton
+import com.sanayu.music.ui.liquid.LiquidTypography
+import com.sanayu.music.ui.liquid.PageMargin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
+
+private const val LongSide = 1440
+/** Under the server's 700 kB, with room to spare. */
+private const val MaxBytes = 640_000
+
+/** The picture at [uri], upright and small enough to send, without where or when it was taken. */
+internal suspend fun shrinkPhoto(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+    runCatching {
+        val open = { context.contentResolver.openInputStream(uri) ?: error("The picture can't be opened") }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open().use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= LongSide) sample *= 2
+        val raw = open().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: error("Not a picture")
+        val turn = when (open().use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270
+            else -> 0
+        }
+        val scale = minOf(1f, LongSide.toFloat() / maxOf(raw.width, raw.height))
+        val ready = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postScale(scale, scale); postRotate(turn.toFloat()) }, true)
+        var quality = 86
+        var bytes: ByteArray
+        do {
+            bytes = ByteArrayOutputStream().also { ready.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+            quality -= 12
+        } while (bytes.size > MaxBytes && quality > 20)
+        bytes.takeIf { it.size <= MaxBytes }
+    }.getOrNull()
+}
+
+/** One of the pair's pictures. It opens only with the pair's own credential. */
+@Composable
+internal fun PairPhoto(source: PhotoSource?, id: Long, modifier: Modifier, scale: ContentScale = ContentScale.Crop) {
+    val context = LocalContext.current
+    val request = remember(source, id) {
+        source?.let {
+            ImageRequest.Builder(context)
+                .data(it.base + id)
+                .httpHeaders(NetworkHeaders.Builder().set("Authorization", it.authorization).build())
+                .build()
+        }
+    }
+    AsyncImage(request, stringResource(R.string.partner_photo), modifier.background(Color.White.copy(alpha = 0.10f)), contentScale = scale)
+}
+
+@Composable
+internal fun rememberPhotoSource(viewModel: PartnerViewModel): PhotoSource? =
+    produceState<PhotoSource?>(null) { value = viewModel.photoSource() }.value
+
+@Composable
+internal fun FullPhoto(source: PhotoSource?, id: Long, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black).clickable(interactionSource = null, indication = null, onClick = onClose), contentAlignment = Alignment.Center) {
+            PairPhoto(source, id, Modifier.fillMaxWidth(), ContentScale.Fit)
+        }
+    }
+}
+
+/** Every photo the two have sent each other. */
+@Composable
+fun PartnerAlbumScreen(navController: NavController, viewModel: PartnerViewModel = hiltViewModel()) {
+    val colors = Liquid.colors
+    val context = LocalContext.current
+    val source = rememberPhotoSource(viewModel)
+    // Null while loading; a failure is told apart from an album with nothing in it.
+    val album by produceState<Result<List<AlbumPhoto>>?>(null) {
+        value = viewModel.album()?.let { Result.success(it) } ?: Result.failure(IllegalStateException())
+    }
+    var shown by remember { mutableStateOf<Long?>(null) }
+    shown?.let { FullPhoto(source, it) { shown = null } }
+
+    Column(Modifier.fillMaxSize().background(colors.background).statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            LiquidBackButton(onClick = { navController.navigateUp() })
+            Text(stringResource(R.string.partner_album), style = LiquidTypography.headline, color = colors.label, modifier = Modifier.padding(start = 14.dp))
+        }
+        val photos = album?.getOrNull()
+        when {
+            album == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ActivityIndicator() }
+            photos.isNullOrEmpty() -> Box(Modifier.fillMaxSize().padding(40.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    stringResource(if (photos == null) R.string.partner_unreachable else R.string.partner_album_empty),
+                    style = LiquidTypography.body, color = colors.secondaryLabel, textAlign = TextAlign.Center,
+                )
+            }
+            else -> LazyVerticalGrid(
+                columns = GridCells.Adaptive(150.dp),
+                contentPadding = PaddingValues(horizontal = PageMargin, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(photos, key = { it.id }) { photo ->
+                    Column {
+                        PairPhoto(source, photo.id, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).clickable { shown = photo.id })
+                        Text(
+                            DateUtils.formatDateTime(context, photo.at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH),
+                            style = LiquidTypography.caption1, color = colors.secondaryLabel, modifier = Modifier.padding(top = 5.dp, start = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

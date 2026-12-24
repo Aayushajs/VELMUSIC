@@ -6,7 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.util.Log
-import com.shiny.music.ui.liquid.appearance.effectiveDensityScale
+import com.sanayu.music.ui.liquid.appearance.effectiveDensityScale
 import timber.log.Timber
 import kotlin.math.roundToInt
 

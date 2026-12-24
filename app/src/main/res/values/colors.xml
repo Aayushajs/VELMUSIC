@@ -6,18 +6,18 @@
 
     <!--
       The colour the window and the splash are painted with before Compose draws.
-      Chosen to match what ShinyTheme resolves `colorScheme.surface` to, so the
+      Chosen to match what SanayuTheme resolves `colorScheme.surface` to, so the
       hand-over from splash to content does not cross a colour boundary. This is the
       Material 3 baseline light surface; API 31+ overrides it with the live dynamic
       neutral in values-v31, which is what the theme actually uses there.
     -->
-    <color name="shiny_launch_background">#FEF7FF</color>
+    <color name="sanayu_launch_background">#FEF7FF</color>
 
     <!--
       The system splash, in every theme: the pale sky at the top of the launch artwork
       (splash_artwork.jpg), so the splash blends into the artwork as one screen.
     -->
-    <color name="shiny_splash_background">#FFF5F3</color>
+    <color name="sanayu_splash_background">#FFF5F3</color>
     <color name="legacy_icon_background">#B3245F</color>
     
     <!-- Widget colors for light mode -->

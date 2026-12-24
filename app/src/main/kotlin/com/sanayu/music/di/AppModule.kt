@@ -1,0 +1,158 @@
+
+
+package com.sanayu.music.di
+
+import android.content.Context
+import androidx.media3.database.DatabaseProvider
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.NoOpCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.room.Room
+import com.sanayu.music.constants.MaxSongCacheSizeKey
+import com.sanayu.music.db.InternalDatabase
+import com.sanayu.music.db.MusicDatabase
+import com.sanayu.music.discover.AppleChartsRepository
+import com.sanayu.music.discover.AppleRssSource
+import com.sanayu.music.discover.ChartResolver
+import com.sanayu.music.discover.FileArtistStore
+import com.sanayu.music.discover.FileChartStore
+import com.sanayu.music.discover.YouTubeChartCatalog
+import com.sanayu.music.home.HomeRemoteRepository
+import com.sanayu.music.utils.PreferencesSnapshot
+import com.sanayu.music.utils.dataStore
+import com.sanayu.music.utils.get
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import java.io.File
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+
+    @Provides
+    @Singleton
+    @ApplicationScope
+    fun provideApplicationScope(): CoroutineScope {
+        return CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    }
+
+    @Singleton
+    @Provides
+    fun provideDao(
+        database: InternalDatabase,
+    ) = database.dao
+
+
+    @Singleton
+    @Provides
+    fun provideDatabase(
+        internalDatabase: InternalDatabase,
+    ): MusicDatabase = MusicDatabase(internalDatabase)
+
+    /**
+     * The one cache of Home's network content.
+     *
+     * Home and New both read it. It owns a file and a mutex, so a second instance would be
+     * two writers of `home_remote.json` and two sets of TTLs — the same explore call twice,
+     * and a last-writer-wins race on the block itself.
+     */
+    @Singleton
+    @Provides
+    fun provideHomeRemoteRepository(
+        @ApplicationContext context: Context,
+        database: MusicDatabase,
+    ): HomeRemoteRepository = HomeRemoteRepository(context, database)
+
+    @Singleton
+    @Provides
+    fun provideAppleChartsRepository(
+        @ApplicationContext context: Context,
+    ): AppleChartsRepository = AppleChartsRepository(
+        source = AppleRssSource(),
+        store = FileChartStore(File(context.filesDir, "discover")),
+    )
+
+    @Singleton
+    @Provides
+    fun provideChartResolver(
+        @ApplicationContext context: Context,
+    ): ChartResolver = ChartResolver(
+        catalog = YouTubeChartCatalog,
+        artistStore = FileArtistStore(File(context.filesDir, "discover/artists.json")),
+    )
+
+    @Singleton
+    @Provides
+    fun provideInternalDatabase(
+        @ApplicationContext context: Context,
+    ): InternalDatabase = Room
+        .databaseBuilder(context, InternalDatabase::class.java, InternalDatabase.DB_NAME)
+        .addMigrations(*com.sanayu.music.db.allMigrations())
+        .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+        .setTransactionExecutor(java.util.concurrent.Executors.newFixedThreadPool(4))
+        .setQueryExecutor(java.util.concurrent.Executors.newFixedThreadPool(4))
+        .addCallback(object : androidx.room.RoomDatabase.Callback() {
+            override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                super.onOpen(db)
+                try {
+                    db.query("PRAGMA busy_timeout = 60000").close()
+                    db.query("PRAGMA cache_size = -16000").close()
+                    db.query("PRAGMA wal_autocheckpoint = 1000").close()
+                    db.query("PRAGMA synchronous = NORMAL").close()
+                } catch (e: Exception) {
+                    timber.log.Timber.tag("MusicDatabase").e(e, "Failed to set PRAGMA settings")
+                }
+            }
+        })
+        .build()
+
+    @Singleton
+    @Provides
+    fun provideDatabaseProvider(
+        @ApplicationContext context: Context,
+    ): DatabaseProvider = StandaloneDatabaseProvider(context)
+
+    @Singleton
+    @Provides
+    @PlayerCache
+    fun providePlayerCache(
+        @ApplicationContext context: Context,
+        databaseProvider: DatabaseProvider,
+    ): SimpleCache {
+        // The snapshot first: this provider can run during MainActivity's injection on the
+        // main thread, where the DataStore read below blocks until the file has been parsed.
+        val cacheSize = PreferencesSnapshot.read(MaxSongCacheSizeKey, 1024)
+            .takeIf { PreferencesSnapshot.isLoaded }
+            ?: context.dataStore[MaxSongCacheSizeKey] ?: 1024
+        return SimpleCache(
+            context.filesDir.resolve("exoplayer"),
+            when (cacheSize) {
+                -1 -> NoOpCacheEvictor()
+                else -> LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L)
+            },
+            databaseProvider,
+        )
+    }
+
+    @Singleton
+    @Provides
+    @DownloadCache
+    fun provideDownloadCache(
+        @ApplicationContext context: Context,
+        databaseProvider: DatabaseProvider,
+    ): SimpleCache {
+        return SimpleCache(
+            context.filesDir.resolve("download"),
+            NoOpCacheEvictor(),
+            databaseProvider
+        )
+    }
+}

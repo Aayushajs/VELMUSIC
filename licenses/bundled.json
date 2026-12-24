@@ -1,22 +1,22 @@
 {
- "_comment": "Hand-maintained: everything the APK contains that does not come through Gradle, plus the projects Shiny's own GPL code derives from. Each fact was checked against the cited source on 2026-10-01; see docs/LICENSE_COMPLIANCE.md. Paths in noticeFiles are relative to the repository root.",
+ "_comment": "Hand-maintained: everything the APK contains that does not come through Gradle, plus the projects Sanayu's own GPL code derives from. Each fact was checked against the cited source on 2026-10-01; see docs/LICENSE_COMPLIANCE.md. Paths in noticeFiles are relative to the repository root.",
  "groups": [
   {
-   "title": "Shiny",
+   "title": "Sanayu",
    "components": [
     {
-     "id": "shiny",
-     "name": "Shiny",
+     "id": "sanayu",
+     "name": "Sanayu",
      "spdx": ["GPL-3.0"],
      "copyright": ["Copyright (C) 2026 Shiny Project", "Portions copyright their respective authors (see NOTICE)"],
-     "description": "This app. Its NOTICE, below, records the copyright and the open-source work Shiny builds upon.",
+     "description": "This app. Its NOTICE, below, records the copyright and the open-source work Sanayu builds upon.",
      "noticeFiles": ["NOTICE"]
     }
    ]
   },
   {
    "title": "Upstream projects",
-   "footer": "Shiny's source code incorporates code from these GPL-3.0 projects, which stays under their licence.",
+   "footer": "Sanayu's source code incorporates code from these GPL-3.0 projects, which stays under their licence.",
    "components": [
     {
      "id": "innertune",
@@ -64,7 +64,7 @@
      "url": "https://github.com/aleksey-saenko/MusicRecognizer",
      "spdx": ["GPL-3.0"],
      "copyright": ["Aleksey Saenko and contributors"],
-     "description": "Metrolist's music recognition (the shazamkit module and the recognition code Shiny inherits) is credited by Metrolist as based on MusicRecognizer (Metrolist commit 80a019e1, February 2026, and its README)."
+     "description": "Metrolist's music recognition (the shazamkit module and the recognition code Sanayu inherits) is credited by Metrolist as based on MusicRecognizer (Metrolist commit 80a019e1, February 2026, and its README)."
     },
     {
      "id": "vibra",

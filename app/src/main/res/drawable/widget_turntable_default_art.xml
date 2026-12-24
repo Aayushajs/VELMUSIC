@@ -25,6 +25,6 @@
     <item
         android:width="140dp"
         android:height="140dp"
-        android:drawable="@drawable/shiny_artwork_round"
+        android:drawable="@drawable/sanayu_artwork_round"
         android:gravity="center" />
 </layer-list>

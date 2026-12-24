@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.shiny.music.core"
+    namespace = "com.sanayu.music.core"
     compileSdk = 36
     defaultConfig { minSdk = 26 }
     compileOptions {

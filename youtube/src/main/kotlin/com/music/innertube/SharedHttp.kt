@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * One set of HTTP threads and one connection pool for Shiny's clients.
+ * One set of HTTP threads and one connection pool for Sanayu's clients.
  *
  * Every `OkHttpClient.Builder()`, and every Ktor OkHttp engine (which builds its own
  * `Dispatcher()`), used to bring its own thread pool and its own connections. Measured on a

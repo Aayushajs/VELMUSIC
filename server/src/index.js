@@ -16,7 +16,7 @@ import { watchPage, roomPage, profilePage, notFoundPage, badgeSvg, linkPage, sha
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{10,64}$/;
 
 const USERNAME_RE = /^[a-z0-9_.]{3,20}$/;
-const RESERVED_USERNAMES = new Set(["admin", "shiny", "support", "help", "api", "badge", "listen", "watch", "settings", "friends"]);
+const RESERVED_USERNAMES = new Set(["admin", "sanayu", "support", "help", "api", "badge", "listen", "watch", "settings", "friends"]);
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const ROOM_CODE_RE = /^[A-Za-z0-9]{4,16}$/;
 const SHARE_MODES = ["off", "friends", "public"];

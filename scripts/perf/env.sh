@@ -1,8 +1,8 @@
 export MSYS_NO_PATHCONV=1
 export ADB="${ADB:-/c/Users/Lenovo/AppData/Local/Android/Sdk/platform-tools/adb.exe}"
 export SERIAL="${SERIAL:-UCDADEIFV445AYJ7}"
-export PKG="${PKG:-com.shiny.music.debug}"
-export ACT="$PKG/com.shiny.music.MainActivity"
+export PKG="${PKG:-com.sanayu.music.debug}"
+export ACT="$PKG/com.sanayu.music.MainActivity"
 export OUT="${OUT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/_local/perf}"
 mkdir -p "$OUT"
 

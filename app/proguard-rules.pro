@@ -6,20 +6,20 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # WEB_REMIX Streaming - WebView JavaScript interfaces
--keepclassmembers class com.shiny.music.utils.sabr.EjsNTransformSolver$SolverWebView {
+-keepclassmembers class com.sanayu.music.utils.sabr.EjsNTransformSolver$SolverWebView {
     @android.webkit.JavascriptInterface public *;
 }
--keepclassmembers class com.shiny.music.utils.cipher.CipherWebView {
+-keepclassmembers class com.sanayu.music.utils.cipher.CipherWebView {
     @android.webkit.JavascriptInterface public *;
 }
--keepclassmembers class com.shiny.music.utils.potoken.PoTokenWebView {
+-keepclassmembers class com.sanayu.music.utils.potoken.PoTokenWebView {
     @android.webkit.JavascriptInterface public *;
 }
 
 # Keep streaming utility classes
--keep class com.shiny.music.utils.cipher.** { *; }
--keep class com.shiny.music.utils.sabr.** { *; }
--keep class com.shiny.music.utils.potoken.** { *; }
+-keep class com.sanayu.music.utils.cipher.** { *; }
+-keep class com.sanayu.music.utils.sabr.** { *; }
+-keep class com.sanayu.music.utils.potoken.** { *; }
 
 # Keep coroutine continuation for WebView callbacks
 -keepclassmembers class * {
@@ -117,11 +117,11 @@
 
 ## Queue Persistence Rules
 # Keep queue-related classes to prevent serialization issues in release builds
--keep class com.shiny.music.models.PersistQueue { *; }
--keep class com.shiny.music.models.PersistPlayerState { *; }
--keep class com.shiny.music.models.QueueData { *; }
--keep class com.shiny.music.models.QueueType { *; }
--keep class com.shiny.music.playback.queues.** { *; }
+-keep class com.sanayu.music.models.PersistQueue { *; }
+-keep class com.sanayu.music.models.PersistPlayerState { *; }
+-keep class com.sanayu.music.models.QueueData { *; }
+-keep class com.sanayu.music.models.QueueType { *; }
+-keep class com.sanayu.music.playback.queues.** { *; }
 
 ## Media3 download scheduler
 # PlatformScheduler resolves this manifest JobService by class name when scheduling constrained
@@ -147,8 +147,8 @@
 }
 
 # Vibra fingerprint library
--keep class com.shiny.music.recognition.VibraSignature { *; }
--keepclassmembers class com.shiny.music.recognition.VibraSignature {
+-keep class com.sanayu.music.recognition.VibraSignature { *; }
+-keepclassmembers class com.sanayu.music.recognition.VibraSignature {
     native <methods>;
 }
 
@@ -177,10 +177,10 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-## Listen Together (Shiny Together) wire models
--keepclassmembers class com.shiny.music.together.** {
+## Listen Together (Sanayu Together) wire models
+-keepclassmembers class com.sanayu.music.together.** {
     *** Companion;
 }
--keepclasseswithmembers class com.shiny.music.together.** {
+-keepclasseswithmembers class com.sanayu.music.together.** {
     kotlinx.serialization.KSerializer serializer(...);
 }

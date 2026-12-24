@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: install.sh <apk>. Installs a measuring build over com.shiny.music.debug, keeps its data, compiles it
+# Usage: install.sh <apk>. Installs a measuring build over com.sanayu.music.debug, keeps its data, compiles it
 # the way a sideloaded release ends up, and verifies by hash that this exact APK is the one installed.
 source "$(dirname "$0")/env.sh"
 APK="$1"

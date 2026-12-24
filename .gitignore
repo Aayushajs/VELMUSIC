@@ -1,4 +1,4 @@
-# Shiny: files that never belong in the repository.
+# Sanayu: files that never belong in the repository.
 
 # Gradle
 .gradle/
@@ -64,4 +64,4 @@ desktop.ini
 
 # Local working files (APKs, handoff notes, screenshots)
 _local/
-Shiny.apk
+Sanayu.apk

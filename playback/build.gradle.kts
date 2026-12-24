@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.shiny.music.playback"
+    namespace = "com.sanayu.music.playback"
     compileSdk = 36
     defaultConfig { minSdk = 26 }
     compileOptions {

@@ -1,12 +1,12 @@
-# Shiny Module & Addon SDK
+# Sanayu Module & Addon SDK
 
-Shiny supports **three** extension formats inside **Settings → Playback → Lossless sources → Add addon or JS module**:
+Sanayu supports **three** extension formats inside **Settings → Playback → Lossless sources → Add addon or JS module**:
 
 1. **HTTP `manifest.json` addon** (data-only server with `/search` and `/stream/{id}`)
 2. **JS module pack** (`manifest.json` with `"category:music"` or `"modules"` listing `.js` scripts — compatible with BitChord/Dial packs)
 3. **Standalone `.js` module** (a single HTTPS URL ending in `.js`)
 
-Every audio URL returned by any addon or module is verified by Shiny's native engine before playback: real `fLaC` `STREAMINFO` or faststart `ALAC` header check, duration match, HTTP `206` byte-range seek support, and quality ceiling enforcement.
+Every audio URL returned by any addon or module is verified by Sanayu's native engine before playback: real `fLaC` `STREAMINFO` or faststart `ALAC` header check, duration match, HTTP `206` byte-range seek support, and quality ceiling enforcement.
 
 ---
 

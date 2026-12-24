@@ -1,0 +1,77 @@
+package com.sanayu.music.ui.liquid.settings
+
+data class Release(
+    val version: String,
+    val date: String?,
+    val summary: String?,
+    val featured: List<Highlight> = emptyList(),
+    val new: List<String> = emptyList(),
+    val improved: List<String> = emptyList(),
+    val fixed: List<String> = emptyList(),
+)
+
+data class Highlight(val title: String, val text: String, val route: String? = null)
+
+/**
+ * Release history shipped with the app. The list is sorted here so adding a future release
+ * cannot accidentally put an older release above it in What's New.
+ */
+val SanayuReleases: List<Release> = sortReleaseHistory(listOf(
+    Release(
+        version = "1.1.1",
+        date = null,
+        summary = "A small tidy-up.",
+        fixed = listOf(
+            "The title of Make a status is no longer cut off on narrow phones.",
+            "Songs you uploaded are no longer written to the phone's log.",
+            "If you keep a Sanayu widget on your home screen, add it once more after this update.",
+        ),
+    ),
+    Release(
+        version = "1.1.0",
+        date = null,
+        summary = "Make a status, for everyone, with or without a partner. It is on Home.",
+        new = listOf(
+            "Ten topics: good morning, good night, suvichar, shayari, travel, love, festivals, birthday, attitude and friends.",
+            "Twelve designs drawn for the app, from sunrise and chai to a postcard and a film roll.",
+            "Lines in Hindi, Hinglish and English, with new ones every day, or write your own and sign it.",
+            "Your photo: pinch and drag to place it, with six looks. Drag the words anywhere, and change their font, colour and size.",
+            "Status or post size, shared straight to WhatsApp and Instagram or saved to your gallery.",
+        ),
+    ),
+    Release(
+        version = "1.0.0",
+        date = null,
+        summary = "The first Sanayu: a music app for two people who are far apart.",
+        new = listOf(
+            "Link two phones once with a code. After that your room is always open, and what one plays, both hear.",
+            "Your own page, with a name you choose: two birds on a wire, weather that follows the song, and a chat with replies, voice messages, photos and songs.",
+            "A notification when your partner plays something or writes, and three sweet notes a day.",
+            "Miss you, hugs, good night, and a gentle way to make up after a fight.",
+            "Days together, a countdown to your next meeting, a shared photo album, and your song.",
+            "Viral on Reels: songs people use in Reels, in 22 categories.",
+            "Status cards: five designs with your song and photo, ready for WhatsApp and Instagram.",
+            "A new Discover that opens with music for the time of day, and Surprise us for one song by chance.",
+            "Listen with friends: up to 32 phones on the same song, each with their own headphones.",
+            "Music keeps playing when you leave the app, and stops when you swipe it away.",
+            "Updates inside the app: when a new version is out, tap Update now.",
+        ),
+    ),
+))
+
+internal fun sortReleaseHistory(releases: List<Release>): List<Release> =
+    releases.sortedWith(Comparator { left, right ->
+        compareVersionKeys(right.version.releaseVersionKey(), left.version.releaseVersionKey())
+    })
+
+private fun String.releaseVersionKey(): List<Int> =
+    removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
+
+private fun compareVersionKeys(left: List<Int>, right: List<Int>): Int {
+    val length = maxOf(left.size, right.size)
+    for (index in 0 until length) {
+        val comparison = left.getOrElse(index) { 0 }.compareTo(right.getOrElse(index) { 0 })
+        if (comparison != 0) return comparison
+    }
+    return 0
+}

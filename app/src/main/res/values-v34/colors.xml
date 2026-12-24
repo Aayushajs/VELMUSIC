@@ -9,5 +9,5 @@
       crosses a visible step. Pointing at the role the scheme actually reads makes the
       launch background and the first Compose frame the same colour.
     -->
-    <color name="shiny_launch_background">@android:color/system_surface_light</color>
+    <color name="sanayu_launch_background">@android:color/system_surface_light</color>
 </resources>

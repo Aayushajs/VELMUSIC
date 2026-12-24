@@ -2,7 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      The dark counterpart of Theme.shinymusic.
+      The dark counterpart of Theme.SanayuMusic.
 
       Only the parent differs from the light definition. The light theme was the sole
       definition until now, which is what produced a white window under a dark app: the
@@ -14,13 +14,13 @@
       Every other item is copied verbatim from values/styles.xml so the two variants stay
       identical apart from lightness.
     -->
-    <style name="Theme.shinymusic" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.SanayuMusic" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowMinWidthMinor">100%</item>
         <item name="android:windowMinWidthMajor">100%</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:windowBackground">@color/shiny_launch_background</item>
+        <item name="android:windowBackground">@color/sanayu_launch_background</item>
         <item name="android:enforceNavigationBarContrast" tools:ignore="NewApi">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
