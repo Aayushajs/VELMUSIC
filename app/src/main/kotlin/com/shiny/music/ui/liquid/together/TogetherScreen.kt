@@ -146,6 +146,8 @@ fun TogetherScreen(navController: NavController, showBack: Boolean) {
         session.notices.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
     when {
+        // The couple's room has its own page, and nothing here about codes or hosts applies to it.
+        state.pair -> Lobby(session, state, navController, showBack)
         state.isLive -> LiveSession(session, state, navController, showBack)
         state.active -> Arriving(session, state, navController, showBack)
         else -> Lobby(session, state, navController, showBack)
@@ -161,6 +163,7 @@ private fun Lobby(
 ) {
     val colors = Liquid.colors
     val context = LocalContext.current
+    val partner = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel<com.shiny.music.partner.PartnerViewModel>().partner.collectAsState().value
     var joining by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
     var preview by remember { mutableStateOf<TogetherPreview?>(null) }
@@ -236,12 +239,28 @@ private fun Lobby(
                     )
                     return@Column
                 }
+                // A linked couple has a room of its own; codes are for listening with friends.
+                partner?.name?.let { name ->
+                    LiquidButton(
+                        text = stringResource(R.string.partner_open_room, name),
+                        icon = Icons.Rounded.Favorite,
+                        tone = ButtonTone.Filled,
+                        height = 52.dp,
+                        onClick = { navController.navigate("partner") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
                 LiquidButton(
-                    text = stringResource(R.string.together_start),
+                    text = stringResource(R.string.together_start_group),
                     icon = Icons.Rounded.Headphones,
-                    tone = ButtonTone.Filled,
+                    tone = if (partner?.name == null) ButtonTone.Filled else ButtonTone.Tinted,
                     height = 52.dp,
-                    onClick = session::start,
+                    onClick = {
+                        // One room at a time: the couple's own is walked back into with the next song after.
+                        if (state.pair) session.leave()
+                        session.start()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -255,13 +274,10 @@ private fun Lobby(
             }
         }
 
-        item(key = "partner") {
-            val partner = androidx.hilt.navigation.compose.hiltViewModel<com.shiny.music.partner.PartnerViewModel>()
-                .partner.collectAsState().value
+        if (partner?.name == null) item(key = "partner") {
             Column(Modifier.padding(horizontal = PageMargin).padding(top = 10.dp)) {
                 LiquidButton(
-                    text = partner?.name?.let { "${stringResource(R.string.partner_title)} · $it" }
-                        ?: stringResource(R.string.partner_row_unpaired),
+                    text = stringResource(R.string.partner_row_unpaired),
                     icon = Icons.Rounded.Favorite,
                     tone = ButtonTone.Tinted,
                     height = 52.dp,

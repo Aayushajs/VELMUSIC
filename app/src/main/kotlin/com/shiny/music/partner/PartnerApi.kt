@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -19,6 +20,21 @@ internal data class PairLink(val pairId: String, val secret: String, val code: S
 
 @Serializable
 internal data class PairView(val you: String? = null, val partner: String? = null, val partnerReachable: Boolean = false)
+
+@Serializable
+data class AlbumPhoto(val id: Long, val mine: Boolean = false, val text: String = "", val at: Long = 0)
+
+@Serializable
+private data class Album(val photos: List<AlbumPhoto> = emptyList())
+
+@Serializable
+private data class SavedPhoto(val photo: Long)
+
+@Serializable
+private data class SavedVoice(val voice: Long)
+
+@Serializable
+data class PairRoom(val code: String, val key: String)
 
 internal class PartnerApiException(val status: Int) : IOException("Server answered $status")
 
@@ -57,8 +73,44 @@ internal class PartnerApi(private val base: () -> String?) {
         })
     }
 
-    suspend fun invite(credential: String, roomCode: String) {
-        call("POST", "/v1/pairs/invite", credential, buildJsonObject { put("code", roomCode) })
+    suspend fun room(credential: String): PairRoom =
+        TogetherJson.decodeFromString(PairRoom.serializer(), call("POST", "/v1/pairs/room", credential, buildJsonObject {}))
+
+    suspend fun heard(credential: String, song: PartnerSong) {
+        call("POST", "/v1/pairs/heard", credential, TogetherJson.encodeToJsonElement(PartnerSong.serializer(), song).jsonObject)
+    }
+
+    suspend fun album(credential: String): List<AlbumPhoto> =
+        TogetherJson.decodeFromString(Album.serializer(), call("GET", "/v1/pairs/photos", credential)).photos
+
+    suspend fun savePhoto(credential: String, jpeg: ByteArray): Long =
+        TogetherJson.decodeFromString(SavedPhoto.serializer(), upload("photos", credential, jpeg, "image/jpeg")).photo
+
+    suspend fun saveVoice(credential: String, audio: ByteArray): Long =
+        TogetherJson.decodeFromString(SavedVoice.serializer(), upload("voices", credential, audio, "audio/mp4")).voice
+
+    suspend fun voice(credential: String, id: Long): ByteArray = withContext(Dispatchers.IO) {
+        val server = base() ?: throw IOException("No server is set")
+        val request = Request.Builder().url("$server/v1/pairs/voices/$id").header("Authorization", "Bearer $credential").build()
+        http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw PartnerApiException(response.code)
+            response.body?.bytes() ?: throw IOException("Nothing came back")
+        }
+    }
+
+    private suspend fun upload(kind: String, credential: String, bytes: ByteArray, type: String): String = withContext(Dispatchers.IO) {
+        val server = base() ?: throw IOException("No server is set")
+        val request = Request.Builder()
+            .url("$server/v1/pairs/$kind")
+            .header("Authorization", "Bearer $credential")
+            .post(bytes.toRequestBody(type.toMediaType()))
+            .build()
+        // A slow connection needs longer for a picture than for a few words.
+        http.newBuilder().callTimeout(90, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw PartnerApiException(response.code)
+            text
+        }
     }
 
     private fun decode(text: String) = TogetherJson.decodeFromString(PairLink.serializer(), text)

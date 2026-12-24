@@ -33,52 +33,80 @@ class PartnerNotifications @Inject constructor(
     /** Runs off the main thread: it may fetch the cover. */
     suspend fun onPush(data: Map<String, String>) {
         val partner = repository.partner.first()
-        if (!partner.linked || !partner.alerts || together.state.value.isLive) return
-        val from = data["from"]?.takeIf { it.isNotBlank() } ?: partner.name ?: return
-        when (data["type"]) {
+        if (!partner.linked) return
+        val from = data["name"]?.takeIf { it.isNotBlank() } ?: partner.name ?: return
+        val type = data["type"]
+        // A song is no news to someone already hearing it, or who turned these off; a message is.
+        if (type != "partner_message" && (!partner.alerts || together.state.value.isLive)) return
+        when (type) {
+            "partner_message" -> show(
+                title = from,
+                text = when (data["kind"]) {
+                    ChatMessage.KIND_HEART -> context.getString(R.string.partner_push_heart)
+                    ChatMessage.KIND_VOICE -> context.getString(R.string.partner_push_voice)
+                    ChatMessage.KIND_PHOTO -> context.getString(R.string.partner_push_photo)
+                    ChatMessage.KIND_SONG -> context.getString(R.string.partner_push_song, data["text"].orEmpty())
+                    else -> Gesture.of(data["kind"])?.let { context.getString(it.label) + " " + it.emoji } ?: data["text"].orEmpty()
+                },
+                link = Uri.parse("shinymusic://partner"),
+                action = context.getString(R.string.partner_reply),
+                cover = null,
+                sound = data["quiet"] != "1",
+                timeoutMs = 0,
+                id = MESSAGE_ID,
+                heartbeat = data["kind"] == Gesture.Miss.kind,
+            )
             "partner_playing" -> {
-                val id = data["id"]?.takeIf(TogetherSession::isShareable) ?: return
                 val title = data["title"]?.takeIf { it.isNotBlank() } ?: return
                 val artist = data["artist"].orEmpty()
                 show(
                     title = context.getString(R.string.partner_playing_title, from),
                     text = if (artist.isBlank()) title else "$title · $artist",
-                    link = Uri.parse("https://music.youtube.com/watch?v=$id"),
-                    action = context.getString(R.string.partner_play_too),
+                    // The page walks into the room, where this song is already playing.
+                    link = Uri.parse("shinymusic://partner"),
+                    action = context.getString(R.string.partner_join),
                     cover = cover(data["thumbnail"]),
                     sound = data["alert"] == "1",
                     timeoutMs = 30 * 60_000L,
                 )
             }
-            "partner_invite" -> {
-                val code = data["code"]?.let(TogetherSession::normalizeCode) ?: return
-                show(
-                    title = context.getString(R.string.partner_invite_title, from),
-                    text = context.getString(R.string.partner_invite_text),
-                    link = Uri.parse("shinymusic://listen?code=$code"),
-                    action = context.getString(R.string.partner_join),
-                    cover = null,
-                    sound = true,
-                    timeoutMs = 10 * 60_000L,
-                )
-            }
         }
     }
 
-    private fun show(title: String, text: String, link: Uri, action: String, cover: Bitmap?, sound: Boolean, timeoutMs: Long) {
+    fun showDailyNote(title: String, text: String) = show(
+        title = title,
+        text = text,
+        link = Uri.parse("shinymusic://partner"),
+        action = context.getString(R.string.home_our_room),
+        cover = null,
+        sound = true,
+        timeoutMs = 4 * 60 * 60_000L,
+        id = DAILY_ID,
+        daily = true,
+    )
+
+    /** Reading the chat answers its notification. */
+    fun clearMessages() = NotificationManagerCompat.from(context).cancel(MESSAGE_ID)
+
+    private fun show(title: String, text: String, link: Uri, action: String, cover: Bitmap?, sound: Boolean, timeoutMs: Long, id: Int = NOTIFICATION_ID, heartbeat: Boolean = false, daily: Boolean = false) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
+        val channel = if (heartbeat) HEARTBEAT_CHANNEL else if (daily) DAILY_CHANNEL else CHANNEL
+        val channelName = if (heartbeat) R.string.partner_channel_miss else if (daily) R.string.daily_channel else R.string.partner_channel
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL, context.getString(R.string.partner_channel), NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(channel, context.getString(channelName), if (daily) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH).apply {
+                // Two short beats and a rest, three times over: a heart in the hand.
+                if (heartbeat) vibrationPattern = longArrayOf(0, 70, 130, 110, 620, 70, 130, 110, 620, 70, 130, 110)
+            }
         )
         val open = PendingIntent.getActivity(
             context,
-            NOTIFICATION_ID,
+            id,
             Intent(Intent.ACTION_VIEW, link, context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL)
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_launcher_nobg)
             .setLargeIcon(cover)
             .setColor(0xFFB3245F.toInt())
@@ -88,11 +116,11 @@ class PartnerNotifications @Inject constructor(
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setSilent(!sound)
             .setAutoCancel(true)
-            .setTimeoutAfter(timeoutMs)
+            .apply { if (timeoutMs > 0) setTimeoutAfter(timeoutMs) }
             .setContentIntent(open)
             .addAction(0, action, open)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
+        runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
     }
 
     private fun cover(url: String?): Bitmap? {
@@ -114,7 +142,11 @@ class PartnerNotifications @Inject constructor(
 
     private companion object {
         const val CHANNEL = "partner"
+        const val HEARTBEAT_CHANNEL = "partner_miss"
         const val NOTIFICATION_ID = 0x7B001
+        const val MESSAGE_ID = 0x7B002
+        const val DAILY_ID = 0x7B003
+        const val DAILY_CHANNEL = "partner_daily"
         const val MAX_COVER_BYTES = 3_000_000L
     }
 }

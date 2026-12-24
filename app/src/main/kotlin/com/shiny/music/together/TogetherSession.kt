@@ -78,7 +78,6 @@ import kotlin.math.abs
 @Singleton
 class TogetherSession @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val partners: com.shiny.music.partner.PartnerRepository,
 ) : PlaybackGate {
 
     enum class Phase { Idle, Starting, Joining, Waiting, Live }
@@ -105,6 +104,8 @@ class TogetherSession @Inject constructor(
         val driftMs: Long? = null,
         val unreadChat: Int = 0,
         val inviteUrl: String? = null,
+        /** The linked couple's own room rather than a session someone was invited to. */
+        val pair: Boolean = false,
     ) {
         val isLive: Boolean get() = phase == Phase.Live && room != null
         val isHost: Boolean get() = isLive && room?.hostId == meId
@@ -152,6 +153,7 @@ class TogetherSession @Inject constructor(
     @Volatile private var listenedPlayer: Player? = null
     private var token: String? = null
     private var hostKey: String? = null
+    private var roomKey: String? = null
     private var base: String? = null
     private var joinFailures = 0
 
@@ -248,6 +250,7 @@ class TogetherSession @Inject constructor(
         val server = TogetherServer.base(context) ?: return fail(Ending.Unreachable)
         base = server
         hostKey = null
+        roomKey = null
         token = resumeToken
         joinFailures = 0
         _state.value = State(
@@ -256,6 +259,19 @@ class TogetherSession @Inject constructor(
             mode = savedMode(),
             inviteUrl = inviteUrl(code),
         )
+        connect(server, code)
+    }
+
+    /** Walks into the couple's own room. [key] is what the two linked phones hold and nobody else does. */
+    fun enter(code: String, key: String) {
+        if (_state.value.active) return
+        val server = TogetherServer.base(context) ?: return
+        base = server
+        hostKey = null
+        roomKey = key
+        token = null
+        joinFailures = 0
+        _state.value = State(phase = Phase.Joining, code = code, mode = MODE_PHONE, pair = true)
         connect(server, code)
     }
 
@@ -511,9 +527,21 @@ class TogetherSession @Inject constructor(
             val song = queue.preloadItem ?: runCatching {
                 withContext(Dispatchers.IO) { queue.getInitialStatus() }
             }.getOrNull()?.let { status -> status.items.getOrNull(status.mediaItemIndex)?.metadata }
-            if (song != null) add(listOf(song), next = false)
+            if (song == null) return@launch
+            if (_state.value.pair) playForBoth(song, queue) else add(listOf(song), next = false)
         }
         return true
+    }
+
+    /** In the couple's room a tap plays for both at once, with what would have followed it here. */
+    private suspend fun playForBoth(song: MediaMetadata, queue: Queue) {
+        playNow(song)
+        val after = runCatching {
+            withContext(Dispatchers.IO) { queue.getInitialStatus() }
+        }.getOrNull()?.items.orEmpty().mapNotNull { it.metadata }
+        val start = after.indexOfFirst { it.id == song.id }
+        // Each goes in right behind the current song, so the last one is sent first.
+        after.drop(start + 1).take(FollowingSongs).asReversed().forEach { add(listOf(it), next = true) }
     }
 
     override fun interceptEnqueue(items: List<MediaItem>, next: Boolean): Boolean {
@@ -577,6 +605,7 @@ class TogetherSession @Inject constructor(
         put("mode", _state.value.mode)
         token?.let { put("token", it) }
         if (token == null) hostKey?.let { put("hostKey", it) }
+        roomKey?.let { put("key", it) }
     }
 
     private fun onSocketEvent(event: TogetherSocket.Event) {
@@ -722,21 +751,12 @@ class TogetherSession @Inject constructor(
                 inviteUrl = inviteUrl(room.code),
             )
         }
-        saveResume()
+        // The couple's room is found again through the link, not through a saved session.
+        if (!_state.value.pair) saveResume()
         val st = _state.value
-        if (firstWelcome && st.isHost && room.members.size == 1) invitePartner(room.code)
         if (st.isHost) becomeHost(announce = !firstWelcome && !wasHost)
         else becomeGuest()
         if (st.isHost) st.room?.requests?.forEach { notifications.showRequest(it.id, it.name) }
-    }
-
-    /** A linked partner is asked in by notification and doesn't have to knock: the room only holds two. */
-    private fun invitePartner(code: String) {
-        scope.launch {
-            if (!partners.partner.first().joined || _state.value.code != code) return@launch
-            updateSettings(approval = "open")
-            partners.invite(code)
-        }
     }
 
     private fun onRoom(body: JsonObject) {
@@ -786,6 +806,7 @@ class TogetherSession @Inject constructor(
         clearResume()
         token = null
         hostKey = null
+        roomKey = null
         attribution.clear()
         lastPublishedQueue = null
         _state.value = State(ending = ending, endedAt = System.currentTimeMillis(), mode = savedMode())
@@ -1302,9 +1323,14 @@ class TogetherSession @Inject constructor(
                     reason == Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE ||
                     reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY ||
                     reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
-                if (userOrDevicePause) {
+                if (st.pair && (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST || reason == Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)) {
+                    // The notification's or the headphones' button, meant for both like any other.
+                    control("pause")
+                } else if (userOrDevicePause) {
                     _state.update { it.copy(locallyPaused = true) }
                 }
+            } else if (playWhenReady && st.pair && st.room?.playback?.playing == false) {
+                control("play")
             } else if (playWhenReady && st.locallyPaused) {
                 _state.update { it.copy(locallyPaused = false) }
                 driftTick(force = true)
@@ -1315,8 +1341,20 @@ class TogetherSession @Inject constructor(
             val st = _state.value
             if (!st.following || isApplying()) return
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) return
+            if (st.pair && mediaItem != null && mediaItem.mediaId == st.room?.queue?.firstOrNull()?.track?.id) {
+                control("next")
+                return
+            }
             // A skip from the notification or headphones: back to what the room is playing.
             scope.launch { applyPlayback() }
+        }
+
+        override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            val st = _state.value
+            if (!st.pair || !st.following || isApplying() || reason != Player.DISCONTINUITY_REASON_SEEK) return
+            val playback = st.room?.playback ?: return
+            // A real jump by hand, not the player finding its place again after a stall.
+            if (old.mediaItemIndex == new.mediaItemIndex && abs(new.positionMs - targetPosition(playback)) > 1_500) control("seek", new.positionMs)
         }
     }
 
@@ -1415,6 +1453,7 @@ class TogetherSession @Inject constructor(
 
     companion object {
         private const val TAG = "ShinyTogether"
+        private const val FollowingSongs = 12
         private const val ResumeWindowMs = 3 * 60_000L
 
         private val CodeAlphabet = Regex("[A-HJ-NP-Z2-9]{6}")

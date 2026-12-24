@@ -58,7 +58,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** Where a picked song goes: on now for everyone, straight after this one, or at the end. */
-private enum class PickMode { Now, Next, Last }
+private enum class PickMode { Now, Next, Last, Chat }
 
 /**
  * Picking songs without leaving the session: your own favourites first — the songs you'd
@@ -67,16 +67,30 @@ private enum class PickMode { Now, Next, Last }
  * shared queue, with their name on it. [focusSearch] opens it ready to type.
  */
 @Composable
-fun ColumnScope.TogetherAddSongs(session: TogetherSession, onDismiss: () -> Unit, focusSearch: Boolean = false) {
+fun ColumnScope.TogetherAddSongs(
+    session: TogetherSession,
+    onDismiss: () -> Unit,
+    focusSearch: Boolean = false,
+    /** Plays a pick on this phone while there is no live session to play it in. */
+    playHere: ((MediaMetadata) -> Unit)? = null,
+    /** Adds a fourth way: send the song as a message instead of playing it. */
+    sendInChat: ((MediaMetadata) -> Unit)? = null,
+    startWithChat: Boolean = false,
+    /** Shown before anything is typed, after the person's own songs. */
+    suggestions: List<MediaMetadata> = emptyList(),
+    suggestionsTitle: String = "",
+) {
     val colors = Liquid.colors
     val database = LocalDatabase.current
     val state by session.state.collectAsState()
-    val canPlay = state.canControl
-    val modes = if (canPlay) listOf(PickMode.Now, PickMode.Next, PickMode.Last) else listOf(PickMode.Last, PickMode.Next)
+    val canPlay = state.canControl || (playHere != null && !state.isLive)
+    val offline = playHere.takeIf { !state.isLive }
+    val modes = if (offline != null) listOf(PickMode.Now) else if (canPlay) listOf(PickMode.Now, PickMode.Next, PickMode.Last) else listOf(PickMode.Last, PickMode.Next)
+    val choices = if (sendInChat != null) modes + PickMode.Chat else modes
     var query by rememberSaveable { mutableStateOf("") }
-    var chosenMode by rememberSaveable { mutableStateOf(if (canPlay) PickMode.Now else PickMode.Last) }
+    var chosenMode by rememberSaveable { mutableStateOf(if (startWithChat && sendInChat != null) PickMode.Chat else if (canPlay) PickMode.Now else PickMode.Last) }
     // The host can take driving away while the sheet is open.
-    val mode = chosenMode.takeIf { it in modes } ?: PickMode.Last
+    val mode = chosenMode.takeIf { it in choices } ?: choices.first()
     var searching by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<MediaMetadata>>(emptyList()) }
     val added = remember { mutableStateListOf<String>() }
@@ -120,12 +134,17 @@ fun ColumnScope.TogetherAddSongs(session: TogetherSession, onDismiss: () -> Unit
     fun pick(song: MediaMetadata) {
         when (mode) {
             PickMode.Now -> {
-                session.playNow(song)
+                if (offline != null) offline(song) else session.playNow(song)
                 onDismiss()
                 return
             }
             PickMode.Next -> session.add(listOf(song), next = true)
             PickMode.Last -> session.add(listOf(song), next = false)
+            PickMode.Chat -> {
+                sendInChat?.invoke(song)
+                onDismiss()
+                return
+            }
         }
         added += song.id
     }
@@ -146,16 +165,17 @@ fun ColumnScope.TogetherAddSongs(session: TogetherSession, onDismiss: () -> Unit
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(10.dp))
-        LiquidSegmentedControl(
-            items = modes.map {
+        if (choices.size > 1) LiquidSegmentedControl(
+            items = choices.map {
                 when (it) {
                     PickMode.Now -> stringResource(R.string.together_add_now)
                     PickMode.Next -> stringResource(R.string.together_add_next)
                     PickMode.Last -> stringResource(R.string.together_add_end)
+                    PickMode.Chat -> stringResource(R.string.together_add_chat)
                 }
             },
-            selectedIndex = modes.indexOf(mode),
-            onSelect = { chosenMode = modes[it] },
+            selectedIndex = choices.indexOf(mode),
+            onSelect = { chosenMode = choices[it] },
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -170,7 +190,11 @@ fun ColumnScope.TogetherAddSongs(session: TogetherSession, onDismiss: () -> Unit
                 item(key = "liked_h") { Caption(stringResource(R.string.together_add_liked)) }
                 items(liked, key = { "l_${it.id}" }) { song -> AddRow(song, song.id in added, playing = mode == PickMode.Now) { pick(song) } }
             }
-            if (picks.isEmpty() && liked.isEmpty()) {
+            if (suggestions.isNotEmpty()) {
+                item(key = "more_h") { Caption(suggestionsTitle) }
+                items(suggestions, key = { "s_${it.id}" }) { song -> AddRow(song, song.id in added, playing = mode == PickMode.Now) { pick(song) } }
+            }
+            if (picks.isEmpty() && liked.isEmpty() && suggestions.isEmpty()) {
                 item(key = "hint") {
                     Text(
                         stringResource(R.string.together_add_empty),
