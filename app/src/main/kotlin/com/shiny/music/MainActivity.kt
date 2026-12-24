@@ -624,6 +624,8 @@ class MainActivity : ComponentActivity() {
         var availableUpdateVersion by remember { androidx.compose.runtime.mutableStateOf("") }
         var availableUpdateChangelog by remember { androidx.compose.runtime.mutableStateOf<List<com.shiny.music.shinymusic.updater.ChangelogSection>>(emptyList()) }
         var availableUpdateDescription by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var availableUpdateApk by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        var availableUpdateSize by remember { androidx.compose.runtime.mutableStateOf("") }
 
         LaunchedEffect(Unit) {
             if (getAutoUpdateCheckSetting(context) &&
@@ -633,7 +635,7 @@ class MainActivity : ComponentActivity() {
                 delay(2000L)
                 checkForUpdate(
                     context = context,
-                    onSuccess = { latestVersion, isAvailable, changelog, _, _, description, _, _ ->
+                    onSuccess = { latestVersion, isAvailable, changelog, size, _, description, _, apkUrl ->
                         val currentVersion = BuildConfig.VERSION_NAME
                         Log.d("UpdateCheck", "Startup check success. Latest: $latestVersion, Current: $currentVersion, isAvailable: $isAvailable")
                         saveUpdateAvailableState(context, isAvailable)
@@ -642,6 +644,8 @@ class MainActivity : ComponentActivity() {
                             availableUpdateVersion = latestVersion
                             availableUpdateChangelog = changelog
                             availableUpdateDescription = description
+                            availableUpdateApk = apkUrl
+                            availableUpdateSize = size
                             showUpdateDialog = true
                         }
 
@@ -756,7 +760,9 @@ class MainActivity : ComponentActivity() {
                 version = availableUpdateVersion,
                 description = availableUpdateDescription,
                 changelog = availableUpdateChangelog,
-                onDismiss = { showUpdateDialog = false }
+                onDismiss = { showUpdateDialog = false },
+                apkUrl = availableUpdateApk,
+                size = availableUpdateSize,
             )
         }
 
@@ -892,6 +898,9 @@ class MainActivity : ComponentActivity() {
                 val routePath = currentRoute?.substringBefore('?')
                 val chromeHidden = routePath == "update" ||
                     currentRoute == "together/chat" ||
+                    currentRoute == "partner" ||
+                    currentRoute == "card" ||
+                    currentRoute == "partner/photos" ||
                     currentRoute == "login" ||
                     currentRoute == "ambient_mode" ||
                     currentRoute == "uptime" ||
@@ -1525,6 +1534,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (uri == null) return
+
+        if (uri.scheme == "shinymusic" && uri.host.equals("partner", ignoreCase = true)) {
+            intent.data = null
+            navController.navigate("partner") { launchSingleTop = true }
+            return
+        }
 
         if (uri.scheme == "shinymusic" && uri.host.equals("together", ignoreCase = true)) {
             intent.data = null

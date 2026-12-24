@@ -23,6 +23,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -31,13 +38,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.shiny.music.R
 import com.shiny.music.shinymusic.updater.ChangelogSection
+import com.shiny.music.shinymusic.updater.InAppUpdate
 import com.shiny.music.social.ShinyLinks
+import java.io.File
 
 /**
- * Tells the listener a newer Shiny is out: the version, what the release says about itself and
- * its changelog. "Update" opens the download page; the app does not install anything itself.
+ * Tells the listener a newer version is out: its number, what the release says about itself and its
+ * changelog. "Update now" downloads it right here and hands it to Android's installer.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,6 +56,8 @@ fun UpdateSheet(
     description: String?,
     changelog: List<ChangelogSection>,
     onDismiss: () -> Unit,
+    apkUrl: String? = null,
+    size: String = "",
 ) {
     val colors = Liquid.colors
     val context = LocalContext.current
@@ -53,6 +65,33 @@ fun UpdateSheet(
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    var attempt by rememberSaveable { mutableIntStateOf(0) }
+    var step by remember { mutableStateOf<InAppUpdate.Step?>(null) }
+    var waitingForPermission by remember { mutableStateOf<File?>(null) }
+    fun install(file: File) {
+        if (InAppUpdate.mayInstall(context)) InAppUpdate.install(context, file)
+        else {
+            waitingForPermission = file
+            InAppUpdate.askToInstall(context)
+        }
+    }
+    LaunchedEffect(attempt) {
+        if (attempt == 0 || apkUrl == null) return@LaunchedEffect
+        InAppUpdate.download(context.applicationContext, apkUrl, version, size).collect { next ->
+            // Straight on to the installer, without another tap.
+            if (next is InAppUpdate.Step.Ready && step !is InAppUpdate.Step.Ready) install(next.file)
+            step = next
+        }
+    }
+    // Back from Android's settings with permission given: carry on where it stopped.
+    LifecycleResumeEffect(Unit) {
+        waitingForPermission?.takeIf { InAppUpdate.mayInstall(context) }?.let {
+            waitingForPermission = null
+            InAppUpdate.install(context, it)
+        }
+        onPauseOrDispose { }
     }
 
     ModalBottomSheet(
@@ -120,11 +159,21 @@ fun UpdateSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 LiquidButton(text = "Next time", onClick = onDismiss, modifier = Modifier.weight(1f))
+                val now = step
                 LiquidButton(
-                    text = "Update",
+                    text = when (now) {
+                        null -> stringResource(R.string.update_now)
+                        is InAppUpdate.Step.Downloading -> "${(now.fraction * 100).toInt()}%"
+                        is InAppUpdate.Step.Ready -> stringResource(R.string.install)
+                        InAppUpdate.Step.Failed -> stringResource(R.string.retry)
+                    },
+                    enabled = now !is InAppUpdate.Step.Downloading,
                     onClick = {
-                        onDismiss()
-                        open(ShinyLinks.DOWNLOAD)
+                        when {
+                            now is InAppUpdate.Step.Ready -> install(now.file)
+                            apkUrl == null -> open(ShinyLinks.DOWNLOAD)
+                            else -> attempt++
+                        }
                     },
                     modifier = Modifier.weight(1f),
                     tone = ButtonTone.Filled,
