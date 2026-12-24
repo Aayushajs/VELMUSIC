@@ -1,7 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { invitePage, homePage } from "./pages.js";
+import { linesRoute } from "./lines.js";
 import { pairPhoto, pairRoute, pairSocket } from "./pair.js";
 
+export { LineBook } from "./lines.js";
 export { CouplePair } from "./pair.js";
 
 /**
@@ -59,6 +61,10 @@ async function route(request, env) {
 
   if (path === "/" && method === "GET") return html(homePage(env));
   if (path === "/v1/health") return json({ ok: true, protocol: PROTOCOL, time: Date.now() });
+  if (path === "/v1/lines" && method === "GET") {
+    const [status, body] = await linesRoute(url, env);
+    return json(body, status);
+  }
   if (path === "/v1/rooms" && method === "POST") return createRoom(url, env);
 
   if (path === "/v1/pairs/socket" && method === "GET") return pairSocket(request, env);

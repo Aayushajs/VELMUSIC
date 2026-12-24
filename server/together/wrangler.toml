@@ -10,6 +10,13 @@ ROOM_SIZE = "32"
 # Where the invite page sends people who don't have Shiny yet.
 # Empty: the page shows no download button.
 APP_DOWNLOAD_URL = ""
+# What writes new lines for the status maker (src/lines.js). Groq needs GROQ_API_KEY, a secret;
+# without it Workers AI does the work. AI_MODEL = "off" leaves only the lines inside the app.
+GROQ_MODEL = "openai/gpt-oss-120b"
+AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+
+[ai]
+binding = "AI"
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -21,6 +28,10 @@ class_name = "TogetherRoom"
 name = "PAIRS"
 class_name = "CouplePair"
 
+[[durable_objects.bindings]]
+name = "LINES"
+class_name = "LineBook"
+
 # SQLite-backed Durable Objects are the kind the Workers Free plan includes.
 [[migrations]]
 tag = "v1"
@@ -29,3 +40,7 @@ new_sqlite_classes = ["TogetherRoom"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["CouplePair"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["LineBook"]

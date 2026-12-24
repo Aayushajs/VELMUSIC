@@ -75,3 +75,10 @@ Anyone else gets `denied {reason:"full"}`, also when approved after the room fil
 
 A host who drops is given 45 s to come back before the room is handed on. Members away 10 min are forgotten. An empty
 room is deleted after 15 min; an ended one after 1 min.
+
+## Lines for the status maker
+
+`GET /v1/lines?topic=morning&lang=hi` answers `{"lines": ["...", "..."]}`. Topics are `morning`, `night`,
+`suvichar`, `shayari`, `love`, `travel`, `festival`, `birthday`, `attitude` and `friends`; languages are
+`hi`, `ro` (Hindi in English letters) and `en`. Anything else is a 404. New lines are written at most twice a day
+for each pair and shared by everyone. An empty list means there is nothing new, and the app uses its own.
