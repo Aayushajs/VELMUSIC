@@ -993,7 +993,7 @@ class MusicService :
         cachedPersistShuffleAcrossQueues = read(PersistentShuffleAcrossQueuesKey, false)
         cachedHistoryDuration = read(HistoryDuration, 30f)
         cachedPauseListenHistory = read(PauseListenHistoryKey, false)
-        cachedStopOnTaskClear = read(StopMusicOnTaskClearKey, false)
+        cachedStopOnTaskClear = read(StopMusicOnTaskClearKey, true)
         cachedPreloadLyrics = read(PreloadLyricsEnabledKey, true)
         cachedPreloadLimit = read(PreloadNextSongLimitKey, 1)
         cachedPreloadEnabled = if (cachedDataSaver) false else read(PreloadNextSongEnabledKey, true)
@@ -1040,7 +1040,7 @@ class MusicService :
             cachedHistoryDuration = read(HistoryDuration, 30f)
             cachedPauseListenHistory = read(PauseListenHistoryKey, false)
             listenRecorders.values.forEach { it.setAllowed(!cachedPauseListenHistory) }
-            cachedStopOnTaskClear = read(StopMusicOnTaskClearKey, false)
+            cachedStopOnTaskClear = read(StopMusicOnTaskClearKey, true)
             cachedRepeatMode = read(RepeatModeKey, REPEAT_MODE_OFF)
             cachedShuffleEnabled = read(ShuffleModeKey, false)
             cachedPreloadEnabled = if (dataSaver) false else read(PreloadNextSongEnabledKey, true)

@@ -1,5 +1,7 @@
 package com.shiny.music.ui.liquid.settings
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.shiny.music.BuildConfig
 import com.shiny.music.R
+import com.shiny.music.social.ShinyLinks
 import com.shiny.music.constants.AccountNameKey
 import com.shiny.music.shinymusic.updater.getAutoUpdateCheckSetting
 import com.shiny.music.shinymusic.updater.getUpdateAvailableState
@@ -75,6 +79,7 @@ fun SettingsHomeScreen(navController: NavController) {
         Category("Backup", "settings/backup_restore", painterResource(R.drawable.restore)),
         Category("Supported Links", "settings/supported_links", painterResource(R.drawable.language)),
     )
+    val shareCategory = Category(stringResource(R.string.share_app), "", rememberVectorPainter(Icons.Rounded.Share))
     val aboutCategory = Category(
         title = stringResource(R.string.about),
         route = "settings/about",
@@ -150,11 +155,19 @@ fun SettingsHomeScreen(navController: NavController) {
         }
         item(key = "group_about") {
             SettingsSection {
+                CategoryNavRow(shareCategory, divider = true) { shareApp(context) }
                 CategoryNavRow(aboutCategory, divider = false) { navController.navigate(aboutCategory.route) }
             }
         }
         item(key = "tail") { SettingsTailSpace(40.dp) }
     }
+}
+
+/** Hands out the page the newest version is downloaded from. */
+private fun shareApp(context: Context) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.share_app_message, ShinyLinks.DOWNLOAD))
+    context.startActivity(Intent.createChooser(send, null))
 }
 
 @Composable

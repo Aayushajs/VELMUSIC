@@ -70,7 +70,7 @@ fun PlaybackSettingsScreen(navController: NavController) {
     var skipOnError by rememberPreference(AutoSkipNextOnErrorKey, true)
     var pauseOnMute by rememberPreference(PauseOnMute, false)
     var resumeOnBluetooth by rememberPreference(ResumeOnBluetoothConnectKey, false)
-    var stopOnTaskClear by rememberPreference(StopMusicOnTaskClearKey, false)
+    var stopOnTaskClear by rememberPreference(StopMusicOnTaskClearKey, true)
 
     SettingsPage(title = "Playback", navController = navController) {
         item(key = "data_saver") {

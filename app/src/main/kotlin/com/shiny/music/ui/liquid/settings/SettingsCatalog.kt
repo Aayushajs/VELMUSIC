@@ -154,6 +154,7 @@ fun settingsCatalog(): List<SettingsEntry> = listOf(
     SettingsEntry("Supported links", "Supported links", "settings/supported_links", "open by default youtube links deep link browser"),
 
     // About
+    SettingsEntry("Share Sanayu", "Settings", "settings", "invite friends send app link"),
     SettingsEntry("Check for updates", "About", "settings/about", "update version upgrade"),
     SettingsEntry("Automatic updates", "About", "settings/about", "auto update check"),
     SettingsEntry("Update notifications", "About", "settings/about", "notify update"),

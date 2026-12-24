@@ -40,7 +40,7 @@ fun BehaviourSettingsScreen(navController: NavController) {
     var skipSilence by rememberPreference(SkipSilenceKey, false)
     var historySeconds by rememberPreference(HistoryDuration, 30f)
     var skipOnError by rememberPreference(AutoSkipNextOnErrorKey, true)
-    var stopOnTaskClear by rememberPreference(StopMusicOnTaskClearKey, false)
+    var stopOnTaskClear by rememberPreference(StopMusicOnTaskClearKey, true)
     var showVolume by rememberPreference(LiquidPrefs.ShowVolume, true)
     var keepScreenOn by rememberPreference(KeepScreenOn, false)
     var country by rememberPreference(ContentCountryKey, "system")
