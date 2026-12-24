@@ -52,11 +52,11 @@ jobs:
         chmod +x gradlew
         ./gradlew assembleUniversalGmsRelease $GRADLE_CI_ARGS
 
-    - name: Check the APK carries Shiny's release certificate
-      if: env.HAS_RELEASE_KEY == 'true'
+    # Set the repository variable RELEASE_CERT_SHA256 to your key's fingerprint (lowercase, no colons).
+    - name: Check the APK carries the release certificate
+      if: env.HAS_RELEASE_KEY == 'true' && vars.RELEASE_CERT_SHA256 != ''
       env:
-        # Public fingerprint of the shiny-release key (SHA-256, lowercase, no colons).
-        EXPECTED_SHA256: f3701c9c1c8754f479a9d220d6e656b1121cca43b61c7bbefd15d832a82b1946
+        EXPECTED_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
       run: |
         APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner"
         "$APKSIGNER" verify --print-certs app/build/outputs/apk/universalGms/release/*.apk | tee signer.txt
@@ -80,5 +80,22 @@ jobs:
     - name: Upload Universal APK
       uses: actions/upload-artifact@v4
       with:
-        name: Shiny-Music-Universal-APK
+        name: Sanayu-Universal-APK
         path: app/build/outputs/apk/**/*.apk
+
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: server/package-lock.json
+    - run: npm ci
+    - name: Partner links, chat and rooms
+      run: npm run together:test:pair

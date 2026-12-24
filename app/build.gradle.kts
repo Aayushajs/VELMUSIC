@@ -45,8 +45,8 @@ android {
         applicationId = "com.sanayu.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 163
-        versionName = "1.3.3"
+        versionCode = 164
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -149,6 +149,9 @@ android {
 
     buildTypes {
         release {
+            // Notifications need an app id that app/google-services.json knows. Phones only update an
+            // app with the same id, so keep the suffix the first release had.
+            providers.gradleProperty("shiny.release.suffix").orNull?.let { applicationIdSuffix = it }
             isMinifyEnabled = true
             isShrinkResources = true
             isCrunchPngs = false

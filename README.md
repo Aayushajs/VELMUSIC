@@ -25,15 +25,22 @@ Link your phones, hear the same song at the same moment, and know when the other
 ## Features
 
 ### For the two of you
-- **My Partner.** Link two phones once with a six-letter code.
-- **"Your partner is listening."** When one of you plays a song, the other gets a notification with its name and cover. The first song makes a sound; the next ones update it quietly.
-- **Private rooms for exactly two.** Both can play, pause, seek and skip. Nobody else fits in, even by mistake.
-- **One-tap invites.** Start a session and your partner is asked to join.
-- **Same moment.** Both phones follow a shared clock and correct small drifts without a jump.
-- **Chat and reactions** while you listen.
+- **One code, once.** Link two phones with a six-letter code. After that your room is always open.
+- **Same song, same moment.** What one plays, both hear. Both can change the song, pause, seek and skip, and nobody else fits in.
+- **"Your partner is listening."** A notification with the song. Tap it to join in.
+- **Your own page,** with a name you choose. Two birds on a wire, with weather and colours that follow the song.
+- **Chat** with replies, voice messages, photos and songs.
+- **Miss you, hugs and good night,** and a gentle way to make up after a fight.
+- **Dates.** Days together, a countdown to your next meeting, a shared album and your song.
+- **Three sweet notes a day,** if you want them.
+
+### With friends
+- **Listen Together:** up to 32 phones on the same song, each with their own headphones.
+- **Status cards:** five designs with your song and photo, ready for WhatsApp and Instagram.
 
 ### Music
 - **Viral on Reels.** Songs people use in Reels, in 22 categories including Hindi, Punjabi, Love, Sad, Lofi, Tamil and Telugu, ranked by how many public playlists picked them.
+- **Discover** opens with music for the time of day, and *Surprise us* plays one song by chance.
 - **Search** songs, artists, albums and playlists, with charts for your country.
 - **Heard it somewhere?** Let the app listen and find the song.
 - **Lyrics** in time with the music, word by word where available.
@@ -46,14 +53,13 @@ Link your phones, hear the same song at the same moment, and know when the other
 
 ## Status
 
-Sanayu is in early development and has no public release yet.
+Sanayu is in early development. The latest APK is on the [Releases](https://github.com/Aayushajs/VELMUSIC/releases) page; after that the app updates itself.
 
 | Part | State |
 | :-- | :-- |
-| Two-person rooms | Working, with automated tests |
-| Partner linking and notifications | Server tested against a stand-in for Google. Not yet tested on real phones |
-| Synchronised listening on two real phones | Not yet tested |
-| Shared playlists, voice notes, photos, Miss You button | Planned |
+| Rooms, partner linking, chat, photos and voice on the server | Working, with automated tests |
+| Shared room and partner notifications | Tried on an emulator with a simulated partner |
+| Listening together on two real phones | Not yet tested |
 
 ## How it works
 
@@ -101,6 +107,8 @@ To use it on real phones:
 2. Create a Firebase project with the apps `com.sanayu.app` and `com.sanayu.app.debug`, and save its `google-services.json` in `app/`.
 3. Run `npx wrangler secret put FCM_SERVICE_ACCOUNT -c together/wrangler.toml` and paste the service account key.
 
+To publish a version, raise `versionCode` and `versionName`, write its notes in [RELEASE_INFO.md](docs/RELEASE_INFO.md) and run `scripts/release.sh`. Phones that have the app are then offered *Update now*.
+
 Never commit `google-services.json`, the service account key or a signing key. More in [SETUP.md](docs/SETUP.md) and the [local setup report](docs/LOCAL_SETUP_REPORT.md).
 
 ### Tests
@@ -116,8 +124,8 @@ The room test needs `npm run together:dev` running in another terminal.
 
 - Your library, history and downloads stay on your phone.
 - A linked partner sees the songs you play. Turn it off under *My Partner*, or use a private session.
-- The server keeps the two names, a push address for each phone, and the last song's ID and time. Unlinking deletes them.
-- Room chat is not end-to-end encrypted, and is deleted with the room.
+- The server keeps the two names, a push address for each phone, the last song's ID and time, and your chat, photos, voice messages and dates. Unlinking deletes them.
+- Chat, photos and voice messages are not end-to-end encrypted.
 
 ## Legal
 
