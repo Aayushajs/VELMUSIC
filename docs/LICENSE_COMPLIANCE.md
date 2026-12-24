@@ -113,6 +113,7 @@ file. All *Verified* against the upstream repositories on 1 October 2026 and aga
 | :-- | :-- | :-- |
 | yt-dlp/ejs 0.4.0 (`assets/solver/yt.solver.core.js`) | Unlicense | Unmodified. Its `SPDX-License-Identifier: Unlicense` line is intact; the dedication is shipped in `licenses/notices/` |
 | Inter 4.1 (`res/font/inter_variable.ttf`) | OFL-1.1 | Unmodified. "Copyright (c) 2016 The Inter Project Authors". Licence shipped |
+| Kalam Bold and Rozha One (`res/font/`) | OFL-1.1 | Unmodified. "Copyright (c) 2014, Indian Type Foundry". Licences shipped |
 | FFmpegKit audio 6.0-2 | LGPL-3.0 | Unmodified AAR; its libraries are separate `.so` files. `licenses/notices/ffmpeg-kit-audio.md` lists the licences of the libraries built into it, copied from FFmpegKit's licence page |
 | Cronet (Play services) | BSD-3-Clause and Chromium notices | Notice shipped in `licenses/notices/` |
 | Mozilla Rhino | MPL-2.0 | Unmodified binary. Text shipped |

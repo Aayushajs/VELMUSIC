@@ -900,6 +900,7 @@ class MainActivity : ComponentActivity() {
                     currentRoute == "together/chat" ||
                     currentRoute == "partner" ||
                     currentRoute == "card" ||
+                    currentRoute == "studio" ||
                     currentRoute == "partner/photos" ||
                     currentRoute == "login" ||
                     currentRoute == "ambient_mode" ||

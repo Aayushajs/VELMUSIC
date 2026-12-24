@@ -457,6 +457,9 @@ fun LiquidHomeScreen(
                 }
                 renderTopSection()
                 if (greets) {
+                    item(key = "studio", contentType = "studio") {
+                        com.shiny.music.studio.StudioHomeCard(Modifier.padding(horizontal = com.shiny.music.ui.liquid.home.HomeInset).padding(top = 14.dp)) { navController.navigate("studio") }
+                    }
                     item(key = "reels", contentType = "reels") {
                         com.shiny.music.reels.ReelsShelf(mediaMetadata?.id, actions)
                     }

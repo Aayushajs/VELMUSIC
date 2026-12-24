@@ -18,6 +18,18 @@ data class Highlight(val title: String, val text: String, val route: String? = n
  */
 val ShinyReleases: List<Release> = sortReleaseHistory(listOf(
     Release(
+        version = "1.1.0",
+        date = null,
+        summary = "Make a status, for everyone, with or without a partner. It is on Home.",
+        new = listOf(
+            "Ten topics: good morning, good night, suvichar, shayari, travel, love, festivals, birthday, attitude and friends.",
+            "Twelve designs drawn for the app, from sunrise and chai to a postcard and a film roll.",
+            "Lines in Hindi, Hinglish and English, with new ones every day, or write your own and sign it.",
+            "Your photo: pinch and drag to place it, with six looks. Drag the words anywhere, and change their font, colour and size.",
+            "Status or post size, shared straight to WhatsApp and Instagram or saved to your gallery.",
+        ),
+    ),
+    Release(
         version = "1.0.0",
         date = null,
         summary = "The first Sanayu: a music app for two people who are far apart.",

@@ -1,0 +1,249 @@
+{
+ "morning": {
+  "hi": [
+   "सुप्रभात!\nआज का दिन आपकी मुस्कान जितना सुंदर हो।",
+   "नई सुबह, नई किरण,\nनया विश्वास।\nशुभ प्रभात 🌸",
+   "चाय गरम हो, मन नरम हो,\nऔर दिन शानदार हो।\nसुप्रभात ☕",
+   "सूरज रोज़ कहता है,\nकल जैसा भी रहा हो,\nआज फिर से शुरू करो।",
+   "ईश्वर आपके आज को\nकल से बेहतर बनाए।\nशुभ प्रभात 🙏",
+   "जिस घर में सुबह हँसी से होती है,\nवहाँ खुशियाँ खुद चलकर आती हैं।",
+   "सुबह की पहली दुआ,\nआप और आपका परिवार\nसदा स्वस्थ रहे।",
+   "फूलों सी महक, पंछियों सा गीत,\nऐसा हो आपका आज का दिन।\nसुप्रभात 🌼"
+  ],
+  "ro": [
+   "Good morning!\nAaj ka din aapki muskaan jitna pyaara ho 🌸",
+   "Chai garam ho, mood naram ho,\naur din ekdum mast ho ☕",
+   "Suraj ne darwaza khatkhataya hai,\nuth jao, aaj kuch achha hone wala hai.",
+   "Nayi subah, naya mauka.\nKal ka hisaab kal pe chhodo.",
+   "Subah ki pehli dua,\naap hamesha khush raho 🙏",
+   "Neend poori, chai ready,\nab bas ek pyaari si smile chahiye."
+  ],
+  "en": [
+   "Good morning!\nMay today be as warm as your smile.",
+   "A new day is a blank page.\nWrite something kind.",
+   "Slow sip, deep breath,\nbeautiful day ahead ☕",
+   "The sun showed up again.\nSo can you.",
+   "Good morning to the ones\nwho make every day lighter 🌼"
+  ]
+ },
+ "night": {
+  "hi": [
+   "शुभ रात्रि!\nआज की थकान रात को सौंप दीजिए।",
+   "चाँद पहरे पर है,\nआप चैन से सो जाइए।\nशुभ रात्रि 🌙",
+   "जो आज अधूरा रह गया,\nकल उसे नई सुबह मिलेगी।",
+   "मीठे सपने, गहरी नींद,\nऔर मन में शांति।\nशुभ रात्रि ✨",
+   "सोने से पहले एक बार मुस्कुराइए,\nआज आपने अच्छा किया।",
+   "तारों भरी यह रात\nआपके सब दुख भुला दे।"
+  ],
+  "ro": [
+   "Good night!\nAaj ki thakaan chaand ko de do 🌙",
+   "Phone side me, tension bahar,\nab bas meethe sapne.",
+   "Jo aaj nahi hua,\nkal zaroor hoga. So jao ab.",
+   "Taare gin lo ya sapne dekh lo,\nraat dono ke liye bani hai ✨",
+   "Kal ki fikar kal karenge,\nabhi so jaate hain.",
+   "Meethi neend, pyaare sapne,\naur subah ek nayi kahani."
+  ],
+  "en": [
+   "Good night!\nLet the moon keep your worries.",
+   "You did enough today.\nRest now.",
+   "Close the day gently.\nTomorrow is waiting.",
+   "Sweet dreams,\nsoft pillows, quiet mind 🌙",
+   "The stars are on duty.\nYou can sleep."
+  ]
+ },
+ "suvichar": {
+  "hi": [
+   "धीरे चलना हार नहीं है,\nरुक जाना हार है।",
+   "जो बाँटने से बढ़े,\nवही असली दौलत है,\nज्ञान, प्रेम और मुस्कान।",
+   "समय सबको मिलता है,\nपर उसे साथी वही बनाता है\nजो उसकी कद्र करता है।",
+   "शब्द सोचकर बोलिए,\nये घाव भी देते हैं\nऔर मरहम भी।",
+   "पेड़ से सीखिए,\nजितना फल आए\nउतना झुक जाइए।",
+   "कठिन रास्ते ही अक्सर\nसुंदर मंज़िल तक जाते हैं।",
+   "क्रोध एक पल का,\nपछतावा बरसों का।",
+   "अपनी तुलना औरों से नहीं,\nअपने बीते कल से कीजिए।",
+   "घर दीवारों से नहीं,\nसाथ बैठकर खाने से बनता है।"
+  ],
+  "ro": [
+   "Dheere chalna haar nahi hai,\nruk jaana haar hai.",
+   "Jitna fal aaye, utna jhuk jao.\nPed yahi sikhata hai.",
+   "Gussa ek pal ka,\npachtawa saalon ka.",
+   "Apni tulna doosron se nahi,\napne kal se karo.",
+   "Mushkil raste hi aksar\nkhoobsurat manzil tak jaate hain.",
+   "Jo baantne se badhe,\nwahi asli daulat hai."
+  ],
+  "en": [
+   "Going slowly is not losing.\nStopping is.",
+   "The tree with the most fruit\nbends the lowest.",
+   "Compare yourself only\nwith who you were yesterday.",
+   "Anger lasts a minute.\nRegret stays for years.",
+   "Small steps, every day.\nThat is the whole secret."
+  ]
+ },
+ "shayari": {
+  "hi": [
+   "तेरी यादों का मौसम भी अजीब है,\nबादल कहीं और होते हैं,\nभीगता मैं हूँ।",
+   "कुछ बातें लफ़्ज़ों में नहीं आईं,\nवो आँखों ने कह दीं,\nतुमने सुनी क्या?",
+   "मिले भी तो यूँ मिले,\nजैसे पुराना गीत कोई\nनए सुर में मिले।",
+   "दूरियाँ नापती रहीं मील के पत्थर,\nहम हर पत्थर पर\nतेरा नाम लिखते रहे।",
+   "चाँद से पूछा तेरा पता,\nबोला, जिसे तुम ढूँढते हो\nवो भी मुझे ही देखता है।",
+   "ख़ामोशी को भी आवाज़ मिल गई,\nजब तुमने मेरा नाम\nधीरे से लिया।",
+   "हम तो ठहरे हुए पानी थे,\nतुम आए\nतो लहर हो गए।"
+  ],
+  "ro": [
+   "Teri yaadon ka mausam bhi ajeeb hai,\nbaadal kahin aur hote hain,\nbheegta main hu.",
+   "Chaand se poocha tera pata,\nbola, jise tum dhoondhte ho\nwo bhi mujhe hi dekhta hai.",
+   "Hum to thehre hue paani the,\ntum aaye\nto lehar ho gaye.",
+   "Khamoshi ko bhi awaaz mil gayi,\njab tumne mera naam\ndheere se liya.",
+   "Kuch baatein lafzon me nahi aayi,\nwo aankhon ne keh di,\ntumne suni kya?",
+   "Tum mile to yun laga,\njaise adhoora gaana\napna sur pa gaya."
+  ],
+  "en": [
+   "I asked the moon where you were.\nIt said, \"Looking at me too.\"",
+   "I was still water.\nThen you came,\nand I learned to be a wave.",
+   "Some things I never said\nare still standing\nat your door.",
+   "Even silence found a voice\nthe day you said my name."
+  ]
+ },
+ "love": {
+  "hi": [
+   "तुम पास हो तो घर,\nतुम दूर हो तो भी\nदिल वहीं है।",
+   "हर गाने में\nथोड़ा सा तुम हो।",
+   "इतनी सी ख़्वाहिश है,\nसुबह की चाय और तुम।",
+   "फ़ासला बस नक्शे पर है,\nदिल में तो तुम बगल में हो।",
+   "तुम्हारा \"पहुँच गए?\"\nमेरा सबसे प्यारा मैसेज है।",
+   "मेरी पसंदीदा जगह?\nतुम्हारे पास।"
+  ],
+  "ro": [
+   "Faasla bas map pe hai,\ndil me to tum bagal me ho ❤️",
+   "Har gaane me\nthoda sa tum ho.",
+   "Bas itni si khwahish hai,\nsubah ki chai aur tum.",
+   "Tumhara \"ghar pahunch gaye?\"\nmera favourite message hai.",
+   "Meri favourite jagah?\nTumhare paas.",
+   "Log mausam dekhte hain,\nmain tumhara mood."
+  ],
+  "en": [
+   "The distance is only on the map ❤️",
+   "There is a little of you\nin every song.",
+   "My favourite place?\nNext to you.",
+   "One tea, two cups,\nand you across the table.",
+   "\"Did you reach home?\"\nis my favourite text."
+  ]
+ },
+ "travel": {
+  "hi": [
+   "रास्ते बोलते हैं,\nबस चलना पड़ता है।",
+   "मंज़िल से ज़्यादा\nसफ़र याद रहता है।",
+   "पहाड़ों ने बुलाया था,\nहम चले आए।",
+   "थोड़ी सी धूल, थोड़ी सी धूप,\nऔर बहुत सारी यादें।",
+   "बैग छोटा, सपने बड़े।"
+  ],
+  "ro": [
+   "Pahaadon ne bulaya tha,\nhum chale aaye 🏔️",
+   "Bag chhota, sapne bade.",
+   "Manzil se zyada\nsafar yaad rehta hai.",
+   "Thodi dhool, thodi dhoop,\naur bahut saari yaadein.",
+   "Network nahi tha,\nconnection poora tha.",
+   "Google Map ne bhatkaya,\nzindagi ne sambhal liya."
+  ],
+  "en": [
+   "Went for the view.\nStayed for the chai.",
+   "No signal.\nBest connection.",
+   "Small bag, big sky.",
+   "The road knew better\nthan the plan.",
+   "Collecting sunsets,\nnot things."
+  ]
+ },
+ "festival": {
+  "hi": [
+   "दीयों की रोशनी आपके घर\nऔर मन दोनों को जगमगाए।\nशुभ दीपावली 🪔",
+   "रंग ऐसा लगे जो\nसाल भर न छूटे, प्यार का।\nहोली मुबारक",
+   "नया साल, नई उम्मीद,\nवही अपने लोग।\nनव वर्ष की शुभकामनाएँ ✨",
+   "ईद की मिठास\nपूरे साल बनी रहे।\nईद मुबारक 🌙",
+   "क्रिसमस की ढेरों शुभकामनाएँ!\nघर में रौनक, दिल में सुकून रहे 🎄",
+   "त्योहार वही,\nजब सब साथ हों।\nहार्दिक शुभकामनाएँ 🌼"
+  ],
+  "ro": [
+   "Diye ki roshni ghar me,\nkhushi har kone me.\nHappy Diwali 🪔",
+   "Rang aisa lage jo saal bhar na chhoote,\npyaar ka.\nHappy Holi",
+   "Naya saal, nayi umeed,\nwahi apne log.\nHappy New Year ✨",
+   "Eid ki mithaas\npoore saal bani rahe.\nEid Mubarak 🌙",
+   "Merry Christmas!\nGhar me raunak, dil me sukoon rahe 🎄",
+   "Tyohaar wahi,\njab sab saath ho 🌼"
+  ],
+  "en": [
+   "May every lamp you light\nlight something in you.\nHappy Diwali 🪔",
+   "New year, new hopes,\nsame favourite people.\nHappy New Year ✨",
+   "Merry Christmas!\nWarm home, full heart 🎄",
+   "May the sweetness of today\nlast all year.\nEid Mubarak 🌙",
+   "It is a festival\nwhen everyone is home."
+  ]
+ },
+ "birthday": {
+  "hi": [
+   "जन्मदिन मुबारक!\nआपकी हँसी यूँ ही गूँजती रहे 🎂",
+   "एक साल और समझदार,\nदिल वही बच्चा।\nजन्मदिन की बधाई 🎉",
+   "ईश्वर आपको लंबी उम्र\nऔर ढेर सारी खुशियाँ दे।\nशुभ जन्मदिन",
+   "आज का दिन आपका है,\nकेक हमारा है 🎂",
+   "जिस दिन आप आए,\nदुनिया थोड़ी और सुंदर हो गई।"
+  ],
+  "ro": [
+   "Happy birthday!\nAaj ka din tumhara,\ncake hamara 🎂",
+   "Umar badhi hai,\nbachpana nahi. Happy birthday 🎉",
+   "Jis din tum aaye,\nduniya thodi aur pyaari ho gayi.",
+   "Khush raho, hanste raho,\naur party dete raho 🥳",
+   "Ek saal aur bade,\nphir bhi sabse pyaare."
+  ],
+  "en": [
+   "Happy birthday!\nYour day. Our cake 🎂",
+   "One year wiser.\nStill the same laugh 🎉",
+   "The world got a little brighter\nthe day you arrived.",
+   "More candles,\nmore stories, more you."
+  ]
+ },
+ "attitude": {
+  "hi": [
+   "शोर नहीं करता,\nकाम बोलता है।",
+   "मेहनत चुपचाप,\nनतीजा धूमधाम।",
+   "जो दिल में है वही ज़ुबान पर,\nइसीलिए दोस्त कम हैं, पक्के हैं।",
+   "गिरा हूँ, रुका नहीं हूँ।",
+   "रास्ता लंबा है,\nपर जूते मज़बूत हैं।"
+  ],
+  "ro": [
+   "Mehnat chupchaap,\nresult dhoom dhaam.",
+   "Shor nahi karta,\nkaam bolta hai.",
+   "Gira hu, ruka nahi hu.",
+   "Dost kam hain,\npar pakke hain.",
+   "Sabr rakho,\nepisode abhi baaki hai.",
+   "Rasta lamba hai,\npar joote mazboot hain."
+  ],
+  "en": [
+   "Quiet work.\nLoud results.",
+   "I fell.\nI didn't stop.",
+   "Few friends.\nReal ones.",
+   "Not in the race.\nOn my own road.",
+   "Wait for the next episode."
+  ]
+ },
+ "friends": {
+  "hi": [
+   "दोस्त वो,\nजो बिना पूछे समझ जाए\nकि आज चाय चाहिए।",
+   "पुराने दोस्त,\nपुराने गाने,\nकभी पुराने नहीं होते।",
+   "यारी में हिसाब नहीं होता,\nबस उधार होता है 😄",
+   "हम कम मिलते हैं,\nपर वहीं से शुरू करते हैं\nजहाँ छोड़ा था।",
+   "ज़िंदगी आसान नहीं थी,\nतुम सब ने मज़ेदार बना दी।"
+  ],
+  "ro": [
+   "Yaari me hisaab nahi hota,\nbas udhaar hota hai 😄",
+   "Purane dost, purane gaane,\nkabhi purane nahi hote.",
+   "Dost wo jo bina pooche samjhe\nki aaj chai chahiye ☕",
+   "Kam milte hain,\npar wahin se shuru karte hain\njahan chhoda tha.",
+   "Goa ka plan\nabhi bhi group me pending hai 😂"
+  ],
+  "en": [
+   "Old friends, old songs.\nNever old.",
+   "We meet rarely\nand start exactly\nwhere we stopped.",
+   "The Goa plan\nis still pending 😂",
+   "A friend knows\nwhen it is a chai day ☕"
+  ]
+ }
+}

@@ -143,6 +143,24 @@
      "copyright": ["Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)"],
      "description": "res/font/inter_variable.ttf: the unmodified InterVariable.ttf of the Inter 4.1 release. No Reserved Font Name.",
      "noticeFiles": ["licenses/notices/inter-LICENSE.txt"]
+    },
+    {
+     "id": "kalam",
+     "name": "Kalam",
+     "url": "https://github.com/google/fonts/tree/main/ofl/kalam",
+     "spdx": ["OFL-1.1"],
+     "copyright": ["Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com)"],
+     "description": "res/font/kalam_bold.ttf: the unmodified font from Google Fonts, used on the pages of the status maker. No Reserved Font Name.",
+     "noticeFiles": ["licenses/notices/kalam-OFL.txt"]
+    },
+    {
+     "id": "rozha-one",
+     "name": "Rozha One",
+     "url": "https://github.com/google/fonts/tree/main/ofl/rozhaone",
+     "spdx": ["OFL-1.1"],
+     "copyright": ["Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com)"],
+     "description": "res/font/rozha_one.ttf: the unmodified font from Google Fonts, used on the pages of the status maker. No Reserved Font Name.",
+     "noticeFiles": ["licenses/notices/rozha-one-OFL.txt"]
     }
    ]
   },

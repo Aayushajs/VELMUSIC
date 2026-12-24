@@ -248,7 +248,7 @@ fun SongCardScreen(navController: NavController) {
 }
 
 /** No larger than a card needs: a camera's full picture would be hundreds of megabytes in memory. */
-private suspend fun readPhoto(context: Context, uri: Uri): ImageBitmap? = withContext(Dispatchers.IO) {
+internal suspend fun readPhoto(context: Context, uri: Uri): ImageBitmap? = withContext(Dispatchers.IO) {
     runCatching {
         val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
@@ -264,7 +264,7 @@ private suspend fun readPhoto(context: Context, uri: Uri): ImageBitmap? = withCo
     }.onFailure(::reportException).getOrNull()
 }
 
-private suspend fun saveCard(context: Context, image: ImageBitmap): File = withContext(Dispatchers.IO) {
+internal suspend fun saveCard(context: Context, image: ImageBitmap): File = withContext(Dispatchers.IO) {
     val folder = File(context.cacheDir, "cards").apply { mkdirs() }
     // Only the last few are of any use; the app they went to has its own copy.
     folder.listFiles().orEmpty().sortedByDescending { it.lastModified() }.drop(3).forEach { it.delete() }
@@ -275,15 +275,15 @@ private suspend fun saveCard(context: Context, image: ImageBitmap): File = withC
     }
 }
 
-private enum class CardPlace { WhatsApp, Instagram, Anywhere }
+internal enum class CardPlace { WhatsApp, Instagram, Anywhere }
 
-private fun sendCard(context: Context, file: File, text: String, place: CardPlace) {
+internal fun sendCard(context: Context, file: File, text: String?, place: CardPlace) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", file)
     val send = Intent(Intent.ACTION_SEND)
         .setType("image/jpeg")
         .putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_TEXT, text)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    if (text != null) send.putExtra(Intent.EXTRA_TEXT, text)
     send.clipData = ClipData.newRawUri(null, uri)
     val direct = when (place) {
         CardPlace.WhatsApp -> listOf(Intent(send).setPackage("com.whatsapp"), Intent(send).setPackage("com.whatsapp.w4b"))

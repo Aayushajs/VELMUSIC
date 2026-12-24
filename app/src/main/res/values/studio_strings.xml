@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="studio_title">Make a status</string>
+    <string name="studio_home_title">Make a status</string>
+    <string name="studio_home_text">Good morning, suvichar, shayari, trips and more</string>
+    <string name="studio_status">Status</string>
+    <string name="studio_post">Post</string>
+    <string name="studio_tab_design">Design</string>
+    <string name="studio_tab_words">Words</string>
+    <string name="studio_tab_style">Style</string>
+    <string name="studio_tab_photo">Photo</string>
+    <string name="studio_morning">Good morning</string>
+    <string name="studio_night">Good night</string>
+    <string name="studio_suvichar">Suvichar</string>
+    <string name="studio_shayari">Shayari</string>
+    <string name="studio_travel">Travel</string>
+    <string name="studio_love">Love</string>
+    <string name="studio_festival">Festivals</string>
+    <string name="studio_birthday">Birthday</string>
+    <string name="studio_attitude">Attitude</string>
+    <string name="studio_friends">Friends</string>
+    <string name="studio_hindi" translatable="false">हिंदी</string>
+    <string name="studio_roman" translatable="false">Hinglish</string>
+    <string name="studio_english" translatable="false">English</string>
+    <string name="studio_another">Another</string>
+    <string name="studio_write">Write your own words</string>
+    <string name="studio_sign">Your name (optional)</string>
+    <string name="studio_font_hand">Handwritten</string>
+    <string name="studio_font_royal">Royal</string>
+    <string name="studio_font_bold">Bold</string>
+    <string name="studio_font_clean">Clean</string>
+    <string name="studio_size">Text size</string>
+    <string name="studio_ink">Text colour %1$d</string>
+    <string name="studio_design_sunrise">Sunrise and chai</string>
+    <string name="studio_design_moon">Moonlit night</string>
+    <string name="studio_design_paper">Old paper</string>
+    <string name="studio_design_velvet">Velvet</string>
+    <string name="studio_design_toran">Marigolds and lamps</string>
+    <string name="studio_design_winter">Snow and lights</string>
+    <string name="studio_design_party">Birthday cake</string>
+    <string name="studio_design_lanterns">Hearts at dusk</string>
+    <string name="studio_design_poster">Bold poster</string>
+    <string name="studio_design_postcard">Postcard</string>
+    <string name="studio_design_film">Film roll</string>
+    <string name="studio_design_photo">Full photo</string>
+    <string name="studio_look_original">Original</string>
+    <string name="studio_look_golden">Golden hour</string>
+    <string name="studio_look_cool">Cool</string>
+    <string name="studio_look_film">Old film</string>
+    <string name="studio_look_vivid">Vivid</string>
+    <string name="studio_look_mono">Black and white</string>
+    <string name="studio_add_photo">Add a photo</string>
+    <string name="studio_other_photo">Choose another photo</string>
+    <string name="studio_photo_hint">Pinch or drag the photo to place it. Drag the words anywhere.</string>
+    <string name="studio_save">Save to gallery</string>
+    <string name="studio_saved">Saved in Pictures, Sanayu</string>
+</resources>
