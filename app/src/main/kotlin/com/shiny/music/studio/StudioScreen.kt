@@ -224,10 +224,10 @@ fun StudioScreen(navController: NavController) {
     Column(Modifier.fillMaxSize().background(colors.background).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             LiquidBackButton(onClick = { navController.navigateUp() })
-            Text(stringResource(R.string.studio_title), style = LiquidTypography.headline, color = colors.label, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
+            Text(stringResource(R.string.studio_title), style = LiquidTypography.headline, color = colors.label, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
             LiquidSegmentedControl(
                 StudioShape.entries.map { stringResource(it.label) }, shape.ordinal,
-                { shape = StudioShape.entries[it]; movedX = 0f; movedY = 0f }, Modifier.width(148.dp),
+                { shape = StudioShape.entries[it]; movedX = 0f; movedY = 0f }, Modifier.width(132.dp),
             )
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {

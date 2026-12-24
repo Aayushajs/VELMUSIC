@@ -18,6 +18,15 @@ data class Highlight(val title: String, val text: String, val route: String? = n
  */
 val ShinyReleases: List<Release> = sortReleaseHistory(listOf(
     Release(
+        version = "1.1.1",
+        date = null,
+        summary = "A small tidy-up.",
+        fixed = listOf(
+            "The title of Make a status is no longer cut off on narrow phones.",
+            "Songs you uploaded are no longer written to the phone's log.",
+        ),
+    ),
+    Release(
         version = "1.1.0",
         date = null,
         summary = "Make a status, for everyone, with or without a partner. It is on Home.",

@@ -2,6 +2,11 @@
 
 The same notes appear in the app under *Settings → About → What's New*. APKs are on the [Releases](https://github.com/Aayushajs/VELMUSIC/releases) page. `scripts/release.sh` publishes the section whose heading is the current version.
 
+## 1.1.1
+
+- The title of *Make a status* is no longer cut off on narrow phones.
+- Songs you uploaded are no longer written to the phone's log.
+
 ## 1.1.0
 
 **Make a status**, for everyone, with or without a partner. It is on Home.
