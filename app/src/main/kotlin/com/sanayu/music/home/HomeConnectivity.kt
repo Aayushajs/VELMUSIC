@@ -4,10 +4,16 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
 
 /**
  * Whether the device has an internet-capable default network, starting with the answer
@@ -39,3 +45,11 @@ fun Context.homeOnlineFlow(): Flow<Boolean> = callbackFlow {
     if (!registered) trySend(true)
     awaitClose { if (registered) runCatching { manager.unregisterNetworkCallback(callback) } }
 }.distinctUntilChanged()
+
+private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+private var shared: StateFlow<Boolean?>? = null
+
+/** [homeOnlineFlow] once for the whole app: a page of covers must not register a callback each. Null until known. */
+@Synchronized
+fun Context.onlineShared(): StateFlow<Boolean?> =
+    shared ?: applicationContext.homeOnlineFlow().stateIn(scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null).also { shared = it }

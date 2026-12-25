@@ -53,6 +53,12 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import com.sanayu.music.home.onlineShared
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -228,6 +234,16 @@ fun Artwork(
     // same image is re-requested at the largest size that always exists. Held in state
     // keyed on `model` so a track change starts again from the sharp variant.
     var resolved by remember(model) { mutableStateOf(model) }
+    // A cover that failed for want of a network is asked for again once there is one.
+    var failed by remember(resolved) { mutableStateOf(false) }
+    var attempt by remember(resolved) { mutableIntStateOf(0) }
+    if (failed) LaunchedEffect(resolved) {
+        val online = context.onlineShared().filterNotNull()
+        if (online.first()) return@LaunchedEffect
+        online.first { it }
+        attempt++
+        failed = false
+    }
     // With [dissolve], a change of picture in this same place eases from the picture it
     // replaces rather than from nothing: the one just shown is still in memory, and stands in
     // as the placeholder the new one fades up over. Off everywhere a slot is reused for a
@@ -269,7 +285,7 @@ fun Artwork(
                 modifier = Modifier.fillMaxSize(0.36f),
             )
         }
-        if (resolved != null) {
+        if (resolved != null) key(attempt) {
             AsyncImage(
                 model = request,
                 contentDescription = contentDescription,
@@ -294,7 +310,7 @@ fun Artwork(
                     val url = resolved as? String
                     if (url != null && url.contains("maxresdefault.jpg")) {
                         resolved = url.replace("maxresdefault.jpg", "hqdefault.jpg")
-                    }
+                    } else failed = true
                 },
             )
         }
