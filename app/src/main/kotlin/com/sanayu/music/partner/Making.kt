@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sanayu.music.R
+import com.sanayu.music.ui.liquid.Liquid
 import com.sanayu.music.ui.liquid.LiquidTypography
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -48,7 +49,7 @@ private fun Pill(text: String, ground: Color = Color.White.copy(alpha = 0.16f), 
         style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.SemiBold),
         color = ink,
         maxLines = 1,
-        modifier = Modifier.clip(CircleShape).background(ground).clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 11.dp),
+        modifier = Modifier.clip(CircleShape).background(ground).clickable(onClick = onClick).padding(horizontal = 15.dp, vertical = 12.dp),
     )
 }
 
@@ -92,11 +93,12 @@ internal fun MoodStrip(mood: Mood, name: String, onSong: () -> Unit, onOkay: () 
 /** Everything that can be said or sent without typing, opened from the composer. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun GestureTray(name: String, onGesture: (Gesture) -> Unit, onPhoto: () -> Unit, onSong: () -> Unit) {
+internal fun GestureTray(name: String, onHeart: () -> Unit, onGesture: (Gesture) -> Unit, onPhoto: () -> Unit, onSong: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("📷 ${stringResource(R.string.partner_photo)}", onClick = onPhoto)
             Pill("🎵 ${stringResource(R.string.partner_song)}", onClick = onSong)
+            Pill("❤️ ${stringResource(R.string.partner_send_heart)}", onClick = onHeart)
             for (gesture in listOf(Gesture.Miss, Gesture.Hug, Gesture.Night)) Pill("${gesture.emoji} ${stringResource(gesture.label)}") { onGesture(gesture) }
         }
         Text(
@@ -153,11 +155,19 @@ internal fun rememberMadeUp(mood: Mood?): Boolean {
     return madeUp
 }
 
+/** The weather over the two birds, under the colours in the theme sheet. Null follows the song and the season. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun GestureSticker(gesture: Gesture, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(gesture.emoji, fontSize = 50.sp, lineHeight = 58.sp)
-        Text(stringResource(gesture.label), style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
+internal fun WeatherChoice(partner: Partner, onPick: (String?) -> Unit) {
+    val colors = Liquid.colors
+    Text(stringResource(R.string.partner_weather), style = LiquidTypography.headline, color = colors.label, modifier = Modifier.padding(top = 10.dp, bottom = 10.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val now = partner.weatherName()
+        val choices = listOf(null to R.string.season_auto) + Season.entries.map { it.name to it.label } + (WEATHER_OFF to R.string.season_off)
+        choices.forEach { (weather, label) ->
+            val chosen = weather == now
+            Pill(stringResource(label), if (chosen) colors.accent else colors.tertiaryFill, if (chosen) colors.onAccent else colors.label) { onPick(weather) }
+        }
     }
 }
 

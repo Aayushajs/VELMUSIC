@@ -1,7 +1,6 @@
 package com.sanayu.music.partner
 
 import android.content.Context
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.sanayu.music.together.TogetherServer
@@ -28,27 +27,58 @@ import javax.inject.Singleton
 @Serializable
 data class PartnerSong(val id: String, val title: String, val artist: String = "", val thumbnail: String = "")
 
-/** The other phone this one is linked to, as last heard from the server. */
+/** Another phone this one is linked to, as last heard from the server. One phone may have several. */
 data class Partner(
+    /** Names the pair, the same on both phones; empty before there is one. */
+    val id: String = "",
     /** Linked, or waiting with a [code] for the other phone to use. */
     val linked: Boolean = false,
     val code: String? = null,
     val name: String? = null,
     val shareListening: Boolean = true,
     val alerts: Boolean = true,
-    /** Whatever one plays, both hear. */
-    val together: Boolean = true,
-    /** The weather picked by hand; null follows the song and the time of year. */
+    /** The weather picked by hand; null follows the song and the time of year. Both phones show the same. */
     val season: Season? = null,
     val weather: Boolean = true,
+    /** The room's colours, the same on both phones; null follows the song. */
+    val theme: String? = null,
     val dailyNotes: Boolean = true,
     val since: LocalDate? = null,
     val meet: LocalDate? = null,
     /** What the two call their room; null while it goes by their names. */
     val room: String? = null,
+    val unread: Int = 0,
+    val last: String = "",
+    val lastMine: Boolean = false,
+    val lastAt: Long = 0,
 ) {
     val joined: Boolean get() = linked && name != null
 }
+
+private fun PartnerLink.asPartner() = Partner(
+    id = id,
+    linked = true,
+    code = code,
+    name = name,
+    shareListening = share,
+    alerts = alerts,
+    season = weather?.let { name -> Season.entries.firstOrNull { it.name == name } },
+    weather = weather != WEATHER_OFF,
+    theme = theme,
+    dailyNotes = notes,
+    since = since.asDay(),
+    meet = meet.asDay(),
+    room = room,
+    unread = unread,
+    last = last,
+    lastMine = lastMine,
+    lastAt = lastAt,
+)
+
+internal const val WEATHER_OFF = "Off"
+
+/** What the server and the other phone know the weather as. */
+internal fun Partner.weatherName(): String? = if (!weather) WEATHER_OFF else season?.name
 
 private fun String?.asDay(): LocalDate? = this?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
@@ -62,55 +92,43 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val api = PartnerApi { TogetherServer.base(context) }
 
-    val partner: Flow<Partner> = context.dataStore.data.map { prefs ->
-        Partner(
-            linked = !prefs[Credential].isNullOrEmpty(),
-            code = prefs[Code],
-            name = prefs[Name],
-            shareListening = prefs[ShareListening] ?: true,
-            alerts = prefs[Alerts] ?: true,
-            together = prefs[Together] ?: true,
-            season = prefs[Weather]?.let { name -> Season.entries.firstOrNull { it.name == name } },
-            weather = prefs[Weather] != WEATHER_OFF,
-            dailyNotes = prefs[DailyNotes] ?: true,
-            since = prefs[Since].asDay(),
-            meet = prefs[Meet].asDay(),
-            room = prefs[RoomName],
-        )
+    /** Everyone this phone is linked to, and codes still waiting, the first one linked first. */
+    val partners: Flow<List<Partner>> = context.dataStore.data.map { prefs ->
+        PartnerLinks.read(prefs).map { it.asPartner() }
     }.distinctUntilChanged()
 
-    suspend fun create(myName: String): PartnerResult = attempt {
-        val link = api.create(myName)
-        store(link)
+    /** The pair whose page was open last: the one Home shows. */
+    val partner: Flow<Partner> = context.dataStore.data.map { prefs ->
+        val links = PartnerLinks.read(prefs)
+        (links.firstOrNull { it.id == prefs[LastOpen] } ?: links.firstOrNull { it.name != null } ?: links.firstOrNull())?.asPartner() ?: Partner()
+    }.distinctUntilChanged()
+
+    suspend fun opened(id: String) {
+        context.dataStore.edit { it[LastOpen] = id }
     }
+
+    /** The new pair's id, when there is one. */
+    var lastLinked: String? = null
+        private set
+
+    suspend fun create(myName: String): PartnerResult = attempt { store(api.create(myName)) }
 
     suspend fun join(rawCode: String, myName: String): PartnerResult {
         val code = TogetherSession.normalizeCode(rawCode) ?: return PartnerResult.BadCode
         // This phone's own unused code can't be its partner.
-        if (code == partner.first().code) return PartnerResult.BadCode
-        return attempt {
-            val link = api.join(code, myName)
-            store(link)
-        }
+        if (links().any { it.code == code }) return PartnerResult.BadCode
+        return attempt { store(api.join(code, myName)) }
     }
 
     /** Has the partner joined, renamed or left since? */
-    suspend fun refresh() {
-        val credential = credential() ?: return
+    suspend fun refresh(id: String) {
+        val credential = credential(id) ?: return
         try {
             val view = api.view(credential)
-            context.dataStore.edit { prefs ->
-                if (prefs[Credential] != credential) return@edit
-                if (view.partner != null) {
-                    prefs[Name] = view.partner
-                    prefs.remove(Code)
-                } else {
-                    prefs.remove(Name)
-                }
-            }
+            change(id) { link -> if (view.partner != null) link.copy(name = view.partner, code = null) else link.copy(name = null) }
         } catch (e: PartnerApiException) {
             // The other side unlinked.
-            if (e.status == 401) forget()
+            if (e.status == 401) forget(id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -118,76 +136,74 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
         }
     }
 
-    suspend fun unlink(): PartnerResult = attempt {
-        credential()?.let {
+    suspend fun unlink(id: String): PartnerResult = attempt {
+        credential(id)?.let {
             try {
                 api.unlink(it)
             } catch (e: PartnerApiException) {
                 if (e.status != 401) throw e
             }
         }
-        forget()
+        forget(id)
     }
 
-    suspend fun setShareListening(on: Boolean) {
-        context.dataStore.edit { it[ShareListening] = on }
-    }
+    suspend fun setShareListening(id: String, on: Boolean) = change(id) { it.copy(share = on) }
 
-    suspend fun setDailyNotes(on: Boolean) {
-        context.dataStore.edit { it[DailyNotes] = on }
-    }
+    suspend fun setDailyNotes(id: String, on: Boolean) = change(id) { it.copy(notes = on) }
 
-    suspend fun setTogether(on: Boolean) {
-        context.dataStore.edit { it[Together] = on }
-    }
+    suspend fun setAlerts(id: String, on: Boolean) = change(id) { it.copy(alerts = on) }
 
-    suspend fun setAlerts(on: Boolean) {
-        context.dataStore.edit { it[Alerts] = on }
-    }
+    /** Shown here at once; [PartnerChat.setLook] tells the other phone. */
+    suspend fun keepLook(id: String, theme: String?, weather: String?) = change(id) { it.copy(theme = theme, weather = weather) }
 
-    /** [season] null follows the song and the calendar, unless the weather is [off]. */
-    suspend fun setWeather(season: Season?, off: Boolean = false) {
-        context.dataStore.edit {
-            if (off) it[Weather] = WEATHER_OFF else if (season != null) it[Weather] = season.name else it.remove(Weather)
+    /** The newest message, for the list of rooms. [unread] adds one to those not looked at yet. */
+    suspend fun keepLast(id: String, text: String, mine: Boolean, at: Long, unread: Boolean) = change(id) {
+        when {
+            at < it.lastAt -> it
+            unread -> it.copy(last = text, lastMine = mine, lastAt = at, unread = it.unread + 1)
+            else -> it.copy(last = text, lastMine = mine, lastAt = at)
         }
+    }
+
+    suspend fun markRead(id: String) {
+        if (links().any { it.id == id && it.unread > 0 }) change(id) { it.copy(unread = 0) }
     }
 
     /** The name chosen for Listen Together, or null while there is none. */
     suspend fun myName(): String? =
         context.dataStore.data.first()[com.sanayu.music.constants.ListenTogetherUsernameKey]?.trim()?.take(24)?.takeIf { it.isNotEmpty() }
 
+    /** Where this phone can be reached; null in a build, or on a phone, without Firebase. */
+    suspend fun pushToken(): String? = context.dataStore.data.first()[PushToken]
+
     /** Called at start-up and whenever Firebase hands out a new address for this phone. */
     fun onPushToken(token: String) {
         scope.launch {
             context.dataStore.edit { it[PushToken] = token }
-            credential()?.let { credential -> quietly("push token") { api.pushToken(credential, token) } }
+            for (link in links()) quietly("push token") { api.pushToken(link.credential, token) }
         }
     }
 
-    /** False when nobody was told, so the same song may be tried again. */
+    /** Tells every partner who may know. False when nobody was told, so the same song may be tried again. */
     suspend fun announce(song: PartnerSong): Boolean {
-        val now = partner.first()
-        if (!now.joined && now.linked) refresh()
-        if (!now.shareListening) return false
-        val credential = credential() ?: return false
-        return quietly("song") { api.playing(credential, song) }
+        for (link in links()) if (link.name == null) refresh(link.id)
+        val told = links().filter { it.share && it.name != null }.map { link -> quietly("song") { api.playing(link.credential, song) } }
+        return told.any { it }
     }
 
-    internal suspend fun keepDates(dates: SharedDates) {
-        context.dataStore.edit {
-            if (dates.since != null) it[Since] = dates.since else it.remove(Since)
-            if (dates.meet != null) it[Meet] = dates.meet else it.remove(Meet)
-            if (dates.room != null) it[RoomName] = dates.room else it.remove(RoomName)
-        }
+    internal suspend fun keepDates(id: String, dates: SharedDates) = change(id) {
+        val kept = it.copy(since = dates.since, meet = dates.meet, room = dates.room)
+        // A server from before looks were shared says nothing about them, which isn't the same as "none".
+        if (dates.looks) kept.copy(theme = dates.theme, weather = dates.weather) else kept
     }
 
-    suspend fun savePhoto(jpeg: ByteArray): Long? = credential()?.let { credential -> orNull("photo") { api.savePhoto(credential, jpeg) } }
+    suspend fun savePhoto(id: String, picture: ByteArray): Long? = credential(id)?.let { credential -> orNull("photo") { api.savePhoto(credential, picture) } }
 
-    suspend fun saveVoice(audio: ByteArray): Long? = credential()?.let { credential -> orNull("voice") { api.saveVoice(credential, audio) } }
+    suspend fun saveVoice(id: String, audio: ByteArray): Long? = credential(id)?.let { credential -> orNull("voice") { api.saveVoice(credential, audio) } }
 
     /** Downloaded once, then played from the phone. */
-    suspend fun voiceFile(id: Long): File? {
-        val credential = credential() ?: return null
+    suspend fun voiceFile(pair: String, id: Long): File? {
+        val credential = credential(pair) ?: return null
         // Named after the pair too: the next partner's first message has the same number.
         val file = File(context.cacheDir, "voice").apply { mkdirs() }.resolve("${credential.take(8)}-$id.m4a")
         if (file.exists()) return file
@@ -195,16 +211,16 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
         return withContext(Dispatchers.IO) { orNull("voice") { file.apply { writeBytes(bytes) } } }
     }
 
-    suspend fun album(): List<AlbumPhoto>? = credential()?.let { credential -> orNull("album") { api.album(credential) } }
+    suspend fun album(id: String): List<AlbumPhoto>? = credential(id)?.let { credential -> orNull("album") { api.album(credential) } }
 
     /** Where a picture is and what opens it. */
-    suspend fun photoSource(): PhotoSource? {
+    suspend fun photoSource(id: String): PhotoSource? {
         val base = TogetherServer.base(context) ?: return null
-        return credential()?.let { PhotoSource("$base/v1/pairs/photos/", "Bearer $it") }
+        return credential(id)?.let { PhotoSource("$base/v1/pairs/photos/", "Bearer $it") }
     }
 
-    suspend fun heard(song: PartnerSong) {
-        credential()?.let { credential -> quietly("heard") { api.heard(credential, song) } }
+    suspend fun heard(id: String, song: PartnerSong) {
+        credential(id)?.let { credential -> quietly("heard") { api.heard(credential, song) } }
     }
 
     private suspend fun <T> orNull(what: String, block: suspend () -> T): T? = try {
@@ -217,8 +233,8 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
     }
 
     /** The room the two share, or null when the server can't be reached. */
-    suspend fun room(): PairRoom? {
-        val credential = credential() ?: return null
+    suspend fun room(id: String): PairRoom? {
+        val credential = credential(id) ?: return null
         return try {
             api.room(credential)
         } catch (e: CancellationException) {
@@ -230,26 +246,31 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
     }
 
     private suspend fun store(link: PairLink) {
+        val credential = "${link.pairId}.${link.secret}"
         val token = context.dataStore.edit { prefs ->
-            prefs[Credential] = "${link.pairId}.${link.secret}"
-            if (link.code != null) prefs[Code] = link.code else prefs.remove(Code)
-            if (link.partner != null) prefs[Name] = link.partner else prefs.remove(Name)
+            val others = PartnerLinks.read(prefs).filterNot { it.id == link.pairId }
+            PartnerLinks.write(prefs, others + PartnerLink(credential, code = link.code, name = link.partner))
+            prefs[LastOpen] = link.pairId
         }[PushToken]
-        if (token != null) quietly("push token") { api.pushToken("${link.pairId}.${link.secret}", token) }
+        lastLinked = link.pairId
+        if (token != null) quietly("push token") { api.pushToken(credential, token) }
     }
 
-    private suspend fun forget() {
-        context.dataStore.edit {
-            it.remove(Credential)
-            it.remove(Code)
-            it.remove(Name)
-            it.remove(Since)
-            it.remove(Meet)
-            it.remove(RoomName)
+    private suspend fun forget(id: String) {
+        context.dataStore.edit { prefs -> PartnerLinks.write(prefs, PartnerLinks.read(prefs).filterNot { it.id == id }) }
+    }
+
+    private suspend fun change(id: String, how: (PartnerLink) -> PartnerLink) {
+        context.dataStore.edit { prefs ->
+            val links = PartnerLinks.read(prefs)
+            val changed = links.map { if (it.id == id) how(it) else it }
+            if (changed != links) PartnerLinks.write(prefs, changed)
         }
     }
 
-    internal suspend fun credential(): String? = context.dataStore.data.first()[Credential]?.takeIf { it.isNotEmpty() }
+    private suspend fun links(): List<PartnerLink> = PartnerLinks.read(context.dataStore.data.first())
+
+    internal suspend fun credential(id: String): String? = links().firstOrNull { it.id == id }?.credential
 
     private suspend fun attempt(block: suspend () -> Unit): PartnerResult = try {
         block()
@@ -280,18 +301,7 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
 
     private companion object {
         const val TAG = "Partner"
-        val Credential = stringPreferencesKey("partnerCredential")
-        val Code = stringPreferencesKey("partnerCode")
-        val Name = stringPreferencesKey("partnerName")
         val PushToken = stringPreferencesKey("partnerPushToken")
-        val ShareListening = booleanPreferencesKey("partnerShareListening")
-        val Alerts = booleanPreferencesKey("partnerAlerts")
-        val DailyNotes = booleanPreferencesKey("partnerDailyNotes")
-        val Since = stringPreferencesKey("partnerSince")
-        val Meet = stringPreferencesKey("partnerMeet")
-        val RoomName = stringPreferencesKey("partnerRoomName")
-        val Together = booleanPreferencesKey("partnerTogether")
-        val Weather = stringPreferencesKey("partnerWeather")
-        const val WEATHER_OFF = "Off"
+        val LastOpen = stringPreferencesKey("partnerLastOpen")
     }
 }

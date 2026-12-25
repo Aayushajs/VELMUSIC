@@ -44,9 +44,7 @@ class DailyNoteWorker(context: Context, parameters: WorkerParameters) : Coroutin
     override suspend fun doWork(): Result {
         val note = DailyNote.entries.firstOrNull { it.name == inputData.getString(NOTE) } ?: return Result.success()
         val dependencies = EntryPointAccessors.fromApplication(applicationContext, Dependencies::class.java)
-        val partner = dependencies.partnerRepository().partner.first()
-        val name = partner.name
-        if (!partner.joined || !partner.dailyNotes || name == null) return Result.success()
+        val name = dependencies.partnerRepository().partners.first().firstOrNull { it.joined && it.dailyNotes }?.name ?: return Result.success()
         val now = LocalDateTime.now()
         // A phone that was off all morning shouldn't be wished good morning in the evening.
         val late = ChronoUnit.MINUTES.between(now.toLocalDate().atTime(note.at), now)

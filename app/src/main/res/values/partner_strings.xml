@@ -7,7 +7,7 @@
     <string name="partner_link">Link Phones</string>
     <string name="partner_waiting">Send this code to your partner. It works once, for 24 hours.</string>
     <string name="partner_send_code">Send Code</string>
-    <string name="partner_share_message">Link with me on Sanayu ❤️ Open Together → Link your two phones and enter the code %1$s</string>
+    <string name="partner_share_message">Link with me on Sanayu ❤️ Tap %2$s or enter the code %1$s</string>
     <string name="partner_cancel_code">Cancel Code</string>
     <string name="partner_share_listening">Tell %1$s what I play</string>
     <string name="partner_alerts">Notify me when %1$s plays</string>
@@ -28,8 +28,8 @@
     <string name="partner_choose_song">Choose a song</string>
     <string name="together_start_group">Listen with Friends</string>
     <string name="partner_reply">Reply</string>
-    <string name="partner_push_heart">Sent you a heart ❤️</string>
-    <string name="partner_push_song">Sent you a song: %1$s</string>
+    <string name="partner_push_heart">A heart ❤️</string>
+    <string name="partner_push_song">🎵 %1$s</string>
     <string name="partner_missing_title">There\'s a seat on this wire</string>
     <string name="partner_missing_body">Link your two phones. You\'ll see what the other is playing, and have a place of your own to talk.</string>
     <string name="partner_your_name">Your name</string>
@@ -65,7 +65,7 @@
     <string name="partner_album_empty">Photos you send each other are kept here.</string>
     <string name="partner_photo_sending">Sending…</string>
     <string name="partner_photo_failed">That couldn\'t be sent. Check your connection and try again.</string>
-    <string name="partner_push_photo">Sent you a photo 📷</string>
+    <string name="partner_push_photo">📷 Photo</string>
     <string name="partner_channel_miss">Partner misses you</string>
     <string name="partner_our_song">Our song</string>
     <string name="gesture_miss">Miss you</string>
@@ -104,7 +104,7 @@
         <item quantity="other">%d days until you meet</item>
     </plurals>
     <string name="partner_voice">Voice message</string>
-    <string name="partner_push_voice">Sent you a voice message 🎤</string>
+    <string name="partner_push_voice">🎤 Voice message</string>
     <string name="partner_voice_refused">Allow the microphone to send voice messages.</string>
     <string name="update_now">Update now</string>
 </resources>

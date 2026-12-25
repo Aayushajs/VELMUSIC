@@ -2,36 +2,29 @@ package com.sanayu.music.partner
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -53,103 +46,131 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.sanayu.music.LocalPlayerConnection
 import com.sanayu.music.R
 import com.sanayu.music.constants.ListenTogetherUsernameKey
-import com.sanayu.music.ui.liquid.ArtworkTones
+import com.sanayu.music.together.ChatMemory
+import com.sanayu.music.together.TogetherServer
 import com.sanayu.music.ui.liquid.ButtonTone
-import com.sanayu.music.ui.liquid.GlassIconButton
-import com.sanayu.music.ui.liquid.LiquidAlert
 import com.sanayu.music.ui.liquid.LiquidBackButton
 import com.sanayu.music.ui.liquid.LiquidButton
-import com.sanayu.music.ui.liquid.LiquidPullDownMenu
 import com.sanayu.music.ui.liquid.LiquidTypography
 import com.sanayu.music.ui.liquid.LocalLiquidBackdrop
 import com.sanayu.music.ui.liquid.LocalLiquidColors
-import com.sanayu.music.ui.liquid.MenuAction
-import com.sanayu.music.ui.liquid.MenuDivider
-import com.sanayu.music.ui.liquid.MenuEntry
-import com.sanayu.music.ui.liquid.MenuHeader
+import com.sanayu.music.ui.liquid.chat.RoomTheme
 import com.sanayu.music.ui.liquid.customize.CustomizeLook
 import com.sanayu.music.ui.liquid.liquidDarkColors
 import com.sanayu.music.ui.liquid.rememberArtworkTones
+import com.sanayu.music.ui.liquid.together.CodeCard
 import com.sanayu.music.ui.liquid.together.CodeCells
 import com.sanayu.music.ui.liquid.together.LocalTogether
+import com.sanayu.music.ui.liquid.together.NEW_PARTNER
+import com.sanayu.music.ui.liquid.together.pasted
 import com.sanayu.music.ui.liquid.together.spacedCode
 import com.sanayu.music.ui.utils.resize
 import com.sanayu.music.utils.rememberPreference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
 
+/** One link, or a new one being made: which it is comes with the page's address and survives the app being closed. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PartnerViewModel @Inject constructor(
+    private val handle: SavedStateHandle,
     private val repository: PartnerRepository,
     private val notifications: PartnerNotifications,
+    private val memory: ChatMemory,
     val chat: PartnerChat,
     val room: CoupleRoom,
 ) : ViewModel() {
+    /** Null shows whoever was open last. */
+    private val chosen = handle.getStateFlow<String?>("id", null)
+
     /** Null until the stored link has been read. */
-    val partner = repository.partner.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val partner = chosen.flatMapLatest { id ->
+        when (id) {
+            null -> repository.partner
+            NEW_PARTNER -> flowOf(Partner())
+            else -> repository.partners.map { all -> all.firstOrNull { it.id == id } ?: Partner() }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val busy = MutableStateFlow(false)
     val result = MutableStateFlow(PartnerResult.Ok)
 
-    fun create(name: String) = run { repository.create(name) }
-    fun join(code: String, name: String) = run { repository.join(code, name) }
-    fun unlink() = run { repository.unlink() }
-    fun setShareListening(on: Boolean) { viewModelScope.launch { repository.setShareListening(on) } }
-    fun setDailyNotes(on: Boolean) { viewModelScope.launch { repository.setDailyNotes(on) } }
-    fun setTogether(on: Boolean) { viewModelScope.launch { repository.setTogether(on); if (on) room.enter() } }
-    fun setAlerts(on: Boolean) { viewModelScope.launch { repository.setAlerts(on) } }
-    fun setWeather(season: Season?, off: Boolean = false) { viewModelScope.launch { repository.setWeather(season, off) } }
-    val sendingPhoto = MutableStateFlow(false)
-    val photoFailed = MutableStateFlow(false)
+    private inline fun withPair(crossinline block: suspend (String) -> Unit) {
+        val id = partner.value?.id?.takeIf { it.isNotEmpty() } ?: return
+        viewModelScope.launch { block(id) }
+    }
 
-    fun sendPhoto(context: Context, uri: Uri) {
-        if (!sendingPhoto.compareAndSet(expect = false, update = true)) return
-        photoFailed.value = false
-        viewModelScope.launch {
-            try {
-                val id = shrinkPhoto(context.applicationContext, uri)?.let { repository.savePhoto(it) }
-                if (id != null) chat.sendPhoto(id, "") else photoFailed.value = true
-            } finally {
-                sendingPhoto.value = false
-            }
+    fun create(name: String) = run { repository.create(name).also(::linked) }
+    fun join(code: String, name: String) = run { repository.join(code, name).also(::linked) }
+    private fun linked(result: PartnerResult) {
+        if (result == PartnerResult.Ok) repository.lastLinked?.let { handle["id"] = it }
+    }
+
+    fun unlink() {
+        val id = partner.value?.id?.takeIf { it.isNotEmpty() } ?: return
+        run { repository.unlink(id) }
+    }
+
+    fun opened(id: String) { viewModelScope.launch { repository.opened(id) } }
+    fun setShareListening(on: Boolean) = withPair { repository.setShareListening(it, on) }
+    fun setDailyNotes(on: Boolean) = withPair { repository.setDailyNotes(it, on) }
+    fun setAlerts(on: Boolean) = withPair { repository.setAlerts(it, on) }
+    val sending = MutableStateFlow(false)
+    /** Counts what couldn't be sent, so each is told once. */
+    val failures = MutableStateFlow(0)
+
+    /** [sticker] for one put in by the keyboard: it keeps its see-through edges and any movement. */
+    fun sendPhoto(context: Context, uri: Uri, sticker: Boolean = false) = send { pair ->
+        val app = context.applicationContext
+        val bytes = if (sticker) readSticker(app, uri) else shrinkPhoto(app, uri)
+        bytes?.let { repository.savePhoto(pair, it) }?.also { chat.sendPhoto(pair, it, sticker) } != null
+    }
+
+    internal fun sendVoice(recording: Recording) = send { pair ->
+        try {
+            val bytes = withContext(Dispatchers.IO) { recording.file.readBytes() }
+            repository.saveVoice(pair, bytes)?.also { chat.sendVoice(pair, it, recording.lengthMs) } != null
+        } finally {
+            recording.file.delete()
         }
     }
 
-    internal fun sendVoice(recording: Recording) {
-        sendingPhoto.value = true
-        photoFailed.value = false
-        viewModelScope.launch {
-            try {
-                val bytes = withContext(Dispatchers.IO) { recording.file.readBytes() }
-                val id = repository.saveVoice(bytes)
-                if (id != null) chat.sendVoice(id, recording.lengthMs) else photoFailed.value = true
-            } finally {
-                recording.file.delete()
-                sendingPhoto.value = false
-            }
+    private fun send(block: suspend (String) -> Boolean) = withPair { pair ->
+        sending.value = true
+        try {
+            if (!block(pair)) failures.value++
+        } finally {
+            sending.value = false
         }
     }
 
-    suspend fun voiceFile(id: Long) = repository.voiceFile(id)
-    suspend fun photoSource() = repository.photoSource()
-    suspend fun album() = repository.album()
-    fun clearNotification() = notifications.clearMessages()
-    suspend fun refresh() = repository.refresh()
+    fun hidden(pair: String) = memory.hidden(pair)
+    suspend fun voiceFile(id: Long) = partner.value?.id?.let { repository.voiceFile(it, id) }
+    suspend fun photoSource(pair: String) = repository.photoSource(pair)
+    suspend fun album(pair: String) = repository.album(pair)
+    suspend fun pairRoom(pair: String) = repository.room(pair)
+    suspend fun markRead(pair: String) = repository.markRead(pair)
+    fun clearNotification(pair: String) = notifications.clear(pair)
+    suspend fun refresh(pair: String) = repository.refresh(pair)
 
     private fun run(block: suspend () -> PartnerResult) {
         if (!busy.compareAndSet(expect = false, update = true)) return
@@ -165,11 +186,11 @@ class PartnerViewModel @Inject constructor(
 }
 
 /**
- * The couple's own place: two birds on a wire under weather that follows the song, and their
- * conversation below. Always dark, like Now Playing, because the song's colour is the page.
+ * Two people's own place: their birds on a wire under weather that follows the song, and their conversation
+ * below. Always dark, like Now Playing, because the song's colour, or the one they chose, is the page.
  */
 @Composable
-fun PartnerScreen(navController: NavController, viewModel: PartnerViewModel = hiltViewModel()) {
+fun PartnerScreen(navController: NavController, code: String? = null, listen: Boolean = false, viewModel: PartnerViewModel = hiltViewModel()) {
     val partner = viewModel.partner.collectAsState().value
     val connection = LocalPlayerConnection.current
     val song = connection?.mediaMetadata?.collectAsState()?.value
@@ -179,7 +200,8 @@ fun PartnerScreen(navController: NavController, viewModel: PartnerViewModel = hi
         partner?.weather == false -> null
         else -> partner?.season ?: seasonFor(song?.title.takeIf { playing }, month)
     }
-    val tones = rememberArtworkTones(song?.thumbnailUrl?.resize(120, 120), (season ?: Season.Fireflies).tones())
+    val songTones = rememberArtworkTones(song?.thumbnailUrl?.resize(120, 120), (season ?: Season.Fireflies).tones())
+    val tones = RoomTheme.of(partner?.theme)?.tones ?: songTones
     val time = rememberSceneTime(moving = CustomizeLook.animations)
 
     // Notifications are the point of linking, so this is where they are asked for.
@@ -189,132 +211,42 @@ fun PartnerScreen(navController: NavController, viewModel: PartnerViewModel = hi
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+    // Unlinked, here or on the other phone: there is no page to show any more.
+    var hadLink by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(partner?.linked) {
+        if (partner?.linked == true) hadLink = true
+        else if (partner != null && hadLink) navController.popBackStack()
+    }
 
     CompositionLocalProvider(LocalLiquidColors provides liquidDarkColors(), LocalLiquidBackdrop provides null) {
         Box(Modifier.fillMaxSize()) {
             SkyScene(season, tones, time, Modifier.fillMaxSize())
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom))
-                    .statusBarsPadding(),
-            ) {
-                when {
-                    partner == null -> Unit
-                    partner.joined -> PartnerRoom(partner, viewModel, season, playing, time, tones, connection, navController)
-                    else -> LinkPhones(partner, viewModel, season, playing, time)
+            when {
+                partner == null -> Unit
+                partner.joined -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                    PartnerRoom(partner, viewModel, season, playing, time, tones, listen, connection, navController)
+                }
+                else -> {
+                    LinkPhones(partner, viewModel, season, playing, time, code)
+                    Row(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) { LiquidBackButton(onClick = { navController.popBackStack() }) }
                 }
             }
-            // Over the birds' sky rather than above it.
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                LiquidBackButton(onClick = { navController.navigateUp() })
-                if (partner?.linked == true) PartnerMenu(partner, viewModel, navController)
-            }
         }
-    }
-}
-
-@Composable
-private fun PartnerMenu(partner: Partner, viewModel: PartnerViewModel, navController: NavController) {
-    var open by remember { mutableStateOf(false) }
-    var confirmUnlink by remember { mutableStateOf(false) }
-    val name = partner.name.orEmpty()
-    var choosing by remember { mutableStateOf<String?>(null) }
-    choosing?.let { key ->
-        ChooseDay(
-            current = if (key == "since") partner.since else partner.meet,
-            onChosen = { viewModel.chat.setDate(key, it?.toString()) },
-            onDismiss = { choosing = null },
-        )
-    }
-
-    var naming by remember { mutableStateOf(false) }
-    if (naming) NameRoom(partner, viewModel) { naming = false }
-
-    if (confirmUnlink) {
-        LiquidAlert(
-            title = stringResource(R.string.partner_unlink_confirm, name),
-            message = stringResource(R.string.partner_unlink_message),
-            confirmLabel = stringResource(R.string.partner_unlink),
-            destructive = true,
-            onConfirm = { confirmUnlink = false; viewModel.unlink() },
-            onDismiss = { confirmUnlink = false },
-        )
-    }
-    val entries = buildList<MenuEntry> {
-        if (partner.joined) {
-            add(MenuAction(stringResource(R.string.partner_album)) { open = false; navController.navigate("partner/photos") })
-            add(MenuAction(stringResource(R.string.room_name)) { open = false; naming = true })
-            add(MenuAction(stringResource(R.string.dates_since)) { open = false; choosing = "since" })
-            add(MenuAction(stringResource(R.string.dates_meet)) { open = false; choosing = "meet" })
-            add(MenuDivider)
-        }
-        add(MenuHeader(stringResource(R.string.partner_weather)))
-        add(MenuAction(stringResource(R.string.season_auto), checked = partner.weather && partner.season == null) { open = false; viewModel.setWeather(null) })
-        Season.entries.forEach { season ->
-            add(MenuAction(stringResource(season.label), checked = partner.weather && partner.season == season) { open = false; viewModel.setWeather(season) })
-        }
-        add(MenuAction(stringResource(R.string.season_off), checked = !partner.weather) { open = false; viewModel.setWeather(null, off = true) })
-        if (partner.joined) {
-            add(MenuDivider)
-            add(MenuAction(stringResource(R.string.partner_always_together), checked = partner.together) { open = false; viewModel.setTogether(!partner.together) })
-            add(MenuAction(stringResource(R.string.partner_share_listening, name), checked = partner.shareListening) { open = false; viewModel.setShareListening(!partner.shareListening) })
-            if (PartnerPush.CAN_RECEIVE) {
-                add(MenuAction(stringResource(R.string.partner_alerts, name), checked = partner.alerts) { open = false; viewModel.setAlerts(!partner.alerts) })
-            }
-            add(MenuAction(stringResource(R.string.daily_notes), checked = partner.dailyNotes) { open = false; viewModel.setDailyNotes(!partner.dailyNotes) })
-            add(MenuDivider)
-            add(MenuAction(stringResource(R.string.partner_unlink), destructive = true) { open = false; confirmUnlink = true })
-        }
-    }
-    Box {
-        GlassIconButton(icon = Icons.Rounded.MoreHoriz, onClick = { open = true }, contentDescription = stringResource(R.string.more_options))
-        LiquidPullDownMenu(expanded = open, onDismiss = { open = false }, entries = entries)
-    }
-}
-
-/** What the two call their room, on both phones. Left empty, it goes by their names again. */
-@Composable
-internal fun NameRoom(partner: Partner, viewModel: PartnerViewModel, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(partner.room.orEmpty()) }
-    LiquidAlert(
-        title = stringResource(R.string.room_name_title),
-        message = stringResource(R.string.room_name_message, partner.name.orEmpty()),
-        confirmLabel = stringResource(R.string.save),
-        onConfirm = { viewModel.chat.nameRoom(name.trim().ifEmpty { null }) },
-        onDismiss = onDismiss,
-    ) {
-        BasicTextField(
-            value = name,
-            onValueChange = { name = it.take(30) },
-            singleLine = true,
-            textStyle = LiquidTypography.body.copy(color = Color.White, textAlign = TextAlign.Center),
-            cursorBrush = SolidColor(Cream),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-            decorationBox = { inner ->
-                Box(Modifier.fillMaxWidth().padding(top = 16.dp).height(50.dp).background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(25.dp)).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                    if (name.isEmpty()) Text(stringResource(R.string.room_name_hint), style = LiquidTypography.body, color = Color.White.copy(alpha = 0.5f))
-                    inner()
-                }
-            },
-        )
     }
 }
 
 /** Before the other phone is linked: one bird, and room for another. */
 @Composable
-private fun LinkPhones(partner: Partner, viewModel: PartnerViewModel, season: Season?, playing: Boolean, time: State<Float>) {
+private fun LinkPhones(partner: Partner, viewModel: PartnerViewModel, season: Season?, playing: Boolean, time: State<Float>, given: String?) {
     val busy by viewModel.busy.collectAsState()
     val result by viewModel.result.collectAsState()
     val session = LocalTogether.current
     val context = LocalContext.current
     val (savedName) = rememberPreference(ListenTogetherUsernameKey, "")
     var name by rememberSaveable(savedName) { mutableStateOf(savedName) }
-    var joining by rememberSaveable { mutableStateOf(false) }
-    var code by rememberSaveable { mutableStateOf("") }
+    var joining by rememberSaveable { mutableStateOf(given != null) }
+    var code by rememberSaveable { mutableStateOf(given.orEmpty()) }
+    var nothingToPaste by remember { mutableStateOf(false) }
 
     fun named(then: (String) -> Unit) {
         val mine = name.trim()
@@ -323,18 +255,18 @@ private fun LinkPhones(partner: Partner, viewModel: PartnerViewModel, season: Se
     }
 
     // While the code is out, watch for the partner using it.
-    LaunchedEffect(partner.linked) {
+    LaunchedEffect(partner.id) {
         while (partner.linked) {
-            viewModel.refresh()
+            viewModel.refresh(partner.id)
             delay(4_000)
         }
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        Modifier.fillMaxSize().statusBarsPadding().imePadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BirdsOnWire(Bird(MyBird, Color.White, awake = true), null, season, playing, time, Modifier.fillMaxWidth().height(220.dp))
+        BirdsOnWire(Bird(MyBird, Color.White, awake = true), null, season, playing, time, Modifier.fillMaxWidth().height(200.dp))
         Text(
             stringResource(R.string.partner_missing_title),
             style = LiquidTypography.title1,
@@ -344,16 +276,17 @@ private fun LinkPhones(partner: Partner, viewModel: PartnerViewModel, season: Se
         Text(
             stringResource(R.string.partner_missing_body),
             style = LiquidTypography.callout,
-            color = Color.White.copy(alpha = 0.78f),
+            color = Color.White.copy(alpha = 0.82f),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 10.dp, bottom = 24.dp),
         )
-        if (result != PartnerResult.Ok) {
+        if (result != PartnerResult.Ok || nothingToPaste) {
             Text(
                 stringResource(
-                    when (result) {
-                        PartnerResult.BadCode -> R.string.partner_bad_code
-                        PartnerResult.AlreadyPaired -> R.string.partner_taken
+                    when {
+                        nothingToPaste -> R.string.rooms_paste_nothing
+                        result == PartnerResult.BadCode -> R.string.partner_bad_code
+                        result == PartnerResult.AlreadyPaired -> R.string.partner_taken
                         else -> R.string.partner_unreachable
                     }
                 ),
@@ -366,34 +299,21 @@ private fun LinkPhones(partner: Partner, viewModel: PartnerViewModel, season: Se
 
         if (partner.linked) {
             val shown = partner.code.orEmpty()
-            Text(spacedCode(shown), fontSize = 44.sp, style = LiquidTypography.largeTitle, color = Color.White)
+            val link = remember(shown) { TogetherServer.base(context)?.let { TogetherServer.partnerUrl(it, shown) }.orEmpty() }
+            CodeCard(shown, link, stringResource(R.string.partner_share_message, spacedCode(shown), link), Color.White, Color.White.copy(alpha = 0.14f))
             Text(
                 stringResource(R.string.partner_waiting),
                 style = LiquidTypography.subheadline,
-                color = Color.White.copy(alpha = 0.78f),
+                color = Color.White.copy(alpha = 0.82f),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 10.dp, bottom = 22.dp),
+                modifier = Modifier.padding(top = 16.dp, bottom = 18.dp),
             )
-            LiquidButton(
-                text = stringResource(R.string.partner_send_code),
-                tone = ButtonTone.Filled,
-                containerColor = Cream,
-                contentColor = CreamInk,
-                height = 54.dp,
-                onClick = {
-                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.partner_share_message, shown))
-                    context.startActivity(Intent.createChooser(send, null))
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(10.dp))
             LiquidButton(
                 text = stringResource(R.string.partner_cancel_code),
                 enabled = !busy,
                 contentColor = Color.White,
                 containerColor = Color.White.copy(alpha = 0.14f),
-                height = 54.dp,
+                height = 50.dp,
                 onClick = viewModel::unlink,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -410,7 +330,7 @@ private fun LinkPhones(partner: Partner, viewModel: PartnerViewModel, season: Se
                         Modifier.fillMaxWidth().height(54.dp).background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(27.dp)).padding(horizontal = 20.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (name.isEmpty()) Text(stringResource(R.string.partner_your_name), style = LiquidTypography.body, color = Color.White.copy(alpha = 0.6f))
+                        if (name.isEmpty()) Text(stringResource(R.string.partner_your_name), style = LiquidTypography.body, color = Color.White.copy(alpha = 0.7f))
                         inner()
                     }
                 },
@@ -420,13 +340,22 @@ private fun LinkPhones(partner: Partner, viewModel: PartnerViewModel, season: Se
             if (joining) {
                 CodeCells(
                     code = code,
-                    onCode = { code = it },
+                    onCode = { code = it; nothingToPaste = false },
                     error = result == PartnerResult.BadCode,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                 )
+                LiquidButton(
+                    text = stringResource(R.string.together_paste),
+                    icon = Icons.Rounded.ContentPaste,
+                    contentColor = Color.White,
+                    containerColor = Color.White.copy(alpha = 0.14f),
+                    height = 44.dp,
+                    onClick = { pasted(context).let { if (it != null) code = it; nothingToPaste = it == null } },
+                )
+                Spacer(Modifier.height(14.dp))
             }
             LiquidButton(
-                text = stringResource(if (joining) R.string.partner_link else R.string.partner_create),
+                text = stringResource(if (busy) R.string.partner_connecting else if (joining) R.string.partner_link else R.string.partner_create),
                 tone = ButtonTone.Filled,
                 containerColor = Cream,
                 contentColor = CreamInk,

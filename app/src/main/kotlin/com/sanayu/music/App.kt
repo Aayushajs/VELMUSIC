@@ -127,7 +127,7 @@ class App : Application(), SingletonImageLoader.Factory {
         applicationScope.launch(Dispatchers.IO) {
             com.sanayu.music.telemetry.Telemetry.install(this@App)
             com.sanayu.music.partner.PartnerPush.register(this@App, partnerRepository.get())
-            partnerRepository.get().partner.map { it.joined && it.dailyNotes }.distinctUntilChanged()
+            partnerRepository.get().partners.map { all -> all.any { it.joined && it.dailyNotes } }.distinctUntilChanged()
                 .collect { com.sanayu.music.partner.DailyNoteWorker.plan(this@App, on = it) }
         }
 

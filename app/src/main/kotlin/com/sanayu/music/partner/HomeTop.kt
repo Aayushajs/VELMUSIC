@@ -44,6 +44,7 @@ import com.sanayu.music.ui.liquid.home.HomeInset
 import com.sanayu.music.ui.liquid.rememberArtworkTones
 import com.sanayu.music.ui.liquid.statusBarHeight
 import com.sanayu.music.ui.liquid.together.LocalTogether
+import com.sanayu.music.ui.liquid.together.openPartner
 import com.sanayu.music.ui.utils.resize
 import com.sanayu.music.utils.rememberPreference
 import java.time.LocalDate
@@ -60,7 +61,7 @@ internal fun HomeTop(navController: NavController, viewModel: PartnerViewModel =
     val song = connection?.mediaMetadata?.collectAsState()?.value
     val playing = connection?.isPlaying?.collectAsState()?.value == true
     val room = LocalTogether.current?.state?.collectAsState()?.value
-    val together = room?.pair == true && room.isLive && room.listeners > 1
+    val together = room?.isLive == true && room.pairId != null && room.pairId == partner?.id && room.listeners > 1
     val (myName) = rememberPreference(ListenTogetherUsernameKey, "")
     val covered by LocalPageCovered.current
     val today = remember { LocalDate.now() }
@@ -97,7 +98,7 @@ internal fun HomeTop(navController: NavController, viewModel: PartnerViewModel =
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clickable(interactionSource = null, indication = null, onClickLabel = stringResource(R.string.home_our_room)) { navController.navigate("partner") },
+                    .clickable(interactionSource = null, indication = null, onClickLabel = stringResource(R.string.home_our_room)) { navController.openPartner(partner?.id?.ifEmpty { null }) },
             ) {
                 BirdsOnWire(
                     me = Bird(MyBird, Color.White, awake = true),
@@ -123,7 +124,7 @@ internal fun HomeTop(navController: NavController, viewModel: PartnerViewModel =
                     .padding(bottom = 20.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.26f))
-                    .clickable { navController.navigate("partner") }
+                    .clickable { navController.openPartner(partner?.id?.ifEmpty { null }) }
                     .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -140,6 +141,13 @@ internal fun HomeTop(navController: NavController, viewModel: PartnerViewModel =
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
+                )
+                val unread = partner?.unread ?: 0
+                if (unread > 0) Text(
+                    unread.toString(),
+                    style = LiquidTypography.caption1.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
+                    modifier = Modifier.padding(start = 8.dp).background(Color(0xFFD81B4A), CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
                 )
                 Icon(Icons.Rounded.ChevronRight, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
             }

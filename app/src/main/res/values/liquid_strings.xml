@@ -336,6 +336,12 @@
     <string name="chat_emoji_and_stickers">Emoji and stickers</string>
     <string name="chat_send_song">Send a song</string>
     <string name="chat_offline">No connection right now. Try again in a moment.</string>
+    <string name="pair_waiting_for">Waiting for %1$s</string>
+    <string name="pair_in_room">%1$s is in your room now</string>
+    <string name="pair_only_you">Playing only for you</string>
+    <string name="pair_same_moment">The same song for both</string>
+    <string name="pair_invite">Invite</string>
+    <string name="pair_invite_sticker">🎧 Aao, saath sunte hain</string>
     <string name="theme_title">Theme</string>
     <string name="theme_for_everyone">Changes for everyone in the room.</string>
     <string name="theme_for_both">Changes for both of you.</string>

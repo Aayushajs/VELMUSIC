@@ -2,8 +2,6 @@ package com.sanayu.music.partner
 
 import com.sanayu.music.social.PlaybackSnapshot
 import com.sanayu.music.together.TogetherSession
-import com.sanayu.music.together.TogetherTrack
-import com.sanayu.music.together.toMediaMetadata
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,13 +16,13 @@ import javax.inject.Singleton
 
 /**
  * Tells the partner's phone what plays here, once a song has really been listened to for a moment.
- * The server decides whether that makes a sound there. Playing also walks this phone into the couple's
- * room. Nothing is sent from a private session, or while the partner is in the room and hears it anyway.
+ * The server decides whether that makes a sound there. Playing something is never a reason to walk into a
+ * room: what someone plays outside one is theirs. Nothing is sent from a private session, or while the
+ * partner is in the room and hears it anyway.
  */
 @Singleton
 class PartnerPresence @Inject constructor(
     private val repository: PartnerRepository,
-    private val room: CoupleRoom,
     private val together: TogetherSession,
 ) {
     private var scope: CoroutineScope? = null
@@ -42,7 +40,7 @@ class PartnerPresence @Inject constructor(
         scope = newScope
         // Linking, or turning sharing back on, in the middle of a song tells the partner about that song.
         newScope.launch {
-            repository.partner.map { it.joined && it.shareListening }.distinctUntilChanged().collect {
+            repository.partners.map { all -> all.filter { it.joined && it.shareListening }.map { it.id } }.distinctUntilChanged().collect {
                 announcedId = null
                 notifyChanged(privateSession)
             }
@@ -59,14 +57,10 @@ class PartnerPresence @Inject constructor(
     }
 
     fun notifyChanged(private: Boolean) {
+        // Going private in the middle of it is a wish to be alone.
+        if (private && !privateSession && together.state.value.pair) together.leave()
         privateSession = private
         val now = sample?.invoke()
-        when {
-            private -> room.leave()
-            now?.isPlaying != true -> room.paused()
-            now.roomCode == null && TogetherSession.isShareable(now.trackId) -> room.enter(now.asTrack().toMediaMetadata())
-            else -> room.enter()
-        }
         val alone = together.state.value.listeners < 2
         val id = now?.takeIf { !private && it.isPlaying && alone && TogetherSession.isShareable(it.trackId) }?.trackId
         // Seeking or a metadata update in the same song must not start the wait over.
@@ -84,10 +78,6 @@ class PartnerPresence @Inject constructor(
             if (told) announcedId = id
         }
     }
-
-    private fun PlaybackSnapshot.asTrack() = TogetherTrack(
-        id = trackId, title = title.orEmpty(), artist = artist.orEmpty(), durationMs = durationMs ?: 0, album = album, thumbnail = thumbnail,
-    )
 
     private companion object {
         const val SETTLE_MS = 8_000L

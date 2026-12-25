@@ -4,24 +4,25 @@ import com.sanayu.music.models.MediaMetadata
 import com.sanayu.music.together.TogetherSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The linked pair's one listening room. Neither ever types a code for it: a phone walks in when it
- * plays something or opens the couple's page, and from then on both hear, and control, the same song.
+ * The listening room each linked pair has. Neither ever types a code for it. A phone walks in only when
+ * its owner asks to listen together; until then what they play is theirs alone, and playing something
+ * of one's own walks out again.
  */
 @Singleton
 class CoupleRoom @Inject constructor(
@@ -29,71 +30,66 @@ class CoupleRoom @Inject constructor(
     private val together: TogetherSession,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val entering = Mutex()
-    private var idleJob: Job? = null
-    private var pick: MediaMetadata? = null
 
-    /** The couple's page is on screen: stay in the room even when nothing plays. */
-    var pageOpen = false
-        set(value) {
-            field = value
-            if (value) idleJob?.cancel()
-        }
+    /** The pair whose room this phone is on its way into. */
+    private val _entering = MutableStateFlow<String?>(null)
+    val entering: StateFlow<String?> = _entering.asStateFlow()
 
     init {
-        // Unlinking, or choosing to listen alone, ends it on this phone.
+        // Unlinking ends it on this phone.
         scope.launch {
-            repository.partner.map { it.joined && it.together }.distinctUntilChanged().collect { if (!it) leave() }
+            repository.partners.map { all -> all.filter { it.joined }.map { it.id } }.distinctUntilChanged().collect { joined ->
+                val here = together.state.value.pairId
+                if (here != null && here !in joined) together.leave()
+            }
         }
         // Half a minute of the same song, together, is a song heard together.
         scope.launch {
             together.state.map { state ->
-                state.room?.playback?.takeIf { state.pair && state.listeners > 1 && it.playing }?.track
-            }.distinctUntilChangedBy { it?.id }.collectLatest { track ->
-                if (track == null || track.local) return@collectLatest
+                val track = state.room?.playback?.takeIf { state.pair && state.listeners > 1 && it.playing }?.track
+                track?.let { state.pairId to it }
+            }.distinctUntilChangedBy { it?.first to it?.second?.id }.collectLatest { heard ->
+                val (pair, track) = heard ?: return@collectLatest
+                if (pair == null || track.local) return@collectLatest
                 delay(HEARD_MS)
-                repository.heard(PartnerSong(track.id, track.title, track.artist, track.thumbnail.orEmpty()))
+                repository.heard(pair, PartnerSong(track.id, track.title, track.artist, track.thumbnail.orEmpty()))
             }
         }
     }
 
-    /** Walks in, unless already there. [playing] is this phone's own new pick, which both then hear. */
-    fun enter(playing: MediaMetadata? = null) {
-        idleJob?.cancel()
-        // Kept even while already on the way in: the last pick is the one that counts.
-        if (playing != null) pick = playing
-        if (together.state.value.active) return
+    /** Walks into [pair]'s room, out of any other. [pick] then plays for both; without one, what the room is on does. */
+    fun enter(pair: String, pick: MediaMetadata? = null, onFailed: () -> Unit = {}) {
+        val now = together.state.value
+        if (now.pairId == pair && now.isLive) {
+            pick?.let(together::playNow)
+            return
+        }
+        if (_entering.value == pair) return
+        _entering.value = pair
         scope.launch {
-            entering.withLock {
-                val partner = repository.partner.first()
-                if (!partner.joined || !partner.together || together.state.value.active) return@launch
-                val room = repository.room() ?: return@launch
-                together.enter(room.code, room.key)
-                val arrived = withTimeoutOrNull(10_000) { together.state.first { it.isLive || !it.active } } ?: return@launch
-                // The one already inside leads, so a pick made out here has to be handed to the room.
-                val mine = pick
-                pick = null
-                if (mine != null && arrived.isGuest && arrived.room?.playback?.track?.id != mine.id) together.playNow(mine)
+            try {
+                val room = repository.room(pair)
+                if (room == null || _entering.value != pair) {
+                    if (room == null) onFailed()
+                    return@launch
+                }
+                together.enter(pair, room.code, room.key)
+                val arrived = withTimeoutOrNull(ARRIVE_MS) { together.state.first { it.pairId != pair || it.isLive } }
+                if (arrived == null || arrived.pairId != pair) return@launch onFailed()
+                if (pick != null && arrived.room?.playback?.track?.id != pick.id) together.playNow(pick)
+            } finally {
+                if (_entering.value == pair) _entering.value = null
             }
         }
     }
 
-    /** Nothing plays here any more. The room is kept a while, for a pause between two songs. */
-    fun paused() {
-        if (pageOpen || !together.state.value.pair || idleJob?.isActive == true) return
-        idleJob = scope.launch {
-            delay(IDLE_MS)
-            if (!pageOpen) leave()
-        }
-    }
-
-    fun leave() {
-        idleJob?.cancel()
-        if (together.state.value.pair) together.leave()
+    fun leave(pair: String) {
+        if (_entering.value == pair) _entering.value = null
+        if (together.state.value.pairId == pair) together.leave()
     }
 
     private companion object {
         const val HEARD_MS = 30_000L
-        const val IDLE_MS = 5 * 60_000L
+        const val ARRIVE_MS = 12_000L
     }
 }

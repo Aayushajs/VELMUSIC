@@ -1,5 +1,6 @@
 package com.sanayu.music.partner
 
+import androidx.annotation.StringRes
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -90,9 +91,28 @@ internal suspend fun shrinkPhoto(context: Context, uri: Uri): ByteArray? = withC
     }.getOrNull()
 }
 
+/** A sticker or GIF the keyboard put in, as it is; one too big to send that way goes as a picture. */
+internal suspend fun readSticker(context: Context, uri: Uri): ByteArray? {
+    val bytes = withContext(Dispatchers.IO) {
+        runCatching { context.contentResolver.openInputStream(uri)?.use { it.readNBytesCompat(MaxBytes + 1) } }.getOrNull()
+    }
+    return bytes?.takeIf { it.size in 1..MaxBytes } ?: shrinkPhoto(context, uri)
+}
+
+private fun java.io.InputStream.readNBytesCompat(most: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val part = ByteArray(16 * 1024)
+    while (out.size() < most) {
+        val read = read(part, 0, minOf(part.size, most - out.size()))
+        if (read < 0) break
+        out.write(part, 0, read)
+    }
+    return out.toByteArray()
+}
+
 /** One of the pair's pictures. It opens only with the pair's own credential. */
 @Composable
-internal fun PairPhoto(source: PhotoSource?, id: Long, modifier: Modifier, scale: ContentScale = ContentScale.Crop) {
+internal fun PairPhoto(source: PhotoSource?, id: Long, modifier: Modifier, scale: ContentScale = ContentScale.Crop, ground: Color = Color.White.copy(alpha = 0.10f), @StringRes label: Int = R.string.partner_photo) {
     val context = LocalContext.current
     val request = remember(source, id) {
         source?.let {
@@ -102,12 +122,12 @@ internal fun PairPhoto(source: PhotoSource?, id: Long, modifier: Modifier, scale
                 .build()
         }
     }
-    AsyncImage(request, stringResource(R.string.partner_photo), modifier.background(Color.White.copy(alpha = 0.10f)), contentScale = scale)
+    AsyncImage(request, stringResource(label), modifier.background(ground), contentScale = scale)
 }
 
 @Composable
-internal fun rememberPhotoSource(viewModel: PartnerViewModel): PhotoSource? =
-    produceState<PhotoSource?>(null) { value = viewModel.photoSource() }.value
+internal fun rememberPhotoSource(viewModel: PartnerViewModel, pair: String): PhotoSource? =
+    produceState<PhotoSource?>(null, pair) { value = viewModel.photoSource(pair) }.value
 
 @Composable
 internal fun FullPhoto(source: PhotoSource?, id: Long, onClose: () -> Unit) {
@@ -118,15 +138,15 @@ internal fun FullPhoto(source: PhotoSource?, id: Long, onClose: () -> Unit) {
     }
 }
 
-/** Every photo the two have sent each other. */
+/** Every photo the two of [pair] have sent each other. */
 @Composable
-fun PartnerAlbumScreen(navController: NavController, viewModel: PartnerViewModel = hiltViewModel()) {
+fun PartnerAlbumScreen(navController: NavController, pair: String, viewModel: PartnerViewModel = hiltViewModel()) {
     val colors = Liquid.colors
     val context = LocalContext.current
-    val source = rememberPhotoSource(viewModel)
+    val source = rememberPhotoSource(viewModel, pair)
     // Null while loading; a failure is told apart from an album with nothing in it.
     val album by produceState<Result<List<AlbumPhoto>>?>(null) {
-        value = viewModel.album()?.let { Result.success(it) } ?: Result.failure(IllegalStateException())
+        value = viewModel.album(pair)?.let { Result.success(it) } ?: Result.failure(IllegalStateException())
     }
     var shown by remember { mutableStateOf<Long?>(null) }
     shown?.let { FullPhoto(source, it) { shown = null } }

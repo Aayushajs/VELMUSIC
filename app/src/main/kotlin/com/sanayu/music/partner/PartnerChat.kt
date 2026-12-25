@@ -1,6 +1,8 @@
 package com.sanayu.music.partner
 
 import android.content.Context
+import com.sanayu.music.R
+import com.sanayu.music.together.ChatMemory
 import com.sanayu.music.together.TogetherJson
 import com.sanayu.music.together.TogetherServer
 import com.sanayu.music.together.TogetherSocket
@@ -18,7 +20,9 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import okhttp3.Request
 import okhttp3.Response
@@ -28,6 +32,9 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.min
+
+@Serializable
+data class Reaction(val emoji: String, val mine: Boolean = false)
 
 /** The message another one answers, as much of it as a bubble shows. */
 @Serializable
@@ -48,6 +55,7 @@ data class ChatMessage(
     /** A recording kept on the server, and how long it is in milliseconds. */
     val voice: Long? = null,
     val length: Long? = null,
+    val reactions: List<Reaction> = emptyList(),
 ) {
     /** Written here and not yet answered by the server. */
     val pending: Boolean get() = id == 0L
@@ -60,16 +68,46 @@ data class ChatMessage(
         const val KIND_HEART = "heart"
         const val KIND_PHOTO = "photo"
         const val KIND_VOICE = "voice"
+        const val KIND_STICKER = "sticker"
+        const val KIND_DELETED = "deleted"
     }
+}
+
+/** The message in one line, for a notification or the list of rooms. */
+internal fun ChatMessage.summary(context: Context): String = summaryOf(context, kind, text.ifEmpty { song?.title.orEmpty() })
+
+internal fun summaryOf(context: Context, kind: String?, text: String): String = when (kind) {
+    ChatMessage.KIND_HEART -> context.getString(R.string.partner_push_heart)
+    ChatMessage.KIND_VOICE -> context.getString(R.string.partner_push_voice)
+    ChatMessage.KIND_PHOTO -> context.getString(R.string.partner_push_photo)
+    ChatMessage.KIND_SONG -> context.getString(R.string.partner_push_song, text)
+    ChatMessage.KIND_STICKER -> text.ifEmpty { context.getString(R.string.chat_sticker) }
+    ChatMessage.KIND_DELETED -> context.getString(R.string.chat_deleted)
+    "reaction" -> context.getString(R.string.chat_reacted, text)
+    else -> Gesture.of(kind)?.let { context.getString(it.label) + " " + it.emoji } ?: text
 }
 
 /** How things stand after a quarrel: what was said last, and by whom. */
 @Serializable
 data class Mood(val kind: String, val mine: Boolean = false, val at: Long = 0)
 
-/** Two ISO days and the name the two gave their room; any may be unset. */
-@Serializable
-data class SharedDates(val since: String? = null, val meet: String? = null, val room: String? = null)
+/** What the two share about their room: two ISO days, its name, its colours and its weather. Any may be unset. */
+internal data class SharedDates(
+    val since: String? = null,
+    val meet: String? = null,
+    val room: String? = null,
+    val theme: String? = null,
+    val weather: String? = null,
+    /** Whether the server knows of looks at all. */
+    val looks: Boolean = false,
+) {
+    companion object {
+        fun of(json: JsonObject): SharedDates {
+            fun field(key: String) = (json[key] as? JsonPrimitive)?.contentOrNull
+            return SharedDates(field("since"), field("meet"), field("room"), field("theme"), field("weather"), looks = "theme" in json || "weather" in json)
+        }
+    }
+}
 
 @Serializable
 data class OurSong(val id: String, val title: String, val artist: String = "", val thumbnail: String = "", val times: Int = 0) {
@@ -89,12 +127,15 @@ private data class Frame(
     val song: PartnerSong? = null,
     val message: ChatMessage? = null,
     val messages: List<ChatMessage> = emptyList(),
-    val dates: SharedDates? = null,
+    val dates: JsonObject? = null,
     val mood: Mood? = null,
     val ourSong: OurSong? = null,
+    val key: String? = null,
 )
 
 data class ChatState(
+    /** Whose conversation this is; empty before one is open. */
+    val pair: String = "",
     val connected: Boolean = false,
     val name: String? = null,
     val online: Boolean = false,
@@ -118,11 +159,15 @@ internal fun merge(known: List<ChatMessage>, news: List<ChatMessage>): List<Chat
     return saved.sortedBy { it.id } + pending
 }
 
-/** The two phones' conversation, connected while its page is on screen. */
+/**
+ * One pair's conversation, connected while its page is on screen. Someone linked with several people
+ * has a conversation with each; [open] says which one this is about.
+ */
 @Singleton
 class PartnerChat @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: PartnerRepository,
+    private val memory: ChatMemory,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val http by lazy { TogetherSocket.httpClient() }
@@ -130,24 +175,38 @@ class PartnerChat @Inject constructor(
     val state: StateFlow<ChatState> = _state.asStateFlow()
 
     private var socket: WebSocket? = null
-    private var pair: String? = null
     private var wanted = false
     private var attempts = 0
     private var job: Job? = null
     private var typingJob: Job? = null
+    private var retryJob: Job? = null
     private var typingSentAt = 0L
     private var loadingOlder = false
 
-    fun open() {
+    private var reader: Any? = null
+
+    /** [by] is the page that shows it; only it can close the conversation again. */
+    fun open(pair: String, by: Any) {
+        if (pair.isEmpty()) return
+        reader = by
+        if (_state.value.pair != pair) {
+            close()
+            _state.value = ChatState(pair = pair)
+        }
         wanted = true
         attempts = 0
         connect()
     }
 
-    fun close() {
+    fun close(by: Any) {
+        if (reader === by) close()
+    }
+
+    private fun close() {
         wanted = false
         job?.cancel()
         typingJob?.cancel()
+        retryJob?.cancel()
         socket?.close(1000, null)
         socket = null
         _state.update { it.copy(connected = false, online = false, typing = false) }
@@ -166,12 +225,64 @@ class PartnerChat @Inject constructor(
     /** Takes back one's own sorry, or time apart, without waiting for the other. */
     fun okayNow() = send("okay") {}
 
-    /** [photo] is already on the server ([PartnerRepository.savePhoto]). */
-    fun sendPhoto(photo: Long, caption: String) =
-        add(ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_PHOTO, photo = photo, text = caption, at = System.currentTimeMillis()))
+    /** One of the app's own stickers: an emoji and a few words, drawn by the phone that shows it. */
+    fun sticker(text: String, reply: Quote? = null) =
+        add(ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_STICKER, text = text, at = System.currentTimeMillis(), reply = reply))
 
-    fun sendVoice(voice: Long, lengthMs: Long) =
+    /** [emoji] null takes one's own reaction back. */
+    fun react(message: ChatMessage, emoji: String?) {
+        if (message.pending) return
+        val sent = send("react") { put("id", message.id); put("emoji", emoji) }
+        if (sent) change(message.key) { it.copy(reactions = it.reactions.filterNot { r -> r.mine } + listOfNotNull(emoji?.let { e -> Reaction(e, mine = true) })) }
+    }
+
+    /** Off both phones. False when there is no connection to say so over. */
+    fun delete(message: ChatMessage): Boolean {
+        if (message.pending) {
+            _state.update { it.copy(messages = it.messages.filterNot { m -> m.key == message.key }) }
+            keepPending()
+            return true
+        }
+        return send("delete") { put("id", message.id) }
+    }
+
+    /** Off this phone only. */
+    fun hide(message: ChatMessage) {
+        val pair = _state.value.pair
+        scope.launch { memory.hide(pair, message.key) }
+    }
+
+    /** The room's colours and weather, for both. */
+    fun setLook(theme: String?, weather: String?) {
+        val pair = _state.value.pair
+        scope.launch { repository.keepLook(pair, theme, weather) }
+        send("dates") { put("theme", theme); put("weather", weather) }
+    }
+
+    private fun change(key: String, how: (ChatMessage) -> ChatMessage) =
+        _state.update { it.copy(messages = it.messages.map { m -> if (m.key == key) how(m) else m }) }
+
+    /** [photo] is already on the server ([PartnerRepository.savePhoto]), under [pair]. */
+    fun sendPhoto(pair: String, photo: Long, sticker: Boolean = false) {
+        if (pair != _state.value.pair) return
+        add(ChatMessage(key = newKey(), mine = true, kind = if (sticker) ChatMessage.KIND_STICKER else ChatMessage.KIND_PHOTO, photo = photo, at = System.currentTimeMillis()))
+    }
+
+    /** Puts a picture and a song into [pair]'s conversation, open or not; they go out when it next is. */
+    suspend fun leave(pair: String, photo: Long?, song: PartnerSong?) {
+        val now = System.currentTimeMillis()
+        val messages = listOfNotNull(
+            photo?.let { ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_PHOTO, photo = it, at = now) },
+            song?.let { ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_SONG, song = it, at = now) },
+        )
+        if (_state.value.pair == pair) messages.forEach(::add)
+        else memory.keepPending(pair, ChatMessage.serializer(), memory.pending(pair, ChatMessage.serializer()) + messages)
+    }
+
+    fun sendVoice(pair: String, voice: Long, lengthMs: Long) {
+        if (pair != _state.value.pair) return
         add(ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_VOICE, voice = voice, length = lengthMs, at = System.currentTimeMillis()))
+    }
 
     fun setDate(key: String, day: String?) {
         send("dates") { put(key, day) }
@@ -201,7 +312,27 @@ class PartnerChat @Inject constructor(
 
     private fun add(message: ChatMessage) {
         _state.update { it.copy(messages = merge(it.messages, listOf(message))) }
-        post(message)
+        keepPending()
+        if (!post(message)) return
+        // Answered in a moment, or the connection is dead without having said so.
+        val key = message.key
+        scope.launch {
+            delay(ANSWER_MS)
+            if (wanted && _state.value.connected && _state.value.messages.any { it.key == key && it.pending }) socket?.cancel()
+        }
+    }
+
+    private fun keepPending() {
+        val now = _state.value
+        scope.launch { memory.keepPending(now.pair, ChatMessage.serializer(), now.messages.filter { it.pending }) }
+    }
+
+    private fun postPending() = _state.value.messages.filter { it.pending }.forEach { post(it) }
+
+    private suspend fun keepLast() {
+        val now = _state.value
+        val last = now.messages.lastOrNull { !it.pending } ?: return
+        repository.keepLast(now.pair, last.summary(context), last.mine, last.at, unread = false)
     }
 
     private fun post(message: ChatMessage) = send("send") {
@@ -223,12 +354,14 @@ class PartnerChat @Inject constructor(
     private fun connect() {
         job?.cancel()
         job = scope.launch {
-            val credential = repository.credential() ?: return@launch
+            val pair = _state.value.pair
+            val credential = repository.credential(pair) ?: return@launch
             val base = TogetherServer.base(context) ?: return@launch
-            if (pair != credential) {
-                // Another partner, another conversation.
-                pair = credential
-                _state.value = ChatState()
+            val unsent = memory.pending(pair, ChatMessage.serializer())
+            if (unsent.isNotEmpty()) _state.update { state ->
+                // One that got through before the app closed isn't written a second time.
+                val known = state.messages.mapTo(HashSet()) { it.key }
+                state.copy(messages = merge(state.messages, unsent.filterNot { it.key in known }))
             }
             val request = Request.Builder()
                 .url("$base/v1/pairs/socket")
@@ -267,7 +400,7 @@ class PartnerChat @Inject constructor(
         socket = null
         loadingOlder = false
         _state.update { it.copy(connected = false, online = false, typing = false) }
-        if (unlinked) return repository.refresh()
+        if (unlinked) return repository.refresh(_state.value.pair)
         if (!wanted) return
         val wait = min(20_000L, 700L shl min(attempts++, 5))
         job?.cancel()
@@ -295,20 +428,29 @@ class PartnerChat @Inject constructor(
                         ourSong = frame.ourSong,
                     )
                 }
-                frame.dates?.let { repository.keepDates(it) }
+                frame.dates?.let { repository.keepDates(_state.value.pair, SharedDates.of(it)) }
+                keepPending()
+                keepLast()
                 // What was written while away, or never answered. The key keeps it from arriving twice.
-                _state.value.messages.filter { it.pending }.forEach { post(it) }
+                postPending()
                 repository.myName()?.takeIf { it != frame.you }?.let { name -> send("name") { put("name", name) } }
             }
             "message" -> frame.message?.let { message ->
                 _state.update { it.copy(messages = merge(it.messages, listOf(message)), typing = it.typing && message.mine) }
+                if (message.mine) keepPending()
+                keepLast()
+            }
+            // Too many at once: the rest goes when the server will take it.
+            "slow_down" -> if (retryJob?.isActive != true) retryJob = scope.launch {
+                delay(RETRY_MS)
+                postPending()
             }
             "history" -> {
                 loadingOlder = false
                 _state.update { it.copy(messages = merge(it.messages, frame.messages), hasOlder = frame.messages.size >= PAGE) }
             }
             "mood" -> _state.update { it.copy(mood = frame.mood) }
-            "dates" -> frame.dates?.let { repository.keepDates(it) }
+            "dates" -> frame.dates?.let { repository.keepDates(_state.value.pair, SharedDates.of(it)) }
             "typing" -> {
                 _state.update { it.copy(typing = true) }
                 typingJob?.cancel()
@@ -322,7 +464,7 @@ class PartnerChat @Inject constructor(
             "playing" -> _state.update { it.copy(playing = frame.song) }
             "name" -> frame.name?.let { name ->
                 _state.update { it.copy(name = name) }
-                repository.refresh()
+                repository.refresh(_state.value.pair)
             }
         }
     }
@@ -333,5 +475,7 @@ class PartnerChat @Inject constructor(
         const val PAGE = 50
         const val TYPING_EVERY_MS = 2_500L
         const val CLOSE_UNLINKED = 4410
+        const val ANSWER_MS = 12_000L
+        const val RETRY_MS = 4_000L
     }
 }
