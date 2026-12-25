@@ -115,9 +115,13 @@ internal fun SongRingtoneSheet(
         runCatching {
             val file = AudioExporter.prepareRingtoneSource(context, request)
             val seconds = withContext(Dispatchers.IO) {
-                MediaMetadataRetriever().use { retriever ->
+                // Not `use`: a retriever can only be closed that way from Android 10.
+                val retriever = MediaMetadataRetriever()
+                try {
                     retriever.setDataSource(file.absolutePath)
                     retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toFloat()?.div(1000f) ?: 0f
+                } finally {
+                    retriever.release()
                 }
             }
             file to seconds

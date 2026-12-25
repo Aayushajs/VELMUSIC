@@ -180,7 +180,7 @@ class AudioOutputMonitor(context: Context) {
      */
     private fun activeRoutes(routes: List<AudioRoute>, preferred: Int?, mediaRouter: MediaRouter?): Set<Int> {
         val known = routes.map { it.id }.toSet()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val playing = runCatching {
                 audioManager.activePlaybackConfigurations
                     .filter { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA }
