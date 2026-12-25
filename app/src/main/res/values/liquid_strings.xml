@@ -406,4 +406,16 @@
     <string name="player_loading">Loading</string>
     <string name="player_slow">Slow internet, still loading…</string>
     <string name="player_offline">No internet. It plays when you\'re back online.</string>
+    <string name="studio_tab_song">Song</string>
+    <string name="studio_add_song">Add a song</string>
+    <string name="studio_other_song">Choose another song</string>
+    <string name="studio_remove_song">Remove the song</string>
+    <string name="studio_song_hint">The song shows on the picture. Drag it anywhere. Its link goes along to WhatsApp.</string>
+    <string name="studio_pick_song_hint">Pick one to put on your picture.</string>
+    <string name="share_in_app">Sanayu chat</string>
+    <string name="share_in_app_title">Send in Sanayu</string>
+    <string name="share_in_app_empty">You have no chats yet. Start a room or link with someone first.</string>
+    <string name="share_in_app_picture">Gets the picture</string>
+    <string name="share_in_app_words">Gets the words and the song</string>
+    <string name="share_in_app_failed">The picture couldn\'t be sent. Check your internet and try again.</string>
 </resources>

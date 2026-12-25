@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -53,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -161,12 +166,20 @@ internal data class StudioContent(
     val zoom: Float = 1f,
     /** How far the photo is off centre, as a part of its frame. */
     val pan: Offset = Offset.Zero,
+    val song: StudioSong? = null,
+    /** How far the song was dragged from where the design puts it. */
+    val songMoved: Offset = Offset.Zero,
 )
+
+/** The song a page goes with, as it is written on it. */
+internal data class StudioSong(val title: String, val artist: String, val cover: ImageBitmap?)
 
 /** What a finger on the page does. Without it the page is a picture of itself. */
 internal class StudioTouch(
     val moveWords: (Offset) -> Unit,
     val tapWords: () -> Unit,
+    val moveSong: (Offset) -> Unit,
+    val tapSong: () -> Unit,
     val tapPhoto: () -> Unit,
     /** The pan as a part of the frame, and the change in zoom. */
     val movePhoto: (Offset, Float) -> Unit,
@@ -185,6 +198,7 @@ internal fun StudioCard(design: StudioDesign, shape: StudioShape, content: Studi
             else -> Canvas(Modifier.fillMaxSize()) { design.scene?.invoke(this) }
         }
         Words(design, shape, content, touch)
+        SongTag(design, shape, content, touch)
         Foot(design, content, shape)
     }
 }
@@ -234,6 +248,49 @@ private fun BoxScope.Words(design: StudioDesign, shape: StudioShape, content: St
             )
             .width(design.wordsWidth),
     )
+}
+
+/** Where a design leaves room for a song, as a part of the page's height. */
+private val StudioDesign.songAt: Float get() = when (this) {
+    StudioDesign.Photo -> 0.10f
+    StudioDesign.Film -> 0.69f
+    StudioDesign.Postcard -> 0.56f
+    StudioDesign.Paper -> 0.68f
+    else -> 0.73f
+}
+
+@Composable
+private fun BoxScope.SongTag(design: StudioDesign, shape: StudioShape, content: StudioContent, touch: StudioTouch?) {
+    val song = content.song ?: return
+    val hands by rememberUpdatedState(touch)
+    val fromMiddle = shape.height * (design.songAt - 0.5f)
+    Row(
+        Modifier
+            .align(Alignment.Center)
+            .offset { IntOffset(content.songMoved.x.dp.roundToPx(), (fromMiddle + content.songMoved.y.dp).roundToPx()) }
+            .then(
+                if (touch == null) Modifier else Modifier
+                    .pointerInput(Unit) { detectTapGestures { hands?.tapSong?.invoke() } }
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            hands?.moveSong?.invoke(Offset(drag.x.toDp().value, drag.y.toDp().value))
+                        }
+                    },
+            )
+            .background(Color(0xD11A1418), RoundedCornerShape(16.dp))
+            .padding(start = 7.dp, top = 7.dp, bottom = 7.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFD81B4A)), contentAlignment = Alignment.Center) {
+            if (song.cover != null) Image(song.cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else Text("♪", style = LiquidTypography.title3, color = Color.White)
+        }
+        Column(Modifier.padding(start = 10.dp).widthIn(max = 190.dp)) {
+            Text(song.title, style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (song.artist.isNotBlank()) Text(song.artist, style = LiquidTypography.caption1, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 /** Who it is from, and a small mark of where it was made. */

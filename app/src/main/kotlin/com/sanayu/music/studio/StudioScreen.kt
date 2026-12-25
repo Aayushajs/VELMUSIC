@@ -40,7 +40,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
@@ -89,6 +91,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.sanayu.music.R
 import com.sanayu.music.reels.ReelsChip
@@ -100,9 +103,21 @@ import com.sanayu.music.ui.liquid.LiquidSegmentedControl
 import com.sanayu.music.ui.liquid.LiquidTypography
 import com.sanayu.music.ui.liquid.PageMargin
 import com.sanayu.music.ui.liquid.share.CardPlace
+import com.sanayu.music.ui.liquid.share.InAppShareSheet
+import com.sanayu.music.ui.liquid.share.InAppShareViewModel
+import com.sanayu.music.ui.liquid.share.readCover
 import com.sanayu.music.ui.liquid.share.readPhoto
 import com.sanayu.music.ui.liquid.share.saveCard
 import com.sanayu.music.ui.liquid.share.sendCard
+import com.sanayu.music.ui.liquid.share.songLink
+import com.sanayu.music.ui.liquid.together.LocalTogether
+import com.sanayu.music.ui.liquid.together.TogetherAddSongs
+import com.sanayu.music.ui.component.LocalMenuState
+import com.sanayu.music.together.TogetherJson
+import com.sanayu.music.together.TogetherTrack
+import com.sanayu.music.together.toMediaMetadata
+import com.sanayu.music.together.toTogetherTrack
+import com.sanayu.music.ui.utils.resize
 import com.sanayu.music.utils.rememberPreference
 import com.sanayu.music.utils.reportException
 import kotlinx.coroutines.CancellationException
@@ -118,12 +133,13 @@ private val StudioSignKey = stringPreferencesKey("studioSign")
 private val StudioLanguageKey = stringPreferencesKey("studioLanguage")
 
 private enum class Panel(@param:StringRes val label: Int) {
-    Design(R.string.studio_tab_design), Words(R.string.studio_tab_words), Style(R.string.studio_tab_style), Photo(R.string.studio_tab_photo)
+    Design(R.string.studio_tab_design), Words(R.string.studio_tab_words), Style(R.string.studio_tab_style), Photo(R.string.studio_tab_photo),
+    Song(R.string.studio_tab_song)
 }
 
 /** Makes a picture to post: a wish, a thought, a couplet or a trip. Anyone can, with or without a partner. */
 @Composable
-fun StudioScreen(navController: NavController) {
+fun StudioScreen(navController: NavController, inApp: InAppShareViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -154,6 +170,31 @@ fun StudioScreen(navController: NavController) {
     var panX by rememberSaveable { mutableFloatStateOf(0f) }
     var panY by rememberSaveable { mutableFloatStateOf(0f) }
     var working by remember { mutableStateOf(false) }
+    val session = LocalTogether.current
+    val sheet = LocalMenuState.current
+    // Kept as the little that is needed to name and play it again.
+    var songJson by rememberSaveable { mutableStateOf<String?>(null) }
+    val song = remember(songJson) { songJson?.let { TogetherJson.decodeFromString(TogetherTrack.serializer(), it).toMediaMetadata() } }
+    var songX by rememberSaveable { mutableFloatStateOf(0f) }
+    var songY by rememberSaveable { mutableFloatStateOf(0f) }
+    var cover by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(song?.thumbnailUrl) {
+        cover = null
+        cover = song?.thumbnailUrl?.let { readCover(context, it.resize(300, 300)) }
+    }
+    fun askForSong() {
+        focus.clearFocus()
+        if (session != null) sheet.show {
+            TogetherAddSongs(
+                session = session,
+                onDismiss = sheet::dismiss,
+                sendInChat = { songJson = TogetherJson.encodeToString(TogetherTrack.serializer(), it.toTogetherTrack()) },
+                startWithChat = true,
+                onlyChat = true,
+                chatHint = R.string.studio_pick_song_hint,
+            )
+        }
+    }
 
     var book by remember { mutableStateOf<LineBook>(emptyMap()) }
     var lines by remember { mutableStateOf(emptyList<String>()) }
@@ -170,7 +211,7 @@ fun StudioScreen(navController: NavController) {
     fun pick(next: StudioDesign) {
         design = next
         // The words go back to where this design wants them, in its own colour.
-        movedX = 0f; movedY = 0f; ink = -1; font = null; scale = 1f
+        movedX = 0f; movedY = 0f; songX = 0f; songY = 0f; ink = -1; font = null; scale = 1f
     }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -203,6 +244,7 @@ fun StudioScreen(navController: NavController) {
 
     val content = StudioContent(
         words, sign, font, StudioInks.getOrNull(ink), scale, Offset(movedX, movedY), photo, look, zoom, Offset(panX, panY),
+        song?.let { StudioSong(it.title, it.artists.joinToString { a -> a.name }, cover) }, Offset(songX, songY),
     )
     val touch = remember {
         StudioTouch(
@@ -211,6 +253,11 @@ fun StudioScreen(navController: NavController) {
                 movedY = (movedY + by.y).coerceIn(-shape.height.value * 0.45f, shape.height.value * 0.45f)
             },
             tapWords = { panel = Panel.Words },
+            moveSong = { by ->
+                songX = (songX + by.x).coerceIn(-150f, 150f)
+                songY = (songY + by.y).coerceIn(-shape.height.value * 0.7f, shape.height.value * 0.7f)
+            },
+            tapSong = { panel = Panel.Song },
             tapPhoto = { askForPhoto() },
             movePhoto = { by, times ->
                 zoom = (zoom * times).coerceIn(1f, 5f)
@@ -227,11 +274,12 @@ fun StudioScreen(navController: NavController) {
             Text(stringResource(R.string.studio_title), style = LiquidTypography.headline, color = colors.label, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
             LiquidSegmentedControl(
                 StudioShape.entries.map { stringResource(it.label) }, shape.ordinal,
-                { shape = StudioShape.entries[it]; movedX = 0f; movedY = 0f }, Modifier.width(132.dp),
+                { shape = StudioShape.entries[it]; movedX = 0f; movedY = 0f; songX = 0f; songY = 0f }, Modifier.width(132.dp),
             )
         }
+        val along = song?.let { "♪ ${it.title} · ${it.artists.joinToString { a -> a.name }}\n${songLink(it.id)}" }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-            val fit = with(LocalDensity.current) { minOf(maxWidth.toPx() * 0.88f / PageWidthPx, maxHeight.toPx() / pageHeightPx) }
+            val fit = with(LocalDensity.current) { minOf((maxWidth - 128.dp).toPx() / PageWidthPx, maxHeight.toPx() / pageHeightPx) }
             Page(fit, pageHeightPx, Modifier.clip(RoundedCornerShape(18.dp))) {
                 StudioCard(
                     design, shape, content,
@@ -248,6 +296,15 @@ fun StudioScreen(navController: NavController) {
                     stringResource(R.string.studio_add_photo), onClick = ::askForPhoto, icon = Icons.Rounded.Add, height = 42.dp,
                     tone = ButtonTone.Filled, containerColor = Color.White, contentColor = Color(0xFF231A1E),
                 )
+            }
+            Column(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                RoundAction(Icons.Rounded.Download, R.string.studio_save, !working) {
+                    make { file ->
+                        if (keepInGallery(context, file)) Toast.makeText(context, R.string.studio_saved, Toast.LENGTH_SHORT).show()
+                        else sendCard(context, file, null, CardPlace.Anywhere)
+                    }
+                }
+                RoundAction(Icons.Rounded.Share, R.string.card_more, !working) { make { sendCard(context, it, along, CardPlace.Anywhere) } }
             }
         }
         LiquidSegmentedControl(
@@ -299,18 +356,25 @@ fun StudioScreen(navController: NavController) {
                     }
                     Text(stringResource(R.string.studio_photo_hint), style = LiquidTypography.footnote, color = colors.secondaryLabel, modifier = Modifier.padding(horizontal = PageMargin))
                 }
+                Panel.Song -> {
+                    LiquidButton(
+                        stringResource(if (song == null) R.string.studio_add_song else R.string.studio_other_song), onClick = ::askForSong,
+                        icon = Icons.Rounded.MusicNote, height = 42.dp, modifier = Modifier.padding(horizontal = PageMargin).fillMaxWidth(),
+                    )
+                    if (song != null) LiquidButton(
+                        stringResource(R.string.studio_remove_song), onClick = { songJson = null },
+                        icon = Icons.Rounded.Close, height = 42.dp, modifier = Modifier.padding(horizontal = PageMargin).fillMaxWidth(),
+                    )
+                    Text(stringResource(R.string.studio_song_hint), style = LiquidTypography.footnote, color = colors.secondaryLabel, modifier = Modifier.padding(horizontal = PageMargin))
+                }
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 10.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SendButton(R.string.card_whatsapp, Color(0xFF1FA855), !working) { make { sendCard(context, it, null, CardPlace.WhatsApp) } }
-            SendButton(R.string.card_instagram, Color(0xFFC13584), !working) { make { sendCard(context, it, null, CardPlace.Instagram) } }
-            RoundAction(Icons.Rounded.Download, R.string.studio_save, !working) {
-                make { file ->
-                    if (keepInGallery(context, file)) Toast.makeText(context, R.string.studio_saved, Toast.LENGTH_SHORT).show()
-                    else sendCard(context, file, null, CardPlace.Anywhere)
-                }
+            SendButton(R.string.card_whatsapp, Color(0xFF1FA855), !working) { make { sendCard(context, it, along, CardPlace.WhatsApp) } }
+            SendButton(R.string.card_instagram, Color(0xFFC13584), !working) { make { sendCard(context, it, along, CardPlace.Instagram) } }
+            SendButton(R.string.share_in_app, Color(0xFFD81B4A), !working) {
+                make { file -> sheet.show { InAppShareSheet(inApp, navController, file, words, song, sheet::dismiss) } }
             }
-            RoundAction(Icons.Rounded.Share, R.string.card_more, !working) { make { sendCard(context, it, null, CardPlace.Anywhere) } }
         }
     }
 }
@@ -416,7 +480,7 @@ private fun RowScope.SendButton(@StringRes label: Int, color: Color, enabled: Bo
         Modifier.weight(1f).height(48.dp).clip(CircleShape).background(color).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(stringResource(label), style = LiquidTypography.headline, color = Color.White, maxLines = 1)
+        Text(stringResource(label), style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1)
     }
 }
 

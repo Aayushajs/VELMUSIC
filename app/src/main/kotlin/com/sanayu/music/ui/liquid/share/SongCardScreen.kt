@@ -67,7 +67,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
+import com.sanayu.music.ui.component.LocalMenuState
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -111,7 +113,7 @@ object SongCardRequest {
 
 /** Makes a full-screen picture of a song, to put on a WhatsApp status or send anywhere. */
 @Composable
-fun SongCardScreen(navController: NavController) {
+fun SongCardScreen(navController: NavController, inApp: InAppShareViewModel = hiltViewModel()) {
     val song = remember { SongCardRequest.song }
     if (song == null) {
         // Restored after the process ended: there is no song to make a card of any more.
@@ -132,8 +134,7 @@ fun SongCardScreen(navController: NavController) {
     val page = rememberGraphicsLayer()
 
     LaunchedEffect(song.thumbnailUrl) {
-        val request = ImageRequest.Builder(context).data(song.thumbnailUrl?.resize(1000, 1000)).allowHardware(false).build()
-        cover = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
+        cover = song.thumbnailUrl?.let { readCover(context, it.resize(1000, 1000)) }
     }
     LaunchedEffect(photoUri) { photo = photoUri?.let { readPhoto(context, it) } }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -143,13 +144,16 @@ fun SongCardScreen(navController: NavController) {
         }
     }
 
-    fun share(place: CardPlace) {
+    val sheet = LocalMenuState.current
+    /** [place] null keeps it in the app. */
+    fun share(place: CardPlace?) {
         if (working) return
         working = true
         scope.launch {
             try {
                 val file = saveCard(context, page.toImageBitmap())
-                sendCard(context, file, "${song.title} · ${song.artists.joinToString { it.name }}\n${songLink(song.id)}", place)
+                if (place == null) sheet.show { InAppShareSheet(inApp, navController, file, words, song, sheet::dismiss) }
+                else sendCard(context, file, "${song.title} · ${song.artists.joinToString { it.name }}\n${songLink(song.id)}", place)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -242,9 +246,18 @@ fun SongCardScreen(navController: NavController) {
             LiquidButton(text = stringResource(R.string.card_add_photo), onClick = {
                 pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }, modifier = Modifier.weight(1f))
+            LiquidButton(text = stringResource(R.string.share_in_app), enabled = !working, onClick = { share(null) }, modifier = Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(bottom = 12.dp)) {
             LiquidButton(text = stringResource(R.string.card_more), enabled = !working, onClick = { share(CardPlace.Anywhere) }, modifier = Modifier.weight(1f))
         }
     }
+}
+
+/** A cover as a picture that can be drawn into another one. */
+internal suspend fun readCover(context: Context, url: String): ImageBitmap? {
+    val request = ImageRequest.Builder(context).data(url).allowHardware(false).build()
+    return (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
 }
 
 /** No larger than a card needs: a camera's full picture would be hundreds of megabytes in memory. */
