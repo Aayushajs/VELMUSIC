@@ -151,12 +151,11 @@ Rules:
 
 ## Storage: what is large on purpose
 
-Two dependencies dominate installed size. Both are load-bearing — check with
-someone before touching either.
+One dependency dominates installed size. It is load-bearing — check with
+someone before touching it.
 
 | What | Size (arm64 APK) | Why it is there |
 |---|---|---|
-| `com/atilika/kuromoji/ipadic/*.bin` | ~33 MB uncompressed | The IPADIC dictionary for Kuromoji, which is what makes Japanese romanisation (`LyricsUtils.romanizeJapanese`) possible. It is a dictionary, so R8 cannot shrink it, and there is no smaller IPADIC. Removing it removes Japanese romanised lyrics. |
 | `lib/*/libav*.so`, `libffmpegkit*.so` | ~17 MB | FFmpegKit, used by `AudioExportService`. Already the `ffmpeg-kit-audio` variant, which is the smallest published build that still covers the audio codecs export needs. |
 
 Runtime caches are user-controlled in Settings → Storage: song cache defaults to

@@ -584,7 +584,7 @@
     <string name="lyrics_romanize_bulgarian_desc">Adjust romanize bulgarian lyrics options</string>
     <string name="lyrics_romanize_chinese_desc">Adjust romanize chinese lyrics options</string>
     <string name="lyrics_romanize_hindi_desc">Adjust romanize hindi lyrics options</string>
-    <string name="lyrics_romanize_japanese_desc">Adjust romanize japanese lyrics options</string>
+    <string name="lyrics_romanize_japanese_desc">Lines written in hiragana and katakana</string>
     <string name="lyrics_romanize_korean_desc">Adjust romanize korean lyrics options</string>
     <string name="lyrics_romanize_kyrgyz_desc">Adjust romanize kyrgyz lyrics options</string>
     <string name="lyrics_romanize_macedonian_desc">Adjust romanize macedonian lyrics options</string>

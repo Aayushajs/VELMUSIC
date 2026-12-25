@@ -3,7 +3,6 @@
 package com.sanayu.music.lyrics
 
 import android.text.format.DateUtils
-import com.atilika.kuromoji.ipadic.Tokenizer
 import com.github.promeg.pinyinhelper.Pinyin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -333,26 +332,6 @@ object LyricsUtils {
     )
 
     
-    private val kuromojiTokenizer: Tokenizer by lazy {
-        object : Tokenizer.Builder() {
-            override fun loadDictionaries() {
-                penalties = arrayListOf(2, 3000, 7, 1700)
-                val xz = com.atilika.kuromoji.util.ResourceResolver { name ->
-                    val stream = LyricsUtils::class.java.classLoader!!.getResourceAsStream("kuromoji-xz/$name.xz")
-                        ?: throw java.io.IOException(name)
-                    org.tukaani.xz.XZInputStream(java.io.BufferedInputStream(stream, 65536))
-                }
-                resolver = xz
-                doubleArrayTrie = com.atilika.kuromoji.trie.DoubleArrayTrie.newInstance(xz)
-                connectionCosts = com.atilika.kuromoji.dict.ConnectionCosts.newInstance(xz)
-                tokenInfoDictionary = com.atilika.kuromoji.dict.TokenInfoDictionary.newInstance(xz)
-                characterDefinitions = com.atilika.kuromoji.dict.CharacterDefinitions.newInstance(xz)
-                unknownDictionary = com.atilika.kuromoji.dict.UnknownDictionary.newInstance(xz, characterDefinitions, totalFeatures)
-                insertedDictionary = com.atilika.kuromoji.dict.InsertedDictionary(totalFeatures)
-            }
-        }.build()
-    }
-
     private val HEX_ENTITY_REGEX = "&#x([0-9a-fA-F]+);".toRegex()
     private val DEC_ENTITY_REGEX = "&#(\\d+);".toRegex()
 
@@ -706,22 +685,18 @@ object LyricsUtils {
         return romajiBuilder.toString().lowercase()
     }
 
-    suspend fun romanizeJapanese(text: String): String = withContext(Dispatchers.Default) {
-        val tokens = kuromojiTokenizer.tokenize(text)
-        val romanizedTokens = tokens.mapIndexed { index, token ->
-            val currentReading = if (token.reading.isNullOrEmpty() || token.reading == "*") {
-                token.surface
-            } else {
-                token.reading
-            }
-            val nextTokenReading = if (index + 1 < tokens.size) {
-                tokens[index + 1].reading?.takeIf { it.isNotEmpty() && it != "*" } ?: tokens[index + 1].surface
-            } else {
-                null
-            }
-            katakanaToRomaji(currentReading, nextTokenReading)
+    /**
+     * Lines written in kana, or null for a line with kanji: how a kanji is read depends on the word, and
+     * the dictionary that knows it was a quarter of the app's size.
+     */
+    fun romanizeJapanese(text: String): String? {
+        if (text.any { it in '\u4E00'..'\u9FFF' }) return null
+        val words = text.map { if (it in '\u3041'..'\u3096') it + 0x60 else it }.joinToString("").split(' ')
+        return words.joinToString(" ") { word ->
+            // A small tsu doubles the consonant after it, so each piece is read with the one that follows.
+            val pieces = word.split(Regex("(?<=ッ)"))
+            pieces.mapIndexed { i, piece -> katakanaToRomaji(piece, pieces.getOrNull(i + 1)) }.joinToString("")
         }
-        romanizedTokens.joinToString(" ")
     }
 
     fun katakanaToRomaji(katakana: String?, nextKatakana: String? = null): String {
