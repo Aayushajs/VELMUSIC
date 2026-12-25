@@ -18,6 +18,16 @@ data class Highlight(val title: String, val text: String, val route: String? = n
  */
 val SanayuReleases: List<Release> = sortReleaseHistory(listOf(
     Release(
+        version = "1.1.2",
+        date = null,
+        summary = "A smaller app that runs on more phones.",
+        improved = listOf(
+            "The download is about a quarter smaller.",
+            "Older 32-bit phones have their own version, and get its updates.",
+            "Japanese lyrics are romanised only where they are written in kana.",
+        ),
+    ),
+    Release(
         version = "1.1.1",
         date = null,
         summary = "A small tidy-up.",

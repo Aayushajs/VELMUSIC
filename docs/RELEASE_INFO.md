@@ -2,6 +2,12 @@
 
 The same notes appear in the app under *Settings → About → What's New*. APKs are on the [Releases](https://github.com/Aayushajs/VELMUSIC/releases) page. `scripts/release.sh` publishes the section whose heading is the current version.
 
+## 1.1.2
+
+- **A smaller app:** the download is about a quarter smaller.
+- **More phones:** older 32-bit phones have their own APK, the one ending in `-32bit`. For every other phone, take the one without it.
+- Japanese lyrics are romanised only where they are written in kana.
+
 ## 1.1.1
 
 - The title of *Make a status* is no longer cut off on narrow phones.
