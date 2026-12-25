@@ -151,6 +151,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withResumed
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -630,11 +631,10 @@ class MainActivity : ComponentActivity() {
         var availableUpdateApk by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var availableUpdateSize by remember { androidx.compose.runtime.mutableStateOf("") }
 
+        // Each time the app is come back to, not only when it starts: a music app can stay alive for days.
         LaunchedEffect(Unit) {
-            if (getAutoUpdateCheckSetting(context) &&
-                com.sanayu.music.extras.updater.claimStartupUpdateCheck(context)
-            ) {
-
+            this@MainActivity.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                if (!getAutoUpdateCheckSetting(context) || !com.sanayu.music.extras.updater.isUpdateCheckDue(context)) return@repeatOnLifecycle
                 delay(2000L)
                 checkForUpdate(
                     context = context,
@@ -642,8 +642,9 @@ class MainActivity : ComponentActivity() {
                         val currentVersion = BuildConfig.VERSION_NAME
                         Log.d("UpdateCheck", "Startup check success. Latest: $latestVersion, Current: $currentVersion, isAvailable: $isAvailable")
                         saveUpdateAvailableState(context, isAvailable)
+                        com.sanayu.music.extras.updater.saveUpdateChecked(context)
 
-                        if (isAvailable) {
+                        if (isAvailable && com.sanayu.music.extras.updater.claimUpdateOffer(context, latestVersion)) {
                             availableUpdateVersion = latestVersion
                             availableUpdateChangelog = changelog
                             availableUpdateDescription = description
@@ -665,9 +666,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onError = {
-                        com.sanayu.music.extras.updater.retryStartupUpdateCheck(context)
                         Log.e("UpdateCheck", "Startup check failed")
-
                     }
                 )
             }

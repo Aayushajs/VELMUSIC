@@ -583,28 +583,40 @@ fun getAutoUpdateCheckSetting(context: Context): Boolean {
 }
 
 private const val KEY_LAST_STARTUP_CHECK_MS = "last_startup_update_check_ms"
-private const val STARTUP_UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
+private const val KEY_UPDATE_OFFERED_VERSION = "update_offered_version"
+private const val KEY_UPDATE_OFFERED_MS = "update_offered_ms"
+private const val OPEN_UPDATE_CHECK_INTERVAL_MS = 3 * 60 * 60 * 1000L
+private const val UPDATE_OFFER_INTERVAL_MS = 24 * 60 * 60 * 1000L
+
+private fun within(interval: Long, since: Long, now: Long) = now - since in 0L until interval
 
 /**
- * Whether the automatic check at launch should run now, recording the attempt if it should.
- *
- * It used to run on every launch, which put a GitHub round trip into the busiest seconds of
- * every cold start. Once a day is plenty for release notes; manual checks are unaffected.
+ * Whether coming to the app should ask GitHub for a new version. Every few hours is enough, except when
+ * the background check has already found one ([known]) that nobody has been shown yet.
  */
-fun claimStartupUpdateCheck(context: Context): Boolean {
-    val sharedPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    val now = System.currentTimeMillis()
-    val last = sharedPrefs.getLong(KEY_LAST_STARTUP_CHECK_MS, 0L)
-    if (now - last in 0L until STARTUP_UPDATE_CHECK_INTERVAL_MS) return false
-    sharedPrefs.edit().putLong(KEY_LAST_STARTUP_CHECK_MS, now).apply()
-    return true
+internal fun updateCheckDue(now: Long, lastChecked: Long, known: Boolean, lastOffered: Long): Boolean =
+    !within(OPEN_UPDATE_CHECK_INTERVAL_MS, lastChecked, now) || (known && !within(UPDATE_OFFER_INTERVAL_MS, lastOffered, now))
+
+/** A new version is shown at once, and one that was put off is shown again a day later. */
+internal fun shouldOfferUpdate(version: String, now: Long, offeredVersion: String?, lastOffered: Long): Boolean =
+    version != offeredVersion || !within(UPDATE_OFFER_INTERVAL_MS, lastOffered, now)
+
+fun isUpdateCheckDue(context: Context, now: Long = System.currentTimeMillis()): Boolean {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    return updateCheckDue(now, prefs.getLong(KEY_LAST_STARTUP_CHECK_MS, 0L), getUpdateAvailableState(context), prefs.getLong(KEY_UPDATE_OFFERED_MS, 0L))
 }
 
-fun retryStartupUpdateCheck(context: Context) {
-    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        .edit()
-        .remove(KEY_LAST_STARTUP_CHECK_MS)
-        .apply()
+/** Only for a check that got an answer: one cut short or without internet is made again next time. */
+fun saveUpdateChecked(context: Context, now: Long = System.currentTimeMillis()) {
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putLong(KEY_LAST_STARTUP_CHECK_MS, now).apply()
+}
+
+/** Whether to show [version] now, remembering that it was. */
+fun claimUpdateOffer(context: Context, version: String, now: Long = System.currentTimeMillis()): Boolean {
+    val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    if (!shouldOfferUpdate(version, now, prefs.getString(KEY_UPDATE_OFFERED_VERSION, null), prefs.getLong(KEY_UPDATE_OFFERED_MS, 0L))) return false
+    prefs.edit().putString(KEY_UPDATE_OFFERED_VERSION, version).putLong(KEY_UPDATE_OFFERED_MS, now).apply()
+    return true
 }
 
 fun saveAutoUpdateCheckSetting(context: Context, enabled: Boolean) {

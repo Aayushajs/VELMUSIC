@@ -106,4 +106,29 @@ class UpdateNotificationDeliveryTest {
         assertFalse(shouldNotifyAboutUpdate("v1.2.8", "1.2.7", "v1.2.8"))
         assertTrue(shouldNotifyAboutUpdate("v1.2.10", "1.2.7", "v1.2.9"))
     }
+
+    private val hour = 60 * 60 * 1000L
+    private val now = 1_000 * hour
+
+    @Test
+    fun `coming back to the app checks every few hours`() {
+        assertTrue(updateCheckDue(now, lastChecked = 0, known = false, lastOffered = 0))
+        assertFalse(updateCheckDue(now, lastChecked = now - hour, known = false, lastOffered = 0))
+        assertTrue(updateCheckDue(now, lastChecked = now - 3 * hour, known = false, lastOffered = 0))
+        assertTrue("a clock set back doesn't stop it", updateCheckDue(now, lastChecked = now + hour, known = false, lastOffered = 0))
+    }
+
+    @Test
+    fun `an update found in the background is offered on the next visit, once`() {
+        assertTrue(updateCheckDue(now, lastChecked = now - hour, known = true, lastOffered = 0))
+        assertFalse(updateCheckDue(now, lastChecked = now - hour, known = true, lastOffered = now - hour))
+    }
+
+    @Test
+    fun `an update put off is offered again a day later, a newer one at once`() {
+        assertTrue(shouldOfferUpdate("v1.1.2", now, offeredVersion = null, lastOffered = 0))
+        assertFalse(shouldOfferUpdate("v1.1.2", now, "v1.1.2", now - 5 * hour))
+        assertTrue(shouldOfferUpdate("v1.1.2", now, "v1.1.2", now - 24 * hour))
+        assertTrue(shouldOfferUpdate("v1.1.3", now, "v1.1.2", now - hour))
+    }
 }
