@@ -25,11 +25,13 @@ git fetch -q origin main
 grep -q "\"com.sanayu.app$suffix\"" app/google-services.json 2>/dev/null || fail "app/google-services.json has no com.sanayu.app$suffix"
 [ -f "${SANAYU_KEYSTORE_PATH:-}" ] && [ -n "${SANAYU_KEYSTORE_PASSWORD:-}" ] || fail "set SANAYU_KEYSTORE_PATH and SANAYU_KEYSTORE_PASSWORD"
 
-./gradlew :app:assembleArm64GmsRelease "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+./gradlew :app:assembleArm64GmsRelease :app:assembleArmeabiGmsRelease "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
   ${suffix:+"-Psanayu.release.suffix=$suffix"} -Pkotlin.compiler.execution.strategy=in-process --max-workers=4
 
 mkdir -p build/release
 apk="build/release/Sanayu-$tag.apk"
+old="build/release/Sanayu-$tag-32bit.apk"  # the app looks for this name on 32-bit phones (pickApk)
 cp app/build/outputs/apk/arm64Gms/release/*.apk "$apk"
-gh release create "$tag" "$apk" --target "$(git rev-parse HEAD)" --title "Sanayu $version" --notes "$notes"
+cp app/build/outputs/apk/armeabiGms/release/*.apk "$old"
+gh release create "$tag" "$apk" "$old" --target "$(git rev-parse HEAD)" --title "Sanayu $version" --notes "$notes"
 echo "Released $tag"

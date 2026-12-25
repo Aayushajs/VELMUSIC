@@ -32,7 +32,7 @@
 
 ## Get it
 
-1. Download the APK from the [latest release](https://github.com/Aayushajs/VELMUSIC/releases/latest) and open it. Android asks once to allow installs from your browser.
+1. Download the APK from the [latest release](https://github.com/Aayushajs/VELMUSIC/releases/latest) and open it. Android asks once to allow installs from your browser. If your phone says the app can't be installed, take the APK ending in `-32bit`, made for older phones.
 2. Open **Together**, make a code, and send it to your partner. They type it in on their phone.
 3. Play a song. Your partner gets a notification and joins with one tap; in the room, it plays on both phones.
 

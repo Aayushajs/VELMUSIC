@@ -774,15 +774,11 @@ suspend fun checkForUpdate(
 
                 var apkSizeInMB = ""
                 var apkDownloadUrl = ""
-                for (j in 0 until assets.length()) {
-                    val asset = assets.getJSONObject(j)
-                    val assetName = asset.getString("name")
-                    if (assetName.endsWith(".apk", ignoreCase = true) && !assetName.lowercase().contains("debug")) {
-                        val apkSizeInBytes = asset.getLong("size")
-                        apkSizeInMB = String.format("%.1f", apkSizeInBytes / (1024.0 * 1024.0))
-                        apkDownloadUrl = asset.getString("browser_download_url")
-                        break
-                    }
+                val names = (0 until assets.length()).map { assets.getJSONObject(it).getString("name") }
+                pickApk(names, only32Bit = android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty())?.let { index ->
+                    val asset = assets.getJSONObject(index)
+                    apkSizeInMB = String.format("%.1f", asset.getLong("size") / (1024.0 * 1024.0))
+                    apkDownloadUrl = asset.getString("browser_download_url")
                 }
 
                 if (apkDownloadUrl.isNotEmpty()) {
@@ -803,3 +799,9 @@ suspend fun checkForUpdate(
         }
     }
 }
+
+/** The APK of a release for this phone: the `-32bit` one on phones that cannot run 64-bit apps. */
+internal fun pickApk(names: List<String>, only32Bit: Boolean): Int? = names.indexOfFirst {
+    it.endsWith(".apk", ignoreCase = true) && !it.contains("debug", ignoreCase = true) &&
+        it.contains("-32bit", ignoreCase = true) == only32Bit
+}.takeIf { it >= 0 }

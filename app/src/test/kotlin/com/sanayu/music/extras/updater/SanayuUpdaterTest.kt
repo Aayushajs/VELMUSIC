@@ -42,6 +42,15 @@ class SanayuUpdaterTest {
         assertEquals("Sanayu-Updater", connection.requestHeaders["User-Agent"])
     }
 
+    @Test
+    fun `each phone is offered the APK it can run`() {
+        val names = listOf("Sanayu-v1.1.2-32bit.apk", "Sanayu-v1.1.2.apk")
+        assertEquals(1, pickApk(names, only32Bit = false))
+        assertEquals(0, pickApk(names, only32Bit = true))
+        assertEquals(null, pickApk(listOf("Sanayu-v1.1.1.apk"), only32Bit = true))
+        assertEquals(null, pickApk(listOf("notes.txt", "Sanayu-debug.apk"), only32Bit = false))
+    }
+
     private class RecordingConnection : HttpURLConnection(URL("http://localhost")) {
         val requestHeaders = mutableMapOf<String, String>()
 
