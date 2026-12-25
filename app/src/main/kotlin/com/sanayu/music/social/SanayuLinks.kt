@@ -4,8 +4,9 @@ import android.net.Uri
 import com.sanayu.music.BuildConfig
 
 /**
- * Every link the app hands out. Songs, playlists and artists are shared as YouTube Music links, which
- * open for anyone with or without the app. Profiles and stored playlists need this app's own social
+ * Every link the app hands out. Playlists and artists are shared as YouTube Music links, which open for
+ * anyone with or without the app; a song's goes through the Together server when there is one
+ * ([sharedSong]), as only then can it open in Sanayu by itself. Profiles and stored playlists need this app's own social
  * server (`/server`), whose address is `sanayu.social.url` in gradle.properties; empty turns them off.
  *
  * The share links in `innertube/.../YTItem.kt` and `core/.../PlaylistEntity.kt` name the same host
@@ -19,6 +20,12 @@ object SanayuLinks {
     const val SOCIAL_BASE = BuildConfig.SOCIAL_SERVER_URL
 
     fun song(videoId: String) = "$WEB_BASE/watch?v=$videoId"
+
+    /** Opens in the app, or on a page that leads to the song on YouTube Music. */
+    fun sharedSong(videoId: String, server: String = BuildConfig.TOGETHER_SERVER_URL): String =
+        if (server.isNotBlank() && VideoId.matches(videoId)) "$server/s/$videoId" else song(videoId)
+
+    private val VideoId = Regex("[A-Za-z0-9_-]{11}")
 
     fun playlist(playlistId: String) = "$WEB_BASE/playlist?list=$playlistId"
 

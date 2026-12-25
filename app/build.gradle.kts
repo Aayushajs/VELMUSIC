@@ -65,6 +65,8 @@ android {
         // gradle.properties once it is deployed; users can also override it in Settings.
         val togetherUrl = (project.findProperty("sanayu.together.url") as String?).orEmpty().trimEnd('/')
         buildConfigField("String", "TOGETHER_SERVER_URL", "\"$togetherUrl\"")
+        // Its links open in the app. Without a server the manifest names a host that can't exist.
+        manifestPlaceholders["togetherHost"] = togetherUrl.substringAfter("://", "").substringBefore('/').substringBefore(':').ifEmpty { "together.invalid" }
 
         // The accounts, friends and shared-playlist server (server/src). Empty: those features are off.
         val socialUrl = (project.findProperty("sanayu.social.url") as String?).orEmpty().trimEnd('/')

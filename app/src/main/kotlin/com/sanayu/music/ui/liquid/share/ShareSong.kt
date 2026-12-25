@@ -20,7 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** The link a recipient taps to hear the song in Sanayu (or on the web without it). */
-fun songLink(id: String) = "${SanayuLinks.WEB_BASE}/watch?v=$id"
+fun songLink(id: String): String = SanayuLinks.sharedSong(id)
 
 /**
  * Shares a song as one line of text and its link: "Title · Artist" then the URL, so the

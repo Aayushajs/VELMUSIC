@@ -123,6 +123,21 @@
                 <data android:host="u" />
             </intent-filter>
 
+            <!-- The Together server's own links: a room, a partner's invite, a song. The server vouches
+                 for the app in /.well-known/assetlinks.json, so they open here without a browser. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="${togetherHost}" />
+                <data android:pathPrefix="/j/" />
+                <data android:pathPrefix="/c/" />
+                <data android:pathPrefix="/s/" />
+            </intent-filter>
+
             <!-- Youtube filter -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
