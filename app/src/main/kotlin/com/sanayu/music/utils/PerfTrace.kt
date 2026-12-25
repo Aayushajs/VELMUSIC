@@ -1,6 +1,8 @@
 package com.sanayu.music.utils
 
+import android.os.Build
 import android.os.Trace
+import androidx.annotation.ChecksSdkIntAtLeast
 import java.util.concurrent.atomic.AtomicInteger
 
 object PerfTrace {
@@ -11,6 +13,14 @@ object PerfTrace {
     const val CONTROL_PAUSE = "SanayuControlPause"
     const val CONTROL_RESUME = "SanayuControlResume"
     const val CONTROL_NEXT = "SanayuControlNext"
+
+    /** Everything here came with Android 10; before it there is nothing to write to. */
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
+    private fun isTracing(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Trace.isEnabled()
+
+    private fun close(name: String, cookie: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Trace.endAsyncSection(name, cookie)
+    }
 
     private val cookies = AtomicInteger()
     private const val HOME_READY_COOKIE = -1
@@ -29,18 +39,18 @@ object PerfTrace {
     }
 
     fun begin(name: String): Int {
-        if (!Trace.isEnabled()) return 0
+        if (!isTracing()) return 0
         val cookie = cookies.incrementAndGet()
         Trace.beginAsyncSection(name, cookie)
         return cookie
     }
 
     fun end(name: String, cookie: Int) {
-        if (cookie != 0) Trace.endAsyncSection(name, cookie)
+        if (cookie != 0) close(name, cookie)
     }
 
     fun homeReadyBegin() {
-        if (!Trace.isEnabled()) return
+        if (!isTracing()) return
         homeReadyOpen = true
         Trace.beginAsyncSection(HOME_READY, HOME_READY_COOKIE)
     }
@@ -48,11 +58,11 @@ object PerfTrace {
     fun homeReadyEnd() {
         if (!homeReadyOpen) return
         homeReadyOpen = false
-        Trace.endAsyncSection(HOME_READY, HOME_READY_COOKIE)
+        close(HOME_READY, HOME_READY_COOKIE)
     }
 
     fun controlBegin(name: String) {
-        if (!Trace.isEnabled()) return
+        if (!isTracing()) return
         controlEnd()
         openControl = name
         Trace.beginAsyncSection(name, CONTROL_COOKIE)
@@ -62,6 +72,6 @@ object PerfTrace {
         val open = openControl ?: return
         if (name != null && name != open) return
         openControl = null
-        Trace.endAsyncSection(open, CONTROL_COOKIE)
+        close(open, CONTROL_COOKIE)
     }
 }
