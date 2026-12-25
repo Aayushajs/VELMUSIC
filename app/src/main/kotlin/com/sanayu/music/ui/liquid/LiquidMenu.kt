@@ -174,7 +174,7 @@ internal fun LiquidMenuPopup(
 }
 
 @Composable
-private fun MenuRow(action: MenuAction, onDismiss: () -> Unit) {
+internal fun MenuRow(action: MenuAction, onDismiss: () -> Unit) {
     val colors = Liquid.colors
     val interaction = remember { MutableInteractionSource() }
     val tint = if (action.destructive) Color(0xFFFF3B30) else colors.label
