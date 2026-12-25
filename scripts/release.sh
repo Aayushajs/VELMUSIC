@@ -30,8 +30,13 @@ grep -q "\"com.sanayu.app$suffix\"" app/google-services.json 2>/dev/null || fail
 
 mkdir -p build/release
 apk="build/release/Sanayu-$tag.apk"
-old="build/release/Sanayu-$tag-32bit.apk"  # the app looks for this name on 32-bit phones (pickApk)
+# The app looks for "-32bit" on 32-bit phones (pickApk). Up to 1.1.1 it takes the first APK listed, and GitHub
+# lists them by name, so this one has to sort after the other.
+old="build/release/Sanayu32-$tag-32bit.apk"
 cp app/build/outputs/apk/arm64Gms/release/*.apk "$apk"
 cp app/build/outputs/apk/armeabiGms/release/*.apk "$old"
-gh release create "$tag" "$apk" "$old" --target "$(git rev-parse HEAD)" --title "Sanayu $version" --notes "$notes"
+gh release create "$tag" "$apk" "$old" --draft --target "$(git rev-parse HEAD)" --title "Sanayu $version" --notes "$notes"
+first=$(gh release view "$tag" --json assets -q '.assets[0].name')
+[ "$first" = "$(basename "$apk")" ] || fail "$tag is still a draft: GitHub lists $first first, and 1.1.1 would install it on every phone"
+gh release edit "$tag" --draft=false --latest
 echo "Released $tag"

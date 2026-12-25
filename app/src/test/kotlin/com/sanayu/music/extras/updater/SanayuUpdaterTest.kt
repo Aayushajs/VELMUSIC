@@ -44,9 +44,10 @@ class SanayuUpdaterTest {
 
     @Test
     fun `each phone is offered the APK it can run`() {
-        val names = listOf("Sanayu-v1.1.2-32bit.apk", "Sanayu-v1.1.2.apk")
-        assertEquals(1, pickApk(names, only32Bit = false))
-        assertEquals(0, pickApk(names, only32Bit = true))
+        val names = listOf("Sanayu-v1.1.2.apk", "Sanayu32-v1.1.2-32bit.apk")
+        assertEquals(0, pickApk(names, only32Bit = false))
+        assertEquals(1, pickApk(names, only32Bit = true))
+        assertEquals(1, pickApk(names.reversed(), only32Bit = false))
         assertEquals(null, pickApk(listOf("Sanayu-v1.1.1.apk"), only32Bit = true))
         assertEquals(null, pickApk(listOf("notes.txt", "Sanayu-debug.apk"), only32Bit = false))
     }
