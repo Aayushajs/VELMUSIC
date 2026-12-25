@@ -15,7 +15,11 @@ const SESSION_GAP_MS = 20 * 60_000;
 const PAGE = 50;
 const KEEP_MESSAGES = 5_000;
 /** Messages with a meaning of their own. A song, photo or voice carries something; the rest are gestures. */
-const KINDS = ["text", "song", "photo", "voice", "heart", "miss", "sorry", "space", "talk", "hug", "night"];
+const KINDS = ["text", "song", "photo", "voice", "heart", "miss", "sorry", "space", "talk", "hug", "night", "sticker"];
+/** One emoji, however many code points it is made of. */
+const EMOJI_RE = /^(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3])[^\s<>&"']{1,24}$/u;
+/** The room's look and its weather, named by the app. */
+const LOOK_RE = /^[A-Za-z]{2,16}$/;
 /** These say the two have fallen out. A hug from the other one, or two days, ends it. */
 const UPSET = ["sorry", "space", "talk"];
 const UPSET_MS = 48 * 60 * 60_000;
@@ -36,6 +40,17 @@ const hash = async (text) => hex(new Uint8Array(await crypto.subtle.digest("SHA-
 const text = (value, max) => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max) : "");
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
 const stub = (env, name) => env.PAIRS.get(env.PAIRS.idFromName(name));
+
+/** What kind of picture [bytes] are, or null for anything else. Keyboards send stickers as WebP, PNG and GIF. */
+function pictureType(bytes) {
+  const head = new Uint8Array(bytes.slice(0, 12));
+  const word = (from, to) => String.fromCharCode(...head.slice(from, to));
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "image/jpeg";
+  if (head[0] === 0x89 && word(1, 4) === "PNG") return "image/png";
+  if (word(0, 4) === "GIF8") return "image/gif";
+  if (word(0, 4) === "RIFF" && word(8, 12) === "WEBP") return "image/webp";
+  return null;
+}
 
 function cleanSong(raw) {
   const id = text(raw?.id, 64);
@@ -62,8 +77,7 @@ export async function pairPhoto(request, env, path) {
     if (Number(request.headers.get("Content-Length")) > PHOTO_MAX_BYTES) return refuse(413, "too_large");
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength > PHOTO_MAX_BYTES) return refuse(413, "too_large");
-    const head = new Uint8Array(bytes.slice(0, 3));
-    if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) return refuse(400, "not_a_jpeg");
+    if (!pictureType(bytes)) return refuse(400, "not_a_picture");
     const saved = await pair.savePhoto(secret, bytes);
     return saved ? Response.json({ photo: saved }, { status: 201 }) : refuse(401, "unauthorized");
   }
@@ -89,7 +103,7 @@ export async function pairPhoto(request, env, path) {
   if (request.method !== "GET" || !match) return refuse(404, "not_found");
   const bytes = await pair.photo(secret, Number(match[1]));
   if (!bytes) return refuse(404, "not_found");
-  return new Response(bytes, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable" } });
+  return new Response(bytes, { headers: { "Content-Type": pictureType(bytes) ?? "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=31536000, immutable" } });
 }
 
 /** Answers [status, body] for /v1/pairs requests, or null when the path isn't one. */
@@ -110,7 +124,7 @@ export async function pairRoute(request, env, path) {
 
   if (key === "POST /v1/pairs") {
     const id = random(16);
-    const secret = await stub(env, id).create(text(body.name, 24) || "Partner");
+    const secret = await stub(env, id).create(text(body.name, 24) || "Partner", id);
     for (let attempt = 0; attempt < 8; attempt++) {
       const code = newCode();
       if (await stub(env, `code:${code}`).reserve(id)) return [201, { pairId: id, secret, code }];
@@ -130,7 +144,7 @@ export async function pairRoute(request, env, path) {
   const pair = stub(env, id);
   if (key === "GET /v1/pairs/me") return pair.view(secret);
   if (key === "DELETE /v1/pairs/me") return pair.unlink(secret);
-  if (key === "PUT /v1/pairs/token") return pair.setToken(secret, text(body.token, 4096));
+  if (key === "PUT /v1/pairs/token") return pair.setToken(secret, text(body.token, 4096), id);
   if (key === "POST /v1/pairs/room") return pair.room(secret);
   if (key === "POST /v1/pairs/heard") return pair.heard(secret, cleanSong(body));
   return pair.playing(secret, cleanSong(body));
@@ -163,6 +177,9 @@ export class CouplePair extends DurableObject {
       this.ctx.storage.sql.exec("ALTER TABLE messages ADD COLUMN voice INTEGER");
       this.ctx.storage.sql.exec("ALTER TABLE messages ADD COLUMN length INTEGER");
     }
+    if (!this.ctx.storage.sql.exec("SELECT 1 FROM pragma_table_info('messages') WHERE name = 'reactions'").toArray().length) {
+      this.ctx.storage.sql.exec("ALTER TABLE messages ADD COLUMN reactions TEXT");
+    }
     this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS voices (id INTEGER PRIMARY KEY AUTOINCREMENT, side TEXT NOT NULL, bytes BLOB NOT NULL, at INTEGER NOT NULL)");
     this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS heard (id TEXT PRIMARY KEY, song TEXT NOT NULL, times INTEGER NOT NULL, at INTEGER NOT NULL)");
   }
@@ -184,7 +201,7 @@ export class CouplePair extends DurableObject {
       kind: quoted.kind,
       text: (quoted.text || (quoted.song ? JSON.parse(quoted.song).title : "")).slice(0, 140),
     };
-    return { reply, id: row.id, key: row.key, mine: row.side === member.hash, kind: row.kind, text: row.text, song: row.song ? JSON.parse(row.song) : null, photo: row.photo ?? null, voice: row.voice ?? null, length: row.length ?? null, at: row.at };
+    return { reply, id: row.id, key: row.key, mine: row.side === member.hash, kind: row.kind, text: row.text, song: row.song ? JSON.parse(row.song) : null, photo: row.photo ?? null, voice: row.voice ?? null, length: row.length ?? null, reactions: Object.entries(JSON.parse(row.reactions ?? "{}")).map(([side, emoji]) => ({ emoji, mine: side === member.hash })), at: row.at };
   }
 
   async savePhoto(secret, bytes) {
@@ -213,7 +230,7 @@ export class CouplePair extends DurableObject {
     if (!s) return null;
     this.table();
     return this.ctx.storage.sql
-      .exec("SELECT photo, side, text, at FROM messages WHERE photo IS NOT NULL ORDER BY id DESC LIMIT 1000")
+      .exec("SELECT photo, side, text, at FROM messages WHERE photo IS NOT NULL AND kind = 'photo' ORDER BY id DESC LIMIT 1000")
       .toArray()
       .map((row) => ({ id: row.photo, mine: row.side === s.me.hash, text: row.text, at: row.at }));
   }
@@ -265,6 +282,7 @@ export class CouplePair extends DurableObject {
     const secret = (request.headers.get("Authorization") ?? "").split(".")[1] ?? "";
     const s = await this.sides(secret);
     if (!s) return new Response("unauthorized", { status: 401 });
+    await this.knowId((request.headers.get("Authorization") ?? "").replace(/^Bearer /, "").split(".")[0]);
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], [s.me.hash]);
     pair[1].send(JSON.stringify({
@@ -319,6 +337,10 @@ export class CouplePair extends DurableObject {
         if (msg[key] === null) delete dates[key];
         else if (typeof msg[key] === "string" && DAY_RE.test(msg[key])) dates[key] = msg[key];
       }
+      for (const key of ["theme", "weather"]) {
+        if (msg[key] === null) delete dates[key];
+        else if (typeof msg[key] === "string" && LOOK_RE.test(msg[key])) dates[key] = msg[key];
+      }
       if (msg.room === null) delete dates.room;
       else if (text(msg.room, 30)) dates.room = text(msg.room, 30);
       await this.ctx.storage.put("dates", dates);
@@ -333,7 +355,43 @@ export class CouplePair extends DurableObject {
       for (const member of members) this.tell(member, { t: "mood", mood: null });
       return;
     }
+    if (msg?.t === "react") return this.react(me, partner, msg);
+    if (msg?.t === "delete") return this.takeBack(me, partner, Number(msg.id) || 0);
     if (msg?.t === "send") return this.say(ws, me, partner, msg);
+  }
+
+  /** One reaction each; none takes it back. */
+  async react(me, partner, msg) {
+    this.table();
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec("SELECT * FROM messages WHERE id = ?", Number(msg.id) || 0).toArray()[0];
+    if (!row || row.kind === "deleted") return;
+    const reactions = JSON.parse(row.reactions ?? "{}");
+    const emoji = typeof msg.emoji === "string" && EMOJI_RE.test(msg.emoji) ? msg.emoji : null;
+    if ((reactions[me.hash] ?? null) === emoji) return;
+    if (emoji) reactions[me.hash] = emoji;
+    else delete reactions[me.hash];
+    const now = sql.exec("UPDATE messages SET reactions = ? WHERE id = ? RETURNING *", JSON.stringify(reactions), row.id).one();
+    for (const member of [me, partner]) if (member) this.tell(member, { t: "message", message: this.messageFor(now, member) });
+    if (emoji && partner?.token && row.side === partner.hash && !this.socketsOf(partner).length) {
+      const said = (row.text || (row.song ? JSON.parse(row.song).title : "")).slice(0, 80);
+      await this.deliverTo(partner, { type: "partner_message", name: me.name, kind: "reaction", text: `${emoji} ${said}`.trim(), at: String(Date.now()), quiet: "0" }, true, "message");
+    }
+  }
+
+  /** Whoever wrote it takes it back from both phones; what it said, showed or played is gone here too. */
+  async takeBack(me, partner, id) {
+    this.table();
+    const sql = this.ctx.storage.sql;
+    const row = sql.exec("SELECT * FROM messages WHERE id = ? AND side = ?", id, me.hash).toArray()[0];
+    if (!row || row.kind === "deleted") return;
+    if (row.photo) sql.exec("DELETE FROM photos WHERE id = ?", row.photo);
+    if (row.voice) sql.exec("DELETE FROM voices WHERE id = ?", row.voice);
+    sql.exec("UPDATE messages SET kind = 'deleted', text = '', song = NULL, photo = NULL, voice = NULL, length = NULL, reply = NULL, reactions = NULL WHERE id = ?", id);
+    const changed = sql.exec("SELECT * FROM messages WHERE id = ? OR reply = ?", id, id).toArray();
+    for (const member of [me, partner]) {
+      if (member) for (const each of changed) this.tell(member, { t: "message", message: this.messageFor(each, member) });
+    }
   }
 
   async say(ws, me, partner, msg) {
@@ -342,10 +400,10 @@ export class CouplePair extends DurableObject {
     const photo = Number.isSafeInteger(msg.photo) ? msg.photo : null;
     const voice = !photo && Number.isSafeInteger(msg.voice) ? msg.voice : null;
     const length = voice ? Math.min(VOICE_MAX_MS, Math.max(0, Number(msg.length) || 0)) : null;
-    const kind = photo ? "photo" : voice ? "voice" : song ? "song" : KINDS.includes(msg.kind) && !["photo", "voice", "song"].includes(msg.kind) ? msg.kind : "text";
+    const kind = photo ? (msg.kind === "sticker" ? "sticker" : "photo") : voice ? "voice" : song ? "song" : KINDS.includes(msg.kind) && !["photo", "voice", "song"].includes(msg.kind) ? msg.kind : "text";
     // Line breaks are part of a message; other control characters aren't.
     const body = typeof msg.text === "string" ? msg.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim().slice(0, 1000) : "";
-    if (!key || (kind === "text" && !body)) return;
+    if (!key || ((kind === "text" || kind === "sticker") && !body && !photo)) return;
     const now = Date.now();
     const recent = (this.sent.get(me.hash) ?? []).filter((at) => now - at < 10_000);
     if (recent.length >= 20) return ws.send(JSON.stringify({ t: "slow_down", key }));
@@ -424,7 +482,13 @@ export class CouplePair extends DurableObject {
     return { secret, member: { hash: await hash(secret), name, token: null, last: null } };
   }
 
-  async create(name) {
+  /** This pair's own number, which a push carries so the phone knows which of its rooms it is about. */
+  async knowId(id) {
+    if (PAIR_RE.test(id ?? "") && !(await this.ctx.storage.get("id"))) await this.ctx.storage.put("id", id);
+  }
+
+  async create(name, id) {
+    await this.knowId(id);
     const { secret, member } = await this.member(name);
     await this.ctx.storage.put("members", [member]);
     return secret;
@@ -459,9 +523,10 @@ export class CouplePair extends DurableObject {
     return [200, { unlinked: true }];
   }
 
-  async setToken(secret, token) {
+  async setToken(secret, token, id) {
     const s = await this.sides(secret);
     if (!s) return [401, { error: "unauthorized" }];
+    await this.knowId(id);
     s.me.token = token || null;
     await this.ctx.storage.put("members", s.members);
     return [200, { saved: true }];
@@ -520,7 +585,8 @@ export class CouplePair extends DurableObject {
 
   async deliverTo(member, data, urgent, topic) {
     const { token } = member;
-    const result = await push(this.env, token, data, { urgent, topic });
+    const pair = await this.ctx.storage.get("id");
+    const result = await push(this.env, token, pair ? { ...data, pair } : data, { urgent, topic });
     if (result === "gone") {
       const members = (await this.ctx.storage.get("members")) ?? [];
       const now = members.find((m) => m.token === token);

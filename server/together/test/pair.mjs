@@ -44,6 +44,9 @@ const call = async (method, path, who, body) => {
   const res = await fetch(BASE + path, { method, headers: who ? { Authorization: `Bearer ${who.pairId}.${who.secret}` } : {}, body: body && JSON.stringify(body) });
   return { status: res.status, ...(await res.json()) };
 };
+// Long enough for a busy computer when something is due; short when nothing should come.
+const DUE = 10_000, NOTHING = 1500;
+const until = async (test) => { for (const end = Date.now() + DUE; !test() && Date.now() < end; ) await new Promise((r) => setTimeout(r, 15)); };
 const song = (id, title) => ({ id, title, artist: "Artist", thumbnail: "https://i.ytimg.com/vi/x/hq.jpg" });
 
 try {
@@ -86,7 +89,7 @@ try {
     ws.on("message", (d) => inbox.push(JSON.parse(d)));
     await new Promise((resolve, reject) => ws.on("open", resolve).on("error", reject));
     ws.send(JSON.stringify({ t: "hello", mode: "phone", ...hello }));
-    const next = async (t, test = () => true, ms = 1500) => {
+    const next = async (t, test = () => true, ms = DUE) => {
       for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 15))) {
         const i = inbox.findIndex((m) => m.t === t && test(m));
         if (i >= 0) return inbox.splice(i, 1)[0];
@@ -121,8 +124,8 @@ try {
     return {
       ws,
       send: (m) => ws.send(typeof m === "string" ? m : JSON.stringify(m)),
-      async next(t) {
-        for (const end = Date.now() + 1500; Date.now() < end; await new Promise((r) => setTimeout(r, 15))) {
+      async next(t, ms = DUE) {
+        for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 15))) {
           const i = inbox.findIndex((m) => m.t === t);
           if (i >= 0) return inbox.splice(i, 1)[0];
         }
@@ -138,7 +141,9 @@ try {
   ca.send({ t: "send", key: "k1", text: "  good night\nlove  " });
   const own = await ca.next("message");
   check(own?.message.mine && own.message.text === "good night\nlove", "the sender sees it saved, line break kept");
-  await new Promise((r) => setTimeout(r, 200));
+  await until(() => pushes.length > before);
+  check(pushes.at(-1).data.pair === a.pairId, "the push says which pair it is about");
+  check(pushes.at(-1).android.collapse_key === undefined, "one message never replaces another on its way");
   check(pushes.length === before + 1 && pushes.at(-1).data.type === "partner_message" && pushes.at(-1).token === "phone-b", "a partner who is away gets a push");
   ca.send({ t: "send", key: "k1", text: "good night" });
   check((await ca.next("message"))?.message.id === own.message.id, "a resend is the same message");
@@ -180,7 +185,7 @@ try {
   check(album.photos?.length === 1 && album.photos[0].text === "today" && !album.photos[0].mine, "the album lists it");
   check((await fetch(`${BASE}/v1/pairs/photos`, { method: "POST", headers: auth(b), body: "<html>" })).status === 400, "only pictures are kept");
   ca.send({ t: "send", key: "p2", photo, text: "mine?" });
-  check((await cb.next("nothing")) === null && !(await ca.next("message")), "nobody can send the other's photo as their own");
+  check((await cb.next("nothing", NOTHING)) === null && !(await ca.next("message", NOTHING)), "nobody can send the other's photo as their own");
 
   // Voice
   const m4a = new Uint8Array(4_000).fill(9);
@@ -195,6 +200,59 @@ try {
   check((await played.arrayBuffer()).byteLength === 4_000 && played.headers.get("Content-Type") === "audio/mp4", "and played by the partner");
   check((await fetch(`${BASE}/v1/pairs/voices`, { method: "POST", headers: auth(a), body: "nope" })).status === 400, "only recordings are kept");
   await ca.next("message");
+
+  // Stickers the keyboard hands over
+  const webp = new Uint8Array(3_000).fill(1);
+  webp.set(new TextEncoder().encode("RIFF"), 0);
+  webp.set(new TextEncoder().encode("WEBP"), 8);
+  const sticker = await (await fetch(`${BASE}/v1/pairs/photos`, { method: "POST", headers: auth(a), body: webp })).json();
+  while (await cb.next("message", NOTHING));
+  ca.send({ t: "send", key: "s1", kind: "sticker", photo: sticker.photo });
+  check((await cb.next("message"))?.message.kind === "sticker", "a sticker from the keyboard can be sent");
+  const shown = await fetch(`${BASE}/v1/pairs/photos/${sticker.photo}`, { headers: auth(b) });
+  check(shown.headers.get("Content-Type") === "image/webp", "and comes back as what it is");
+  check((await (await fetch(`${BASE}/v1/pairs/photos`, { headers: auth(a) })).json()).photos.length === 1, "stickers stay out of the album");
+  ca.send({ t: "send", key: "s2", kind: "sticker", text: "🤗 Jaldi milo" });
+  check((await cb.next("message"))?.message.text === "🤗 Jaldi milo", "so can one of the app's own");
+
+  // Reactions and taking a message back
+  while (await ca.next("message", NOTHING));
+  ca.send({ t: "send", key: "x1", text: "secret plan" });
+  const plan = (await cb.next("message")).message;
+  await ca.next("message");
+  cb.send({ t: "react", id: plan.id, emoji: "😂" });
+  const laughed = (await ca.next("message"))?.message;
+  check(laughed?.key === "x1" && laughed.reactions.length === 1 && laughed.reactions[0].emoji === "😂" && !laughed.reactions[0].mine, "a reaction reaches the other");
+  check((await cb.next("message"))?.message.reactions[0].mine === true, "and is the reacter's own on theirs");
+  cb.send({ t: "react", id: plan.id, emoji: "<b>" });
+  check((await ca.next("message"))?.message.reactions.length === 0, "anything but an emoji takes it off");
+  await cb.next("message");
+  cb.send({ t: "send", key: "x2", text: "haha", reply: plan.id });
+  await ca.next("message");
+  await cb.next("message");
+  cb.send({ t: "delete", id: plan.id });
+  check((await ca.next("message", NOTHING)) === null, "nobody can delete the other's message");
+  ca.send({ t: "delete", id: plan.id });
+  const taken = (await cb.next("message"))?.message;
+  const quoting = (await cb.next("message"))?.message;
+  check(taken?.kind === "deleted" && taken.text === "" && taken.id === plan.id, "a message can be taken back");
+  check(quoting?.reply.kind === "deleted" && quoting.reply.text === "", "also where it was quoted");
+  while (await ca.next("message", NOTHING));
+  ca.send({ t: "delete", id: (await chat(a).then(async (x) => { const m = (await x.next("hello")).messages.find((y) => y.key === "s1"); x.ws.close(); return m; })).id });
+  await cb.next("message");
+  check((await fetch(`${BASE}/v1/pairs/photos/${sticker.photo}`, { headers: auth(b) })).status === 404, "a deleted picture is gone from the server");
+  while (await ca.next("message", NOTHING));
+  while (await ca.next("online", NOTHING));
+
+  // The look of the room
+  ca.send({ t: "dates", theme: "ocean", weather: "Rain" });
+  const looks = (await cb.next("dates"))?.dates;
+  check(looks?.theme === "ocean" && looks.weather === "Rain", "one changes the theme and both have it");
+  await ca.next("dates");
+  cb.send({ t: "dates", theme: null, weather: "<x>" });
+  const plain = (await ca.next("dates"))?.dates;
+  check(plain?.theme === undefined && plain.weather === "Rain", "and it can go back");
+  await cb.next("dates");
 
   // Dates
   ca.send({ t: "dates", since: "2024-02-14", meet: "2027-01-10" });
@@ -221,7 +279,7 @@ try {
   check((await cb.next("mood"))?.mood?.mine === false, "a sorry is seen as the other's");
   await ca.next("mood");
   ca.send({ t: "send", key: "m2", kind: "hug" });
-  check((await cb.next("mood")) === null, "the one who asked can't answer for both");
+  check((await cb.next("mood", NOTHING)) === null, "the one who asked can't answer for both");
   cb.send({ t: "send", key: "m3", kind: "hug" });
   check((await ca.next("mood"))?.mood === null, "a hug back makes up");
   await cb.next("mood");
@@ -229,7 +287,7 @@ try {
   await ca.next("mood");
   await cb.next("mood");
   cb.send({ t: "okay" });
-  check((await ca.next("mood")) === null, "the other can't call it settled");
+  check((await ca.next("mood", NOTHING)) === null, "the other can't call it settled");
   ca.send({ t: "okay" });
   check((await cb.next("mood"))?.mood === null, "whoever asked may let it go");
   await ca.next("mood");
@@ -239,7 +297,7 @@ try {
   const once = await call("POST", "/v1/pairs/heard", b, song("eeeeeeeeeee", "Kabira"));
   check(once.ourSong === null, "both phones reporting one listen count once");
 
-  while (await ca.next("message")); // nothing from above left waiting
+  while (await ca.next("message", NOTHING)); // nothing from above left waiting
   cb.send({ t: "name", name: "Benny" });
   check((await ca.next("name"))?.name === "Benny", "a new name is shown");
   ca.send("ping");
@@ -253,6 +311,43 @@ try {
   const intruder = await chat({ ...a, secret: "wrong" }).then(() => true, () => false);
   check(!intruder, "nor open a connection");
 
+  // Group rooms reach members who aren't connected
+  const group = await (await fetch(`${BASE}/v1/rooms`, { method: "POST" })).json();
+  const visit = async (hello) => {
+    const ws = new WebSocket(`${BASE.replace("http", "ws")}/v1/rooms/${group.code}/socket`);
+    const inbox = [];
+    ws.on("message", (d) => inbox.push(JSON.parse(d)));
+    await new Promise((resolve, reject) => ws.on("open", resolve).on("error", reject));
+    ws.send(JSON.stringify({ t: "hello", mode: "phone", stay: true, ...hello }));
+    return { ws, inbox, send: (m) => ws.send(JSON.stringify(m)), wait: () => new Promise((r) => setTimeout(r, 1000)) };
+  };
+  const ga = await visit({ name: "Asha", device: "group-phone-of-asha", hostKey: group.hostKey });
+  await ga.wait();
+  ga.send({ t: "settings", approval: "open" });
+  ga.send({ t: "look", name: "Hostel" });
+  const gb = await visit({ name: "Ben", device: "group-phone-of-ben" });
+  gb.send({ t: "push", token: "group-b" });
+  await gb.wait();
+  const quiet = pushes.length;
+  ga.send({ t: "chat", key: "g1", text: "here?" });
+  await ga.wait();
+  check(pushes.length === quiet, "someone in the group isn't pushed to");
+  gb.ws.close();
+  await ga.wait();
+  ga.send({ t: "chat", key: "g2", text: "kal milte hai" });
+  await until(() => pushes.length > quiet);
+  const gp = pushes.at(-1);
+  check(pushes.length === quiet + 1 && gp.token === "group-b" && gp.data.type === "room_message" && gp.data.code === group.code && gp.data.room === "Hostel" && gp.data.name === "Asha", "someone away is, and told which group");
+  ga.send({ t: "settings", approval: "ask" });
+  ga.send({ t: "push", token: "group-a" });
+  await ga.wait();
+  ga.ws.close();
+  await ga.wait();
+  const knock = await visit({ name: "Cara", device: "group-phone-of-cara" });
+  await until(() => pushes.at(-1).data.type === "room_request");
+  check(pushes.at(-1).data.type === "room_request" && pushes.at(-1).token === "group-a", "a knock reaches a host who isn't there");
+  knock.ws.close();
+
   const c = await call("POST", "/v1/pairs", null, { name: "C" });
   const d = await call("POST", "/v1/pairs/join", null, { code: c.code, name: "D" });
   await call("PUT", "/v1/pairs/token", d, { token: "phone-d" });
@@ -262,7 +357,7 @@ try {
   check(pushes.at(-1).token === "phone-d", "another couple's push stays with them");
   await call("DELETE", "/v1/pairs/me", b);
   check((await call("GET", "/v1/pairs/me", a)).status === 401, "unlinking ends it for both");
-  await new Promise((r) => setTimeout(r, 300));
+  await until(() => ca.ws.readyState === WebSocket.CLOSED);
   check(ca.ws.readyState === WebSocket.CLOSED, "and closes the chat");
 } catch (error) {
   failures++;
