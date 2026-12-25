@@ -1,5 +1,6 @@
 package com.sanayu.music.ui.liquid.shell
 
+import com.sanayu.music.ui.liquid.player.WaitingRing
 import com.sanayu.music.ui.liquid.player.titleMarquee
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -720,7 +721,7 @@ fun MiniPlayerAccessory(
                     overflow = TextOverflow.Clip,
                 )
                 Text(
-                    text = metadata?.artists?.joinToString { it.name }.orEmpty(),
+                    text = com.sanayu.music.ui.liquid.player.artistOrWaiting(metadata?.artists?.joinToString { it.name }.orEmpty()),
                     style = LiquidTypography.footnote,
                     color = colors.secondaryLabel,
                     maxLines = 1,
@@ -791,6 +792,7 @@ private fun ChromeGlyphButton(
             Box(Modifier.semantics { contentDescription = label }) {
                 com.sanayu.music.ui.liquid.player.TransportMark(size, tint) { morph.value }
             }
+            Box(Modifier.size(40.dp)) { WaitingRing(tint, 2.dp) }
         }
     }
 }

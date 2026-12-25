@@ -158,6 +158,7 @@ private fun AlternatePlayGlyph(isPlaying: Boolean, enabled: Boolean, onClick: ()
         contentAlignment = Alignment.Center,
     ) {
         TransportMark(60.dp, Color.White) { morph }
+        WaitingRing(Color.White, 3.dp)
     }
 }
 
@@ -259,6 +260,7 @@ private fun PlayDisc(isPlaying: Boolean, size: Dp, enabled: Boolean, onClick: ()
         contentAlignment = Alignment.Center,
     ) {
         TransportMark(size * 0.56f, ink) { morph }
+        WaitingRing(ink, 3.dp)
     }
 }
 

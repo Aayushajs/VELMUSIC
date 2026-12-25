@@ -315,4 +315,9 @@
     <string name="stats_elapsed_hm">%1$d h %2$d min</string>
     <string name="stats_leading_share">%2$d%% of your listening time went to “%1$s”</string>
     <string name="stats_elapsed_dh">%1$d d %2$d h %3$d min</string>
+
+    <!-- Rooms and their conversations -->
+    <string name="player_loading">Loading</string>
+    <string name="player_slow">Slow internet, still loading…</string>
+    <string name="player_offline">No internet. It plays when you\'re back online.</string>
 </resources>

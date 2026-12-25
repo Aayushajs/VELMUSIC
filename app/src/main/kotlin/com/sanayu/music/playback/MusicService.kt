@@ -372,6 +372,7 @@ class MusicService :
     lateinit var connectivityObserver: NetworkConnectivityObserver
     val waitingForNetworkConnection = MutableStateFlow(false)
     private val isNetworkConnected = MutableStateFlow(false)
+    val networkConnected: kotlinx.coroutines.flow.StateFlow<Boolean> get() = isNetworkConnected
 
     private lateinit var audioQuality: com.sanayu.music.constants.AudioQuality
     private lateinit var ipVersion: IpVersion
@@ -1643,7 +1644,9 @@ class MusicService :
             .setRenderersFactory(createRenderersFactory(eqProcessor, silenceProcessor, route))
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(50_000, 75_000, 450, 1_250)
+                    // Once it has run dry the network is slower than the song: starting again with
+                    // little in hand only stops again a second later.
+                    .setBufferDurationsMs(50_000, 75_000, 450, 3_000)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
             )

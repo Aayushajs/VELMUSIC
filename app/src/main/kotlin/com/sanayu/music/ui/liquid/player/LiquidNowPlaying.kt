@@ -136,6 +136,8 @@ import androidx.navigation.NavController
 import com.sanayu.music.constants.TogetherPlayerReactionsKey
 import com.sanayu.music.together.TogetherSession
 import com.sanayu.music.ui.liquid.together.LocalTogether
+import com.sanayu.music.ui.liquid.together.openPartner
+import com.sanayu.music.ui.liquid.together.openRoom
 import com.sanayu.music.ui.liquid.together.TogetherPlayerBadge
 import com.sanayu.music.ui.liquid.together.TogetherReactionsLayer
 import com.sanayu.music.LocalPlayerConnection
@@ -389,7 +391,13 @@ private fun NowPlaying(
     val floatReactions by rememberPreference(TogetherPlayerReactionsKey, true)
     val openTogether = {
         sheet.collapseSoft()
-        navController.navigate("together")
+        val pair = togetherState.pairId
+        val room = togetherState.code
+        when {
+            pair != null -> navController.openPartner(pair)
+            room != null -> navController.openRoom(room)
+            else -> navController.navigate("together")
+        }
     }
 
     val metadata by playerConnection.mediaMetadata.collectAsState()
@@ -723,7 +731,7 @@ private fun NowPlaying(
             CompositionLocalProvider(LocalLiquidBackdrop provides playerBackdrop) {
                 NowPlayingLandscape(
                     title = metadata?.title.orEmpty(),
-                    artist = metadata?.artists?.joinToString { it.name }.orEmpty(),
+                    artist = artistOrWaiting(metadata?.artists?.joinToString { it.name }.orEmpty()),
                     artwork = hiRes ?: artUrl,
                     thumbnail = artUrl,
                     metadata = metadata,
@@ -824,7 +832,7 @@ private fun NowPlaying(
                     Spacer(Modifier.height(16.dp))
                     StageTitleRow(
                         title = metadata?.title.orEmpty(),
-                        artist = metadata?.artists?.joinToString { it.name }.orEmpty(),
+                        artist = artistOrWaiting(metadata?.artists?.joinToString { it.name }.orEmpty()),
                         liked = liked,
                         onLike = { playerConnection.toggleLike() },
                         onMore = {
@@ -929,7 +937,7 @@ private fun NowPlaying(
 
                 CompactHeader(
                     title = metadata?.title.orEmpty(),
-                    artist = metadata?.artists?.joinToString { it.name }.orEmpty(),
+                    artist = artistOrWaiting(metadata?.artists?.joinToString { it.name }.orEmpty()),
                     liked = liked,
                     onLike = { playerConnection.toggleLike() },
                     onMore = {
@@ -1092,7 +1100,7 @@ private fun NowPlaying(
                 ) {
                     StageTitleRow(
                         title = metadata?.title.orEmpty(),
-                        artist = metadata?.artists?.joinToString { it.name }.orEmpty(),
+                        artist = artistOrWaiting(metadata?.artists?.joinToString { it.name }.orEmpty()),
                         liked = liked,
                         onLike = { playerConnection.toggleLike() },
                         onMore = {

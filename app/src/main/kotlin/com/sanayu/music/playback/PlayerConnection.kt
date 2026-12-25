@@ -113,6 +113,11 @@ class PlayerConnection(
     
     
     
+    /** Asked to play but not heard, and why: what a loader and its words show. */
+    val waiting: StateFlow<Waiting> = combine(playbackState, playWhenReady, service.waitingForNetworkConnection, service.networkConnected, ::waitingFor)
+        .withPatience()
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), Waiting.No)
+
     val mediaMetadata = MutableStateFlow(player.currentMetadata)
 
     // Shared and stateful rather than cold. As cold flows, every composable that collected

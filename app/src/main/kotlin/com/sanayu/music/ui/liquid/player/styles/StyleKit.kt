@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sanayu.music.ui.liquid.player.WaitingRing
 import com.sanayu.music.LocalPlayerConnection
 import com.sanayu.music.db.entities.LyricsEntity
 import com.sanayu.music.lyrics.LyricsEntry
@@ -191,6 +192,8 @@ internal fun StyleGlyphButton(
     fill: Color = Color.White.copy(alpha = 0.12f),
     tint: Color = StyleInk,
     enabled: Boolean = true,
+    /** The play button: a ring turns round it while the song loads. */
+    plays: Boolean = false,
 ) {
     val preview = com.sanayu.music.ui.liquid.customize.LocalPreviewOnly.current
     val interaction = remember { MutableInteractionSource() }
@@ -218,6 +221,7 @@ internal fun StyleGlyphButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(iconSize))
+        if (plays) WaitingRing(tint)
     }
 }
 
@@ -255,6 +259,7 @@ internal fun StyleTransport(
             iconSize = size * 0.56f,
             fill = Color.White.copy(alpha = 0.9f),
             tint = Color.Black,
+            plays = true,
         )
         StyleGlyphButton(Icons.Rounded.SkipNext, "Next", actions.next, size = size * 0.8f, iconSize = size * 0.46f, enabled = canNext)
     }
@@ -284,9 +289,10 @@ internal class StyleSong(
     val clock: StyleClock,
     val tones: StyleTones,
     val actions: StyleActions,
+    /** The artist, or why nothing is heard yet. */
+    val artist: String = metadata?.artists?.joinToString { it.name }.orEmpty(),
 ) {
     val title: String get() = metadata?.title.orEmpty()
-    val artist: String get() = metadata?.artists?.joinToString { it.name }.orEmpty()
     val artwork: String? get() = metadata?.thumbnailUrl
 }
 

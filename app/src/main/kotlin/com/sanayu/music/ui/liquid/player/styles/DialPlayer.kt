@@ -301,6 +301,7 @@ private fun DialTransport(song: StyleSong, accent: Color, modifier: Modifier) {
                 iconSize = 34.dp,
                 fill = accent,
                 tint = glyph,
+                plays = true,
             )
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {

@@ -123,7 +123,9 @@ internal fun AlternatePlayer(style: PlayerStyle, sheet: BottomSheetState, navCon
             more = actions.more,
         )
     }
-    val song = StyleSong(metadata, isPlaying, canPrevious, canNext, clock, tones, seekWithClock)
+    val song = StyleSong(metadata, isPlaying, canPrevious, canNext, clock, tones, seekWithClock,
+        com.sanayu.music.ui.liquid.player.artistOrWaiting(metadata?.artists?.joinToString { it.name }.orEmpty()),
+    )
     val editPlayer = LocalEditPlayer.current
     val statusTop = WindowInsets.statusBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Top)).asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
