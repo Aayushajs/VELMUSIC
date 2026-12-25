@@ -20,8 +20,16 @@ val SanayuReleases: List<Release> = sortReleaseHistory(listOf(
     Release(
         version = "1.1.2",
         date = null,
-        summary = "A smaller app that runs on more phones.",
+        summary = "Rooms and chats made new, in a smaller app that runs on more phones.",
+        new = listOf(
+            "Be in several rooms and linked with several people at once. Each has its own chat and songs, and your own queue waits for you.",
+            "Chats have replies, reactions, stickers and an emoji panel, and you can delete a message for everyone.",
+            "Change a room's theme and it changes for everyone in it.",
+            "Put a song on a status, and send it to WhatsApp, Instagram or a chat in Sanayu.",
+        ),
         improved = listOf(
+            "Joining a room is simpler: copy the code, or share a link that opens in the app.",
+            "You can see when a song is loading, the internet is slow or you are offline.",
             "The download is about a quarter smaller.",
             "Older 32-bit phones have their own version, and get its updates.",
             "Japanese lyrics are romanised only where they are written in kana.",

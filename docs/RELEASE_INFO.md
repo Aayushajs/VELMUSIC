@@ -4,6 +4,12 @@ The same notes appear in the app under *Settings → About → What's New*. APKs
 
 ## 1.1.2
 
+- **Several rooms at once:** be in several rooms and linked with several people. Each has its own chat and songs, and your own queue waits for you.
+- **Better chats:** replies, reactions, stickers, an emoji panel, and delete for everyone.
+- **Shared themes:** change a room's theme and it changes for everyone in it.
+- **Songs on a status:** send it to WhatsApp, Instagram or a chat in Sanayu.
+- **Simpler joining:** copy the code, or share a link that opens in the app.
+- **Slow internet:** you can see when a song is loading, the internet is slow or you are offline.
 - **A smaller app:** the download is about a quarter smaller.
 - **More phones:** older 32-bit phones have their own APK, the one ending in `-32bit`. For every other phone, take the one without it.
 - Japanese lyrics are romanised only where they are written in kana.
