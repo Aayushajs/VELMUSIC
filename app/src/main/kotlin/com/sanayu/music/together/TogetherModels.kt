@@ -80,7 +80,23 @@ data class TogetherChatMessage(
     val text: String,
     val at: Long,
     val replyTo: TogetherReply? = null,
-)
+    /** Made up by the phone that wrote it, so sending it again doesn't say it twice. */
+    val key: String? = null,
+    val kind: String = KIND_TEXT,
+    val track: TogetherTrack? = null,
+    /** Who reacted, and how: member id to emoji. */
+    val reactions: Map<String, String> = emptyMap(),
+    val deleted: Boolean = false,
+) {
+    /** Written here, and not on the server yet. */
+    val pending: Boolean get() = id.isEmpty()
+
+    companion object {
+        const val KIND_TEXT = "text"
+        const val KIND_STICKER = "sticker"
+        const val KIND_SONG = "song"
+    }
+}
 
 @Serializable
 data class TogetherRequest(val id: String, val name: String)
@@ -89,6 +105,10 @@ data class TogetherRequest(val id: String, val name: String)
 data class TogetherRoom(
     val code: String,
     val hostId: String? = null,
+    /** Who made the room. Null from a server that doesn't say, which also can't keep a room for later. */
+    val ownerId: String? = null,
+    val name: String? = null,
+    val theme: String? = null,
     val settings: TogetherSettings = TogetherSettings(),
     val members: List<TogetherMember> = emptyList(),
     val playback: TogetherPlayback? = null,
@@ -106,6 +126,9 @@ data class TogetherPreview(
     val listeners: Int = 0,
     val approval: String = "ask",
     val playing: PreviewTrack? = null,
+    val name: String? = null,
+    /** When someone last wrote. */
+    val lastChat: Long = 0,
 ) {
     @Serializable
     data class PreviewTrack(val title: String, val artist: String = "", val thumbnail: String? = null)
@@ -119,6 +142,9 @@ data class TogetherReaction(val emoji: String, val from: String, val mine: Boole
 
 const val MODE_PHONE = "phone"
 const val MODE_REMOTE = "remote"
+
+/** In the room and its chat while the phone plays its owner's own music. */
+const val MODE_AWAY = "away"
 
 /** The emoji the server accepts, in the order the reaction bar shows them. */
 val TogetherReactions = listOf("🔥", "❤️", "😂", "😍", "👏", "🎉", "🥹", "💃")

@@ -44,10 +44,14 @@ Inside `app/src/main/kotlin/com/sanayu/music/`:
 ui/liquid/      the design system and every current screen
   shell/          tab bar, navigation, mini player
   home/ player/ settings/ together/ share/ appearance/ launch/ screens/
+  chat/           message list, composer, emoji and themes, shared by rooms and couples
 ui/component/   older shared components still in use
 ui/menu/        song, album and playlist option sheets
 playback/       MusicService, downloads, audio processors
-together/       Listen Together session engine and socket
+together/       Listen Together: the one room being heard (TogetherSession), a look into any
+                other (RoomVisit), and every room the person belongs to (TogetherRooms)
+partner/        phones linked in pairs: each pair's conversation, room, daily notes, notifications
+studio/         the status maker
 social/         friends, profiles, shared links
 home/           the Home feed builder
 artwork/        cover and animated-artwork resolution

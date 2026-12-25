@@ -68,6 +68,9 @@ object TogetherServer {
         base.replaceFirst(Regex("^http"), "ws") + "/v1/rooms/$code/socket"
 
     fun inviteUrl(base: String, code: String) = "$base/j/$code"
+
+    /** Opens the page that links two phones, with [code] already in it. */
+    fun partnerUrl(base: String, code: String) = "$base/c/$code"
 }
 
 /** The two plain requests: start a session, and look at one before joining. */

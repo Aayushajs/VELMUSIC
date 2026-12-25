@@ -1589,7 +1589,21 @@ class MusicService :
                         val persistedQueue = queue.toQueue()
                         playerInitialized.first { it }
 
-                        if (isActive && player.mediaItemCount == 0) {
+                        val held = setAside
+                        if (held != null && held.items.isEmpty()) {
+                            // Back into a room before this was read: it waits its turn.
+                            val status = persistedQueue.getInitialStatus()
+                            setAside = SetAside(
+                                items = status.items,
+                                index = status.mediaItemIndex,
+                                positionMs = status.position,
+                                shuffle = held.shuffle,
+                                repeat = held.repeat,
+                                queue = persistedQueue,
+                                title = status.title,
+                                automix = held.automix,
+                            )
+                        } else if (isActive && player.mediaItemCount == 0) {
 
                             playQueue(queue = persistedQueue, playWhenReady = false, prepare = false)
                             restoredQueue = persistedQueue
@@ -2201,6 +2215,80 @@ class MusicService :
                 }
             }
         }
+    }
+
+    /** A person's own queue while a room's plays in its place. */
+    private class SetAside(
+        val items: List<MediaItem>,
+        val index: Int,
+        val positionMs: Long,
+        val shuffle: Boolean,
+        val repeat: Int,
+        val queue: Queue,
+        val title: String?,
+        val automix: List<MediaItem>,
+    )
+
+    private var setAside: SetAside? = null
+
+    /** A room has the player. What is in it then is the room's, and isn't saved as this person's own. */
+    val queueSetAside: Boolean get() = setAside != null
+
+    fun setQueueAside() {
+        if (setAside != null) return
+        if (cachedPersistentQueue && player.mediaItemCount > 0) queueSnapshot()?.let { snapshot ->
+            saveQueueJob?.cancel()
+            saveQueueJob = scope.launch(Dispatchers.IO) { writeQueueSnapshot(snapshot) }
+        }
+        setAside = SetAside(
+            items = List(player.mediaItemCount) { player.getMediaItemAt(it) },
+            index = player.currentMediaItemIndex,
+            positionMs = player.currentPosition,
+            shuffle = player.shuffleModeEnabled,
+            repeat = player.repeatMode,
+            queue = currentQueue,
+            title = queueTitle,
+            automix = automixItems.value,
+        )
+        // Room songs aren't followed by more of what this person was on.
+        currentQueue = EmptyQueue
+        automixItems.value = emptyList()
+        playQueueGeneration++
+    }
+
+    /** Something else is about to play instead. */
+    fun dropSetAsideQueue() {
+        setAside = null
+    }
+
+    /** The room is over for this phone: its own queue again, waiting where it was left. */
+    fun bringBackQueue() {
+        val own = setAside ?: return
+        setAside = null
+        playQueueGeneration++
+        val current = player.currentMediaItem?.mediaId
+        // Whoever led with their own songs is still on one of them, so it simply plays on.
+        val still = if (current == null) -1 else own.items.indexOfFirst { it.mediaId == current }
+        val plays = still >= 0 && player.playWhenReady
+        val at = if (still >= 0) player.currentPosition else own.positionMs
+        currentQueue = own.queue
+        automixItems.value = own.automix
+        if (own.items.isEmpty()) {
+            player.playWhenReady = false
+            player.clearMediaItems()
+            return
+        }
+        player.shuffleModeEnabled = false
+        player.setMediaItems(own.items, if (still >= 0) still else own.index.coerceIn(own.items.indices), at)
+        player.repeatMode = own.repeat
+        player.playWhenReady = plays
+        player.prepare()
+        if (own.shuffle) {
+            player.shuffleModeEnabled = true
+            applyShuffleOrder(player.currentMediaItemIndex, player.mediaItemCount, cachedShufflePlaylistFirst)
+        }
+        queueTitle = own.title
+        if (cachedPersistentQueue) saveQueueToDisk()
     }
 
     private var restoredQueueAwaitingPrepare = false
@@ -4301,6 +4389,7 @@ class MusicService :
     }
 
     private fun saveQueueToDisk() {
+        if (setAside != null) return
         val snapshot = queueSnapshot() ?: return
         saveQueueJob?.cancel()
         saveQueueJob = scope.launch(Dispatchers.IO) {
@@ -4337,7 +4426,7 @@ class MusicService :
     )
 
     private fun savePlayerStateToDisk() {
-        if (player.mediaItemCount == 0) return
+        if (setAside != null || player.mediaItemCount == 0) return
         val state = playerStateNow(savedQueueIndex())
         scope.launch(Dispatchers.IO) { writePlayerState(state) }
     }
@@ -4460,7 +4549,8 @@ class MusicService :
         }
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         usbBitPerfect.clear()
-        if (cachedPersistentQueue) {
+        // A room's songs aren't the person's own queue: theirs was saved when it was set aside.
+        if (cachedPersistentQueue && setAside == null) {
 
             saveQueueJob?.cancel()
             queueSnapshot()?.let { writeQueueSnapshot(it) }

@@ -150,16 +150,20 @@ fun NavGraphBuilder.navigationBuilder(
         com.sanayu.music.ui.liquid.share.SongCardScreen(navController)
     }
 
-    screen("partner/photos") {
-        com.sanayu.music.partner.PartnerAlbumScreen(navController)
+    screen("partner/photos?id={id}", listOf(navArgument("id") { type = NavType.StringType; defaultValue = "" })) { entry ->
+        com.sanayu.music.partner.PartnerAlbumScreen(navController, entry.arguments?.getString("id").orEmpty())
     }
 
-    screen("partner") {
-        com.sanayu.music.partner.PartnerScreen(navController)
+    // "new" links one more; without an id it is whoever's page was open last.
+    screen(
+        route = com.sanayu.music.ui.liquid.together.PARTNER_ROUTE,
+        arguments = listOf("id", "code", "listen").map { navArgument(it) { type = NavType.StringType; nullable = true; defaultValue = null } },
+    ) { entry ->
+        com.sanayu.music.partner.PartnerScreen(navController, code = entry.arguments?.getString("code"), listen = entry.arguments?.getString("listen") == "1")
     }
 
-    screen("together/chat") {
-        com.sanayu.music.ui.liquid.together.TogetherChatScreen(navController)
+    screen(com.sanayu.music.ui.liquid.together.ROOM_ROUTE, listOf(navArgument("code") { type = NavType.StringType })) { entry ->
+        com.sanayu.music.ui.liquid.together.RoomScreen(navController, entry.arguments?.getString("code").orEmpty())
     }
 
     screen("history") {

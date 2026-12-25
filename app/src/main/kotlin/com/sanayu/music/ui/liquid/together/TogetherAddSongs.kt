@@ -76,6 +76,9 @@ fun ColumnScope.TogetherAddSongs(
     /** Adds a fourth way: send the song as a message instead of playing it. */
     sendInChat: ((MediaMetadata) -> Unit)? = null,
     startWithChat: Boolean = false,
+    /** Songs picked here only go into a conversation: its room's music isn't on. */
+    onlyChat: Boolean = false,
+    @androidx.annotation.StringRes chatHint: Int = R.string.together_add_chat_subtitle,
     /** Shown before anything is typed, after the person's own songs. */
     suggestions: List<MediaMetadata> = emptyList(),
     suggestionsTitle: String = "",
@@ -86,7 +89,7 @@ fun ColumnScope.TogetherAddSongs(
     val canPlay = state.canControl || (playHere != null && !state.isLive)
     val offline = playHere.takeIf { !state.isLive }
     val modes = if (offline != null) listOf(PickMode.Now) else if (canPlay) listOf(PickMode.Now, PickMode.Next, PickMode.Last) else listOf(PickMode.Last, PickMode.Next)
-    val choices = if (sendInChat != null) modes + PickMode.Chat else modes
+    val choices = if (onlyChat) listOf(PickMode.Chat) else if (sendInChat != null) modes + PickMode.Chat else modes
     var query by rememberSaveable { mutableStateOf("") }
     var chosenMode by rememberSaveable { mutableStateOf(if (startWithChat && sendInChat != null) PickMode.Chat else if (canPlay) PickMode.Now else PickMode.Last) }
     // The host can take driving away while the sheet is open.
@@ -152,7 +155,7 @@ fun ColumnScope.TogetherAddSongs(
     Column(Modifier.padding(horizontal = PageMargin).padding(top = 6.dp, bottom = 10.dp)) {
         Text(stringResource(R.string.together_add_title), style = LiquidTypography.title3, color = colors.label)
         Text(
-            stringResource(R.string.together_add_subtitle),
+            stringResource(if (onlyChat) chatHint else R.string.together_add_subtitle),
             style = LiquidTypography.footnote,
             color = colors.secondaryLabel,
             modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),

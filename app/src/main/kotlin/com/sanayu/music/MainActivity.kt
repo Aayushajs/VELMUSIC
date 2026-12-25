@@ -19,6 +19,9 @@ import android.Manifest
 import android.annotation.SuppressLint
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.flow.first
+import com.sanayu.music.ui.liquid.together.NEW_PARTNER
+import com.sanayu.music.ui.liquid.together.openPartner
+import com.sanayu.music.ui.liquid.together.openRoom
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.animation.ValueAnimator
@@ -897,11 +900,11 @@ class MainActivity : ComponentActivity() {
                 val showLiquidTabs = shouldShowNavigationBar && !showRail
                 val routePath = currentRoute?.substringBefore('?')
                 val chromeHidden = routePath == "update" ||
-                    currentRoute == "together/chat" ||
-                    currentRoute == "partner" ||
+                    routePath == com.sanayu.music.ui.liquid.together.ROOM_ROUTE ||
+                    routePath == "partner" ||
                     currentRoute == "card" ||
                     currentRoute == "studio" ||
-                    currentRoute == "partner/photos" ||
+                    routePath == "partner/photos" ||
                     currentRoute == "login" ||
                     currentRoute == "ambient_mode" ||
                     currentRoute == "uptime" ||
@@ -1089,10 +1092,11 @@ class MainActivity : ComponentActivity() {
 
                 var launchIntentHandled by rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
-                    if (launchIntentHandled) return@LaunchedEffect
+                    // One that came while the page was still being put back is new, whatever was handled before.
+                    val queued = pendingIntent
+                    if (launchIntentHandled && queued == null) return@LaunchedEffect
                     launchIntentHandled = true
 
-                    val queued = pendingIntent
                     if (queued != null) {
                         pendingIntent = null
                         handleLaunchIntent(queued, navController)
@@ -1105,6 +1109,11 @@ class MainActivity : ComponentActivity() {
                     } else if (intent != null && intent.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
                         handleAssistantSearchIntent(intent, navController)
                     }
+                }
+
+                // Short things a room has to say, wherever in the app its owner is.
+                LaunchedEffect(Unit) {
+                    together.notices.collect { android.widget.Toast.makeText(this@MainActivity, it, android.widget.Toast.LENGTH_SHORT).show() }
                 }
 
                 DisposableEffect(Unit) {
@@ -1538,13 +1547,15 @@ class MainActivity : ComponentActivity() {
 
         if (uri.scheme == "sanayu" && uri.host.equals("partner", ignoreCase = true)) {
             intent.data = null
-            navController.navigate("partner") { launchSingleTop = true }
+            navController.openPartner(uri.getQueryParameter("id"), uri.getQueryParameter("code")?.let(com.sanayu.music.together.TogetherSession::normalizeCode), listen = uri.getQueryParameter("listen") == "1")
             return
         }
 
         if (uri.scheme == "sanayu" && uri.host.equals("together", ignoreCase = true)) {
             intent.data = null
-            navController.navigate("together")
+            val room = uri.getQueryParameter("room")?.let(com.sanayu.music.together.TogetherSession::normalizeCode)
+                ?: together.state.value.takeIf { it.isLive && !it.pair }?.code
+            if (room != null) navController.openRoom(room) else navController.navigate("together") { launchSingleTop = true }
             return
         }
 
@@ -1560,6 +1571,18 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(Intent.EXTRA_TEXT)
         val coroutineScope = lifecycle.coroutineScope
 
+        val fromTogether = uri.host.equals(com.sanayu.music.together.TogetherServer.base(this)?.toUri()?.host, ignoreCase = true) ||
+            uri.host.equals(com.sanayu.music.BuildConfig.TOGETHER_SERVER_URL.toUri().host, ignoreCase = true)
+        // A shared song: "/s/ID" on the Together server is the same song by its usual link.
+        if (fromTogether && uri.pathSegments.firstOrNull() == "s") {
+            uri = com.sanayu.music.social.SanayuLinks.song(uri.pathSegments.getOrNull(1).orEmpty()).toUri()
+        }
+        // A link that links two phones: "/c/CODE" on the Together server.
+        if (fromTogether && uri.pathSegments.firstOrNull() == "c") {
+            navController.openPartner(NEW_PARTNER, uri.pathSegments.getOrNull(1)?.let(com.sanayu.music.together.TogetherSession::normalizeCode))
+            return
+        }
+
         val listenCode = uri.getQueryParameter("code")
             ?: uri.getQueryParameter("room")
             ?: uri.pathSegments.getOrNull(1)
@@ -1567,8 +1590,12 @@ class MainActivity : ComponentActivity() {
             uri.pathSegments.firstOrNull() == "j" ||
             uri.host?.equals("listen", ignoreCase = true) == true
         if (!listenCode.isNullOrBlank() && isListenLink) {
-            together.join(listenCode)
-            navController.navigate("together")
+            val room = com.sanayu.music.together.TogetherSession.normalizeCode(listenCode)
+            if (room == null) navController.navigate("together") { launchSingleTop = true }
+            else {
+                together.join(room)
+                navController.openRoom(room)
+            }
             return
         }
 

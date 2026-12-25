@@ -65,7 +65,7 @@ Each of these is off until you choose it, and stops when you disconnect it.
 | Feature | What is shared | With |
 | :-- | :-- | :-- |
 | **Sanayu Social** | Your Google sign-in identifies your account. Your profile, your friends list and the song you're playing are stored so friends can see them. | Sanayu's servers |
-| **Listen Together** | The name you pick, the shared queue, votes, reactions and chat, so everyone in the session stays in step. | Sanayu's servers |
+| **Listen Together** | The name you pick, the shared queue, votes, reactions and chat, so everyone in the room stays in step, and an address for notifications of new messages. A room keeps its last 200 messages, and is deleted once nobody has opened it for 30 days. | Sanayu's servers |
 | **Shared playlist links** | The playlist's name and songs, so the link can open it. | Sanayu's servers |
 | **Spotify** | Sanayu reads your playlists, Liked Songs and mixes from your account. | Spotify |
 | **Discord** | The song you're playing appears as your status. | Discord |

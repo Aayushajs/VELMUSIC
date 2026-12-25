@@ -76,6 +76,8 @@ import com.music.innertube.YouTube
 import com.sanayu.music.LocalDatabase
 import com.sanayu.music.LocalDownloadUtil
 import com.sanayu.music.ui.liquid.together.LocalTogether
+import com.sanayu.music.ui.liquid.together.openPartner
+import com.sanayu.music.ui.liquid.together.openRoom
 import com.sanayu.music.ui.liquid.share.shareSong
 import com.sanayu.music.LocalPlayerConnection
 import com.sanayu.music.R
@@ -507,6 +509,7 @@ fun PlayerMenu(
                                 description = {
                                     Text(
                                         text = when {
+                                            togetherState.pair -> stringResource(R.string.partner_both_listening)
                                             togetherState.isLive -> stringResource(
                                                 R.string.together_menu_live,
                                                 togetherState.listeners,
@@ -525,10 +528,15 @@ fun PlayerMenu(
                                     )
                                 },
                                 onClick = {
-                                    if (!togetherState.active && together.serverConfigured) together.start()
                                     onDismiss()
                                     playerBottomSheetState.collapseSoft()
-                                    navController.navigate("together")
+                                    val pair = togetherState.pairId
+                                    val room = togetherState.code
+                                    when {
+                                        pair != null -> navController.openPartner(pair)
+                                        room != null -> navController.openRoom(room)
+                                        else -> navController.navigate("together")
+                                    }
                                 }
                             )
                         )
