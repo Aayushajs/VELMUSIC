@@ -84,7 +84,7 @@ Variants are ABI × flavour × type: `universal` / `arm64` / `armeabi` / `x86` /
 - `local.properties` (from `local.properties.template`): the SDK path.
 - `app/google-services.json`: optional. Without it a `gms` build compiles with Firebase unconfigured.
 - Release signing: Gradle reads `SANAYU_KEYSTORE_PATH` and `SANAYU_KEYSTORE_PASSWORD`. CI decodes the `SANAYU_KEYSTORE_BASE64` secret and checks the APK's certificate. Official SHA-256:
-  `F3:70:1C:9C:1C:87:54:F4:79:A9:D2:20:D6:E6:56:B1:12:1C:CA:43:B6:1C:7B:BE:FD:15:D8:32:A8:2B:19:46`.
+  `85:04:14:B1:3A:27:E0:3B:BD:43:9D:1C:AD:41:05:B7:55:8D:C1:D6:20:B5:98:64:89:FD:75:AF:1A:E8:23:35`.
 - Never commit `local.properties`, a keystore or its password, or a real `google-services.json`.
 
 ## Tests

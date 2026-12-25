@@ -23,7 +23,7 @@ You'll get a reply once the report has been read, and credit in the release note
 Official releases are signed with one key. Its SHA-256 fingerprint is:
 
 ```
-F3:70:1C:9C:1C:87:54:F4:79:A9:D2:20:D6:E6:56:B1:12:1C:CA:43:B6:1C:7B:BE:FD:15:D8:32:A8:2B:19:46
+85:04:14:B1:3A:27:E0:3B:BD:43:9D:1C:AD:41:05:B7:55:8D:C1:D6:20:B5:98:64:89:FD:75:AF:1A:E8:23:35
 ```
 
 Check a download with `apksigner verify --print-certs Sanayu-*.apk`. An APK with any other fingerprint was not built by this project.
