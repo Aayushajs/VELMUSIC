@@ -61,10 +61,49 @@ ${playing?.thumbnail ? `<meta property="og:image" content="${escapeHtml(playing.
 <script>
   // Android browsers open the app from an intent link and fall back to the download page.
   var open = document.getElementById("open");
-  if (open && /Android/i.test(navigator.userAgent)) open.href = ${JSON.stringify(intentLink)};
+  if (open && /Android/i.test(navigator.userAgent)) {
+    open.href = ${JSON.stringify(intentLink)};
+    // Straight into the app where the browser allows it; the button stays for where it doesn't.
+    location.href = ${JSON.stringify(`intent://listen?code=${code}#Intent;scheme=sanayu;end`)};
+  }
 </script>
 </body>
 </html>`;
+}
+
+/** What a link to link two phones opens where the app isn't there to take it. */
+export function partnerPage(code, env) {
+  const download = env.APP_DOWNLOAD_URL ? `S.browser_fallback_url=${encodeURIComponent(env.APP_DOWNLOAD_URL)};` : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your own room on Sanayu</title>
+<meta property="og:title" content="Your own room on Sanayu"><meta property="og:description" content="Link our phones, and listen and talk together.">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#fff;font:17px/1.4 -apple-system,"Inter","Segoe UI",Roboto,sans-serif;text-align:center}main{width:min(420px,100% - 40px)}p{color:rgba(235,235,245,.6)}.code{font:600 30px/1 ui-monospace,Menlo,monospace;letter-spacing:.2em;margin:24px 0}a{display:block;padding:15px 20px;margin-top:10px;border-radius:999px;font-weight:600;text-decoration:none;color:#fff;background:#d81b4a}</style></head>
+<body><main><h1>Your own room on Sanayu</h1><p>Link your two phones to listen and talk together.</p><div class="code">${escapeHtml(code)}</div>
+<a id="open" href="sanayu://partner?code=${escapeHtml(code)}">Open in Sanayu</a>${env.APP_DOWNLOAD_URL ? `<a style="background:rgba(118,118,128,.24)" href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Sanayu for Android</a>` : ""}</main>
+<script>if (/Android/i.test(navigator.userAgent)) { document.getElementById("open").href = ${JSON.stringify(`intent://partner?code=${code}#Intent;scheme=sanayu;${download}end`)}; location.href = ${JSON.stringify(`intent://partner?code=${code}#Intent;scheme=sanayu;end`)}; }</script></body></html>`;
+}
+
+/** A song someone shared: into the app where it is there, and on YouTube Music for everyone else. */
+export function songPage(id, env) {
+  const web = `https://music.youtube.com/watch?v=${id}`;
+  const intent = (rest) => JSON.stringify(`intent://watch?v=${id}#Intent;scheme=sanayu;${rest}end`);
+  const cover = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>A song for you on Sanayu</title>
+<meta property="og:title" content="A song for you on Sanayu"><meta property="og:description" content="Tap to listen."><meta property="og:image" content="${cover}">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#fff;font:17px/1.4 -apple-system,"Inter","Segoe UI",Roboto,sans-serif;text-align:center}main{width:min(420px,100% - 40px)}img{width:220px;height:220px;object-fit:cover;border-radius:14px}a{display:block;padding:15px 20px;margin-top:10px;border-radius:999px;font-weight:600;text-decoration:none;color:#fff;background:rgba(118,118,128,.24)}a#open{background:#d81b4a}</style></head>
+<body><main><img src="${cover}" alt=""><h1>A song for you</h1>
+<a id="open" href="sanayu://watch?v=${id}">Open in Sanayu</a><a href="${web}">Listen on YouTube Music</a>${env.APP_DOWNLOAD_URL ? `<a href="${escapeHtml(env.APP_DOWNLOAD_URL)}">Get Sanayu for Android</a>` : ""}</main>
+<script>if (/Android/i.test(navigator.userAgent)) { document.getElementById("open").href = ${intent(`S.browser_fallback_url=${encodeURIComponent(web)};`)}; location.href = ${intent("")}; }</script></body></html>`;
+}
+
+/** Tells Android which apps may open this server's links without asking or showing the page. */
+export function assetLinks(env) {
+  const list = (value) => String(value ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+  const fingerprints = list(env.ANDROID_CERT_SHA256).map((v) => v.toUpperCase());
+  if (!fingerprints.length) return [];
+  return list(env.ANDROID_PACKAGES).map((name) => ({
+    relation: ["delegate_permission/common.handle_all_urls"],
+    target: { namespace: "android_app", package_name: name, sha256_cert_fingerprints: fingerprints },
+  }));
 }
 
 export function homePage(env) {

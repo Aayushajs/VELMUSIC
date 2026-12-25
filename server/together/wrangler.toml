@@ -10,6 +10,10 @@ ROOM_SIZE = "32"
 # Where the invite page sends people who don't have Sanayu yet.
 # Empty: the page shows no download button.
 APP_DOWNLOAD_URL = ""
+# For /.well-known/assetlinks.json, so invite links open the app and not this server's page: the app's
+# packages and the SHA-256 fingerprints of the certificates that sign them, comma-separated.
+ANDROID_PACKAGES = "com.sanayu.app,com.sanayu.app.debug"
+ANDROID_CERT_SHA256 = "85:04:14:B1:3A:27:E0:3B:BD:43:9D:1C:AD:41:05:B7:55:8D:C1:D6:20:B5:98:64:89:FD:75:AF:1A:E8:23:35"
 # What writes new lines for the status maker (src/lines.js). Groq needs GROQ_API_KEY, a secret;
 # without it Workers AI does the work. AI_MODEL = "off" leaves only the lines inside the app.
 GROQ_MODEL = "openai/gpt-oss-120b"

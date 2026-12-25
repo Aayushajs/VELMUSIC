@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { invitePage, homePage } from "./pages.js";
+import { assetLinks, invitePage, homePage, partnerPage, songPage } from "./pages.js";
+import { push } from "./push.js";
 import { linesRoute } from "./lines.js";
 import { pairPhoto, pairRoute, pairSocket } from "./pair.js";
 
@@ -27,15 +28,24 @@ const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 
 const MAX_MEMBERS = 32;
 const MAX_QUEUE = 200;
-const MAX_CHAT = 60;
+const MAX_CHAT = 200;
 const HOST_GRACE_MS = 45_000;
 /** In a couple's own room either of the two can carry on, so there is less to wait for. */
 const PAIR_GRACE_MS = 8_000;
 const MEMBER_FORGET_MS = 10 * 60_000;
 const EMPTY_ROOM_TTL_MS = 15 * 60_000;
+/** Someone who keeps the room on their list stays a member this long without opening it, and so does the room. */
+const STAY_MS = 30 * 24 * 60 * 60_000;
+/** Everyone who belongs to a group, listening or not. */
+const MAX_BELONGING = 100;
 const PENDING_ADD_TTL_MS = 8_000;
 const REACTIONS = ["🔥", "❤️", "😂", "😍", "👏", "🎉", "🥹", "💃"];
-const MODES = ["phone", "remote"];
+/** "away": in the room and its chat, but this phone plays its owner's own music. */
+const MODES = ["phone", "remote", "away"];
+const CHAT_KINDS = ["text", "sticker", "song"];
+const THEME_RE = /^[a-z]{2,16}$/;
+/** One emoji, however many code points it is made of. */
+const EMOJI_RE = /^(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3])[^\s<>&"']{1,24}$/u;
 const APPROVALS = ["ask", "open"];
 
 const TRACK_ID_RE = /^[A-Za-z0-9_\-.:]{1,64}$/;
@@ -60,6 +70,7 @@ async function route(request, env) {
   if (method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
   if (path === "/" && method === "GET") return html(homePage(env));
+  if (path === "/.well-known/assetlinks.json" && method === "GET") return json(assetLinks(env));
   if (path === "/v1/health") return json({ ok: true, protocol: PROTOCOL, time: Date.now() });
   if (path === "/v1/lines" && method === "GET") {
     const [status, body] = await linesRoute(url, env);
@@ -91,6 +102,9 @@ async function route(request, env) {
     const preview = res.ok ? await res.json() : null;
     return html(invitePage(code, preview, url.origin, env));
   }
+  // A partner's invite. Opening the page must not use the code up, so it isn't looked at here.
+  if ((match = path.match(/^\/c\/([A-Za-z0-9]+)$/)) && method === "GET") return html(partnerPage(normalizeCode(match[1]), env));
+  if ((match = path.match(/^\/s\/([A-Za-z0-9_-]{11})$/)) && method === "GET") return html(songPage(match[1], env));
   return json({ error: "not_found", message: "Not found" }, 404);
 }
 
@@ -141,7 +155,7 @@ export class TogetherRoom extends DurableObject {
    */
   isFull(device) {
     const members = Object.values(this.room.members);
-    if (!this.isPair) return members.filter((m) => m.connected).length >= this.size;
+    if (!this.isPair) return members.filter((m) => m.connected).length >= this.size || members.length >= MAX_BELONGING;
     return members.filter((m) => !device || m.device !== device).length >= this.size;
   }
 
@@ -191,6 +205,9 @@ export class TogetherRoom extends DurableObject {
       hostKey: randomToken(16),
       key,
       hostId: null,
+      ownerId: null,
+      name: null,
+      theme: null,
       ended: false,
       settings: { approval: key ? "open" : "ask", guestsCanAdd: true, guestsCanControl: !!key || this.isPair, votesReorder: true },
       members: {},
@@ -219,6 +236,8 @@ export class TogetherRoom extends DurableObject {
       host: host?.name ?? null,
       listeners: Object.values(room.members).filter((m) => m.connected).length,
       approval: room.settings.approval,
+      name: room.name ?? null,
+      lastChat: room.chat.at(-1)?.at ?? 0,
       playing: track ? { title: track.title, artist: track.artist, thumbnail: track.thumbnail ?? null } : null,
     };
   }
@@ -271,7 +290,7 @@ export class TogetherRoom extends DurableObject {
     const attachment = ws.deserializeAttachment() ?? {};
     if (attachment.pendingId && room.pending[attachment.pendingId]) {
       delete room.pending[attachment.pendingId];
-      this.sendToHost({ t: "request.cancel", id: attachment.pendingId });
+      this.sendToManagers({ t: "request.cancel", id: attachment.pendingId });
       await this.save();
       return;
     }
@@ -298,22 +317,26 @@ export class TogetherRoom extends DurableObject {
     const device = typeof msg.device === "string" ? msg.device.slice(0, 64) : "";
     const mode = MODES.includes(msg.mode) ? msg.mode : "phone";
 
-    // Coming back: the token is the member's identity for the life of the session.
-    if (typeof msg.token === "string") {
-      const member = Object.values(room.members).find((m) => m.token === msg.token);
-      if (member) {
-        member.connected = true;
-        member.lastSeen = Date.now();
-        if (name) member.name = name;
-        if (member.id === room.hostId) room.hostGoneSince = null;
-        ws.serializeAttachment({ ...attachment, memberId: member.id });
-        room.emptySince = null;
-        this.takeOver(member);
-        await this.save();
-        this.welcome(ws, member);
-        this.broadcastRoom(ws);
-        return;
-      }
+    // Coming back: the token is the member's identity for the life of the session. In a group a phone that
+    // lost its token is still the same member; a pair gives such a phone its seat back further down.
+    const known = Object.values(room.members).find((m) => typeof msg.token === "string" && m.token === msg.token)
+      ?? (!this.isPair && device.length >= 16 ? Object.values(room.members).find((m) => m.device === device) : null);
+    if (known) {
+      known.connected = true;
+      known.lastSeen = Date.now();
+      if (name) known.name = name;
+      if (MODES.includes(msg.mode)) known.mode = msg.mode;
+      if (msg.stay === true) known.stay = true;
+      if (known.id === room.hostId) room.hostGoneSince = null;
+      ws.serializeAttachment({ ...attachment, memberId: known.id });
+      room.emptySince = null;
+      this.takeOver(known);
+      this.ensureHost();
+      await this.save();
+      await this.scheduleAlarm();
+      this.welcome(ws, known);
+      this.broadcastRoom(ws);
+      return;
     }
 
     if (device && room.banned.includes(device)) {
@@ -343,18 +366,25 @@ export class TogetherRoom extends DurableObject {
       ws.serializeAttachment({ ...attachment, pendingId: id });
       await this.save();
       safeSend(ws, { t: "waiting", host: room.members[room.hostId]?.name ?? null, hostPresent: !!hostPresent });
-      this.sendToHost({ t: "request", id, name: room.pending[id].name });
+      this.sendToManagers({ t: "request", id, name: room.pending[id].name });
+      const managers = [...new Set([room.hostId, room.ownerId])].map((m) => room.members[m]).filter(Boolean);
+      if (!managers.some((m) => m.connected)) {
+        await this.pushTo(managers, { type: "room_request", name: room.pending[id].name, text: "" }, "request");
+      }
       return;
     }
 
-    const member = this.addMember(name || "Guest", device, mode);
+    const member = this.addMember(name || "Guest", device, mode, msg.stay === true);
     if (isCreator || !room.hostId) {
       room.hostId = member.id;
       room.hostGoneSince = null;
     }
+    if (isCreator) room.ownerId = member.id;
     this.takeOver(member);
+    this.ensureHost();
     ws.serializeAttachment({ ...attachment, memberId: member.id });
     await this.save();
+    await this.scheduleAlarm();
     this.welcome(ws, member);
     this.broadcastRoom(ws);
   }
@@ -373,7 +403,23 @@ export class TogetherRoom extends DurableObject {
     room.hostGoneSince = null;
   }
 
-  addMember(name, device, mode) {
+  /** The host left for good or plays their own music: whoever is here to listen leads instead. */
+  ensureHost() {
+    const room = this.room;
+    const host = room.members[room.hostId];
+    const gone = !host || (!host.connected && room.hostGoneSince && Date.now() - room.hostGoneSince >= this.hostGrace);
+    return gone || host?.mode === "away" ? this.promoteHost() : false;
+  }
+
+  /** Those who could lead the room now, whoever has been here longest first; a phone that plays goes before a remote. */
+  successors() {
+    const room = this.room;
+    return Object.values(room.members)
+      .filter((m) => m.connected && m.mode !== "away" && m.id !== room.hostId)
+      .sort((a, b) => (a.mode === "remote") - (b.mode === "remote") || a.joinedAt - b.joinedAt);
+  }
+
+  addMember(name, device, mode, stay = false) {
     const room = this.room;
     const id = randomId("m");
     // The same phone coming back to a pair without its token takes over its old seat.
@@ -389,7 +435,7 @@ export class TogetherRoom extends DurableObject {
         s.close(4403, "replaced");
       }
     }
-    const member = { id, name, device, mode, token: randomToken(24), joinedAt: Date.now(), lastSeen: Date.now(), connected: true };
+    const member = { id, name, device, mode, token: randomToken(24), joinedAt: Date.now(), lastSeen: Date.now(), connected: true, stay };
     room.members[id] = member;
     room.emptySince = null;
     return member;
@@ -416,6 +462,11 @@ export class TogetherRoom extends DurableObject {
       control: this.onControl,
       react: this.onReact,
       chat: this.onChat,
+      "chat.react": this.onChatReact,
+      "chat.delete": this.onChatDelete,
+      "chat.typing": this.onChatTyping,
+      look: this.onLook,
+      push: this.onPush,
       mode: this.onMode,
       rename: this.onRename,
       approve: this.onApprove,
@@ -581,23 +632,113 @@ export class TogetherRoom extends DurableObject {
   }
 
   async onChat(ws, member, msg) {
-    const text = typeof msg.text === "string" ? msg.text.trim().slice(0, 500) : "";
-    if (!text) return;
-    if (!this.allow(member.id, "chat", 12, 10_000)) return this.error(ws, "slow_down", "You're sending messages too fast");
     const room = this.room;
+    const kind = CHAT_KINDS.includes(msg.kind) ? msg.kind : "text";
+    const track = kind === "song" ? cleanTrack(msg.track) : null;
+    if (kind === "song" && (!track || track.local)) return this.error(ws, "bad_track", "That song can't be shared");
+    // Line breaks are part of a message; other control characters aren't.
+    const text = typeof msg.text === "string" ? msg.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim().slice(0, 500) : "";
+    if (!text && !track) return;
+    const key = typeof msg.key === "string" ? msg.key.slice(0, 40) : null;
+    // Sent again after a lost connection, it is the same message.
+    const known = key && room.chat.find((m) => m.key === key && m.from.id === member.id);
+    if (known) return safeSend(ws, { t: "chat", message: known });
+    if (!this.allow(member.id, "chat", 12, 10_000)) {
+      safeSend(ws, { t: "chat.refused", key });
+      return this.error(ws, "slow_down", "You're sending messages too fast");
+    }
     const reply = msg.replyTo && typeof msg.replyTo === "object"
       ? { id: String(msg.replyTo.id ?? "").slice(0, 40), name: cleanName(msg.replyTo.name) ?? "", text: String(msg.replyTo.text ?? "").slice(0, 140) }
       : null;
     const message = { id: randomId("c"), from: { id: member.id, name: member.name }, text, at: Date.now(), replyTo: reply };
+    if (key) message.key = key;
+    if (kind !== "text") message.kind = kind;
+    if (track) message.track = track;
     room.chat.push(message);
     if (room.chat.length > MAX_CHAT) room.chat.splice(0, room.chat.length - MAX_CHAT);
     await this.save();
     this.broadcast({ t: "chat", message });
+    const absent = Object.values(room.members).filter((m) => !m.connected);
+    await this.pushTo(absent, { type: "room_message", name: member.name, kind, text: (text || track.title).slice(0, 300) }, "message");
+  }
+
+  /** One reaction each; the same again, or none, takes it back. */
+  async onChatReact(ws, member, msg) {
+    const message = this.room.chat.find((m) => m.id === msg.id);
+    if (!message || message.deleted || !this.allow(member.id, "chat.react", 20, 10_000)) return;
+    const reactions = { ...(message.reactions ?? {}) };
+    if (typeof msg.emoji === "string" && EMOJI_RE.test(msg.emoji)) reactions[member.id] = msg.emoji;
+    else delete reactions[member.id];
+    if (Object.keys(reactions).length) message.reactions = reactions;
+    else delete message.reactions;
+    await this.save();
+    this.broadcast({ t: "chat.update", message });
+  }
+
+  /** Whoever wrote it, or who runs the room. What it said is gone from the server too. */
+  async onChatDelete(ws, member, msg) {
+    const room = this.room;
+    const at = room.chat.findIndex((m) => m.id === msg.id);
+    const message = room.chat[at];
+    if (!message || (message.from.id !== member.id && !this.manages(member))) return;
+    room.chat[at] = { id: message.id, key: message.key, from: message.from, at: message.at, text: "", deleted: true };
+    // Answers quote what they answer.
+    const quoting = room.chat.filter((m) => m.replyTo?.id === message.id);
+    for (const answer of quoting) answer.replyTo = { ...answer.replyTo, text: "" };
+    await this.save();
+    for (const changed of [room.chat[at], ...quoting]) this.broadcast({ t: "chat.update", message: changed });
+  }
+
+  async onChatTyping(ws, member) {
+    if (!this.allow(member.id, "typing", 6, 10_000)) return;
+    this.broadcast({ t: "chat.typing", from: { id: member.id, name: member.name } }, ws);
+  }
+
+  /** What the room is called and how it looks, the same for everyone. */
+  async onLook(ws, member, msg) {
+    const room = this.room;
+    if (!this.allow(member.id, "look", 20, 60_000)) return;
+    if (msg.name === null) room.name = null;
+    else if (typeof msg.name === "string") room.name = cleanName(msg.name, 30) ?? room.name;
+    if (msg.theme === null) room.theme = null;
+    else if (typeof msg.theme === "string" && THEME_RE.test(msg.theme)) room.theme = msg.theme;
+    await this.save();
+    this.broadcastRoom();
+  }
+
+  /** Where to reach this phone while it isn't connected. */
+  async onPush(ws, member, msg) {
+    const token = typeof msg.token === "string" ? msg.token.slice(0, 4096) : "";
+    if ((member.push ?? "") === token) return;
+    if (token) member.push = token;
+    else delete member.push;
+    await this.save();
+  }
+
+  async pushTo(members, data, topic) {
+    const room = this.room;
+    const reachable = members.filter((m) => m.push);
+    if (!reachable.length) return;
+    const full = { ...data, code: room.code, room: room.name ?? "", at: String(Date.now()) };
+    const results = await Promise.all(reachable.map((m) => push(this.env, m.push, full, { urgent: true, topic })));
+    const gone = reachable.filter((_, i) => results[i] === "gone");
+    for (const member of gone) delete member.push;
+    if (gone.length) await this.save();
   }
 
   async onMode(ws, member, msg) {
     if (!MODES.includes(msg.mode)) return;
     member.mode = msg.mode;
+    if (msg.mode === "away") {
+      this.dropSkipVote(member.id);
+      // Nobody left to lead it: the music waits where it was.
+      if (this.isHost(member) && !this.successors().length && this.room.playback?.playing) {
+        const now = Date.now();
+        this.room.playback = { ...this.room.playback, playing: false, buffering: false, positionMs: expectedAt(this.room.playback, now), at: now };
+        this.broadcast({ t: "playback", playback: this.room.playback });
+      }
+    }
+    this.ensureHost();
     await this.save();
     this.broadcastRoom();
   }
@@ -611,7 +752,7 @@ export class TogetherRoom extends DurableObject {
   }
 
   async onApprove(ws, member, msg) {
-    if (!this.isHost(member)) return;
+    if (!this.manages(member)) return;
     const room = this.room;
     const request = room.pending[msg.id];
     if (!request) return;
@@ -643,7 +784,7 @@ export class TogetherRoom extends DurableObject {
   }
 
   async onDeny(ws, member, msg) {
-    if (!this.isHost(member)) return;
+    if (!this.manages(member)) return;
     const room = this.room;
     const request = room.pending[msg.id];
     if (!request) return;
@@ -660,11 +801,12 @@ export class TogetherRoom extends DurableObject {
   }
 
   async onKick(ws, member, msg) {
-    if (!this.isHost(member)) return;
+    if (!this.manages(member)) return;
     const room = this.room;
     const target = room.members[msg.id];
     if (!target || target.id === member.id) return;
     delete room.members[target.id];
+    if (target.id === room.hostId) this.promoteHost();
     if (msg.block && target.device) room.banned.push(target.device);
     this.dropSkipVote(target.id);
     await this.save();
@@ -676,9 +818,9 @@ export class TogetherRoom extends DurableObject {
   }
 
   async onHost(ws, member, msg) {
-    if (!this.isHost(member)) return;
+    if (!this.manages(member)) return;
     const target = this.room.members[msg.id];
-    if (!target || !target.connected) return;
+    if (!target || !target.connected || target.mode === "away") return;
     this.room.hostId = target.id;
     this.room.hostGoneSince = null;
     await this.save();
@@ -686,7 +828,7 @@ export class TogetherRoom extends DurableObject {
   }
 
   async onSettings(ws, member, msg) {
-    if (!this.isHost(member)) return;
+    if (!this.manages(member)) return;
     const settings = this.room.settings;
     if (APPROVALS.includes(msg.approval)) settings.approval = msg.approval;
     for (const key of ["guestsCanAdd", "guestsCanControl", "votesReorder"]) {
@@ -704,10 +846,12 @@ export class TogetherRoom extends DurableObject {
     const room = this.room;
     delete room.members[member.id];
     this.dropSkipVote(member.id);
+    if (room.ownerId === member.id) room.ownerId = null;
     if (room.hostId === member.id) {
       room.hostId = null;
       this.promoteHost();
     }
+    room.ownerId ??= room.hostId;
     this.markEmptiness();
     ws.serializeAttachment({ memberId: null, pendingId: null });
     await this.save();
@@ -718,7 +862,7 @@ export class TogetherRoom extends DurableObject {
   }
 
   async onEnd(ws, member) {
-    if (!this.isHost(member)) return;
+    if (!this.manages(member)) return;
     this.room.ended = true;
     this.room.playback = null;
     await this.save();
@@ -732,21 +876,19 @@ export class TogetherRoom extends DurableObject {
     const room = this.room;
     if (!room) return;
     const now = Date.now();
-    if (room.ended || (room.emptySince && now - room.emptySince >= EMPTY_ROOM_TTL_MS)) {
+    if (room.ended || (room.emptySince && now - room.emptySince >= this.emptyFor)) {
       await this.ctx.storage.deleteAll();
       this.room = null;
       return;
     }
     let changed = false;
     for (const member of Object.values(room.members)) {
-      if (!member.connected && now - member.lastSeen >= MEMBER_FORGET_MS && member.id !== room.hostId) {
+      if (!member.connected && now - member.lastSeen >= forgetAfter(member) && member.id !== room.hostId) {
         delete room.members[member.id];
         changed = true;
       }
     }
-    if (room.hostGoneSince && now - room.hostGoneSince >= this.hostGrace) {
-      if (this.promoteHost()) changed = true;
-    }
+    if (this.ensureHost()) changed = true;
     if (changed) {
       await this.save();
       this.broadcastRoom();
@@ -759,9 +901,10 @@ export class TogetherRoom extends DurableObject {
     if (!room) return;
     const times = [];
     if (room.ended) times.push(Date.now() + 60_000);
-    if (room.emptySince) times.push(room.emptySince + EMPTY_ROOM_TTL_MS);
-    if (room.hostGoneSince) times.push(room.hostGoneSince + this.hostGrace);
-    for (const m of Object.values(room.members)) if (!m.connected) times.push(m.lastSeen + MEMBER_FORGET_MS);
+    if (room.emptySince) times.push(room.emptySince + this.emptyFor);
+    // Only what the alarm can act on, or it would ring every second for as long as the room is empty.
+    if (room.hostGoneSince && this.successors().length) times.push(room.hostGoneSince + this.hostGrace);
+    for (const m of Object.values(room.members)) if (!m.connected && m.id !== room.hostId) times.push(m.lastSeen + forgetAfter(m));
     if (!times.length) return;
     await this.ctx.storage.setAlarm(Math.max(Date.now() + 1_000, Math.min(...times)));
   }
@@ -769,15 +912,18 @@ export class TogetherRoom extends DurableObject {
   /** Hands the room to whoever has been here longest, so the music outlives the host leaving. */
   promoteHost() {
     const room = this.room;
-    const next = Object.values(room.members)
-      .filter((m) => m.connected && m.id !== room.hostId)
-      .sort((a, b) => a.joinedAt - b.joinedAt)[0];
+    const next = this.successors()[0];
     if (!next) return false;
     const previous = room.members[room.hostId];
     room.hostId = next.id;
     room.hostGoneSince = null;
     this.broadcast({ t: "notice", kind: "host_changed", name: next.name, previous: previous?.name ?? null });
     return true;
+  }
+
+  /** How long the room is kept with nobody in it: while it is on someone's list, a month. */
+  get emptyFor() {
+    return Object.values(this.room.members).some((m) => m.stay) ? STAY_MS : EMPTY_ROOM_TTL_MS;
   }
 
   markEmptiness() {
@@ -788,10 +934,12 @@ export class TogetherRoom extends DurableObject {
 
   snapshot(forMember) {
     const room = this.room;
-    const isHost = forMember?.id === room.hostId;
     return {
       code: room.code,
       hostId: room.hostId,
+      ownerId: room.ownerId ?? null,
+      name: room.name ?? null,
+      theme: room.theme ?? null,
       settings: room.settings,
       members: Object.values(room.members)
         .sort((a, b) => a.joinedAt - b.joinedAt)
@@ -801,7 +949,7 @@ export class TogetherRoom extends DurableObject {
       votes: room.votes,
       skip: this.skipState(),
       chat: room.chat,
-      requests: isHost ? Object.values(room.pending).map((p) => ({ id: p.id, name: p.name })) : [],
+      requests: forMember && this.manages(forMember) ? Object.values(room.pending).map((p) => ({ id: p.id, name: p.name })) : [],
     };
   }
 
@@ -818,7 +966,7 @@ export class TogetherRoom extends DurableObject {
 
   skipState() {
     const room = this.room;
-    const connected = Object.values(room.members).filter((m) => m.connected).length;
+    const connected = Object.values(room.members).filter((m) => m.connected && m.mode !== "away").length;
     return {
       trackId: room.skip.trackId,
       voters: room.skip.voters,
@@ -842,9 +990,12 @@ export class TogetherRoom extends DurableObject {
       safeSend(ws, {
         t: "room",
         hostId: room.hostId,
+        ownerId: room.ownerId ?? null,
+        name: room.name ?? null,
+        theme: room.theme ?? null,
         settings: room.settings,
         members: this.snapshot(member).members,
-        requests: member.id === room.hostId ? Object.values(room.pending).map((p) => ({ id: p.id, name: p.name })) : [],
+        requests: this.manages(member) ? Object.values(room.pending).map((p) => ({ id: p.id, name: p.name })) : [],
         skip: this.skipState(),
       });
     }
@@ -867,12 +1018,21 @@ export class TogetherRoom extends DurableObject {
     for (const ws of this.socketsOf(hostId)) safeSend(ws, message);
   }
 
+  sendToManagers(message) {
+    for (const id of new Set([this.room.hostId, this.room.ownerId])) if (id) for (const ws of this.socketsOf(id)) safeSend(ws, message);
+  }
+
   socketsOf(memberId) {
     return this.ctx.getWebSockets().filter((ws) => ws.deserializeAttachment()?.memberId === memberId);
   }
 
   isHost(member) {
     return member.id === this.room.hostId;
+  }
+
+  /** Who runs the room: its host, and whoever made it even while someone else's phone leads the music. */
+  manages(member) {
+    return this.isHost(member) || member.id === this.room.ownerId;
   }
 
   touch(memberId) {
@@ -925,9 +1085,11 @@ function cleanPerson(raw) {
   return { id: String(raw.id ?? "").slice(0, 40) || null, name };
 }
 
-function cleanName(raw) {
+const forgetAfter = (member) => (member.stay ? STAY_MS : MEMBER_FORGET_MS);
+
+function cleanName(raw, max = 24) {
   if (typeof raw !== "string") return null;
-  const name = raw.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 24);
+  const name = raw.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
   return name || null;
 }
 

@@ -64,6 +64,93 @@ class Client {
   }
 }
 
+/** A group that is kept: people come and go, listen to their own music, and the room and its chat stay. */
+async function persistentGroup() {
+  const { code, hostKey } = await (await fetch(`${BASE}/v1/rooms`, { method: "POST" })).json();
+  const enter = async (hello) => {
+    const c = new Client(hello.name);
+    await c.open(code);
+    c.send({ t: "hello", mode: "phone", stay: true, ...hello });
+    return c;
+  };
+  const owner = await enter({ name: "Owner", device: "owner-device-0001", hostKey });
+  const ow = await owner.next("welcome");
+  check(ow.room.ownerId === ow.you.id && ow.room.theme === null, "whoever makes a room owns it");
+  owner.send({ t: "settings", approval: "open" });
+  await owner.next("room", (m) => m.settings.approval === "open");
+  const mia = await enter({ name: "Mia", device: "mia-device-000001" });
+  const mw = await mia.next("welcome");
+
+  // Messages
+  mia.send({ t: "chat", key: "k1", text: "hi\nall" });
+  const hi = (await owner.next("chat")).message;
+  check(hi.text === "hi\nall" && hi.key === "k1", "a message keeps its lines and its key");
+  await mia.next("chat");
+  mia.send({ t: "chat", key: "k1", text: "hi again" });
+  check((await mia.next("chat")).message.id === hi.id, "a resend is the same message");
+  mia.send({ t: "chat", key: "k2", kind: "sticker", text: "🎉 Party" });
+  check((await owner.next("chat")).message.kind === "sticker", "stickers can be sent");
+  mia.send({ t: "chat", key: "k3", kind: "song", track: track("bbbbbbbbbbb", "Listen") });
+  check((await owner.next("chat")).message.track.title === "Listen", "and songs");
+  owner.send({ t: "chat.react", id: hi.id, emoji: "❤️" });
+  const loved = (await mia.next("chat.update")).message;
+  check(loved.reactions[ow.you.id] === "❤️", "a message can be reacted to");
+  owner.send({ t: "chat.react", id: hi.id, emoji: null });
+  check((await mia.next("chat.update")).message.reactions === undefined, "and the reaction taken back");
+  owner.send({ t: "chat", key: "k4", text: "mine", replyTo: { id: hi.id, name: "Mia", text: "hi all" } });
+  const mine = (await mia.next("chat", (m) => m.message.key === "k4")).message;
+  mia.send({ t: "chat.delete", id: mine.id });
+  mia.send({ t: "chat.typing" });
+  check((await owner.next("chat.typing")).from.name === "Mia" && !owner.inbox.some((m) => m.message?.deleted), "a member can't delete someone else's message");
+  mia.send({ t: "chat.delete", id: hi.id });
+  const deleted = (await owner.next("chat.update", (m) => m.message.deleted)).message;
+  const quoted = (await owner.next("chat.update", (m) => m.message.id === mine.id)).message;
+  check(deleted.id === hi.id && deleted.text === "" && quoted.replyTo.text === "", "but can take back their own, quotes included");
+
+  // Look
+  mia.send({ t: "look", theme: "ocean", name: " Goa trip " });
+  const look = await owner.next("room", (m) => m.theme === "ocean");
+  check(look.name === "Goa trip", "a theme and a name are for everyone");
+  mia.send({ t: "look", theme: "<script>" });
+  mia.send({ t: "look", name: "Goa" });
+  check((await owner.next("room", (m) => m.name === "Goa")).theme === "ocean", "nonsense is ignored");
+
+  // The one who leads plays their own music
+  owner.send({ t: "playback", track: track("aaaaaaaaaaa", "Room song"), playing: true, positionMs: 1000, at: Date.now() });
+  await mia.next("playback");
+  owner.send({ t: "mode", mode: "away" });
+  const led = await mia.next("room", (m) => m.hostId === mw.you.id);
+  check(led.ownerId === ow.you.id, "someone still listening leads when the host steps out, and the owner stays the owner");
+  mia.send({ t: "mode", mode: "away" });
+  const paused = await owner.next("playback", (m) => !m.playback.playing);
+  check(paused.playback.track.title === "Room song" && paused.playback.positionMs >= 1000, "with nobody listening the song waits where it was");
+  owner.send({ t: "mode", mode: "phone" });
+  check((await mia.next("room", (m) => m.hostId === ow.you.id)) !== null, "whoever comes back to listen leads");
+  owner.send({ t: "settings", approval: "ask" });
+  owner.send({ t: "host", id: mw.you.id });
+  mia.send({ t: "mode", mode: "phone" });
+  await mia.next("room", (m) => m.members.find((x) => x.id === mw.you.id).mode === "phone");
+  owner.send({ t: "host", id: mw.you.id });
+  await mia.next("room", (m) => m.hostId === mw.you.id);
+  const knock = await enter({ name: "Zed", device: "zed-device-000001" });
+  const asked = await owner.next("request");
+  check(asked.name === "Zed", "the owner is still asked who may come in");
+  owner.send({ t: "approve", id: asked.id });
+  check((await knock.next("welcome")).room.members.length === 3, "and can let them in");
+  knock.send({ t: "leave" });
+
+  // Coming back
+  mia.close();
+  await owner.next("room", (m) => m.members.some((x) => x.id === mw.you.id && !x.connected));
+  const again = await enter({ name: "Mia", device: "mia-device-000001" });
+  check((await again.next("welcome")).you.id === mw.you.id, "a phone that lost its token is still the same member, without asking");
+  again.close();
+  owner.close();
+  await new Promise((r) => setTimeout(r, 300));
+  const kept = await (await fetch(`${BASE}/v1/rooms/${code}`)).json();
+  check(kept.listeners === 0 && kept.name === "Goa" && kept.lastChat > 0, "the room is kept while nobody is in it");
+}
+
 const track = (id, title) => ({ id, title, artist: "Artist", durationMs: 200000, thumbnail: "https://i.ytimg.com/vi/x/hq.jpg" });
 
 async function main() {
@@ -219,6 +306,17 @@ async function main() {
   await new Promise((r) => setTimeout(r, 200));
   const gone = await fetch(`${BASE}/v1/rooms/${code}`);
   check(gone.status === 404, "ended session is gone");
+
+  await persistentGroup();
+
+  // Links
+  const links = await (await fetch(`${BASE}/.well-known/assetlinks.json`)).json();
+  check(links.some((l) => l.target.package_name === "com.sanayu.app" && l.target.sha256_cert_fingerprints.length), "Android is told the app may open these links");
+  const partner = await (await fetch(`${BASE}/c/ABC234`)).text();
+  check(partner.includes("ABC234") && partner.includes("sanayu://partner?code=ABC234"), "a partner's invite has a page");
+  const song = await (await fetch(`${BASE}/s/dQw4w9WgXcQ`)).text();
+  check(song.includes("sanayu://watch?v=dQw4w9WgXcQ") && song.includes("music.youtube.com/watch?v=dQw4w9WgXcQ"), "a shared song has a page");
+  check((await fetch(`${BASE}/s/%22%3E%3Cscript`)).status === 404, "only a song's id makes one");
 
   // Unknown code
   const lost = new Client("lost");

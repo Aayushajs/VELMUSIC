@@ -41,7 +41,7 @@ export async function push(env, token, data, { urgent, topic }) {
       headers: { Authorization: `Bearer ${await accessToken(account, env)}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         // Data only: the app writes the notification itself, in the phone's language.
-        message: { token, data, android: { priority: urgent ? "HIGH" : "NORMAL", ttl: topic === "message" ? "86400s" : "600s", collapse_key: topic } },
+        message: { token, data, android: { priority: urgent ? "HIGH" : "NORMAL", ttl: topic === "message" ? "86400s" : "600s", ...(topic === "message" ? {} : { collapse_key: topic }) } },
       }),
     });
     if (res.ok) return "sent";
