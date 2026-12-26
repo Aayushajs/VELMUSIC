@@ -5321,8 +5321,6 @@ class MusicService :
 
         private const val SMALL_STREAM_TTL_MS = 15 * 60_000L
 
-        private const val WEAK_LINK_KBPS = 1_000
-
         private const val RETRY_BUDGET_REFILL_MS = 30_000L
 
         private const val HEADLESS_STOP_GRACE_MS = 600L
@@ -5446,7 +5444,7 @@ class MusicService :
             ?: return false
         if (!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) return false
         val linkKbps = caps.linkDownstreamBandwidthKbps
-        val weak = linkKbps in 1 until WEAK_LINK_KBPS
+        val weak = linkKbps in 1 until com.sanayu.music.network.WEAK_LINK_KBPS
         if (weak) Timber.tag("fix403").i("network.weak linkKbps=$linkKbps")
         weak
     }.getOrDefault(false)

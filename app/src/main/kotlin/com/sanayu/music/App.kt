@@ -326,6 +326,7 @@ class App : Application(), SingletonImageLoader.Factory {
             components {
                 add(com.sanayu.music.localmedia.LocalArtworkFetcher.Factory(this@App))
                 add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { com.music.innertube.SharedHttp.client }))
+                add(com.sanayu.music.network.SmallerCovers(this@App))
                 add(com.sanayu.music.downloads.DownloadCovers.Fallback(this@App))
             }
             crossfade(true)
