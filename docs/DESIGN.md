@@ -66,7 +66,9 @@ Inter variable (`res/font/inter_variable.ttf`, OFL) pinned to its optical-size a
 Inter lacks fall back to the system family (`rememberLiquidTypography`).
 
 ### Geometry
-Page margin **20dp**; shelf gap **12dp**; artwork corner ≈5.5% of its edge (`artworkRadius`,
+Distances come from `Spacing` (`LiquidComponents.kt`): `Page` **16dp** from the screen edge to a page's
+content (`PageMargin`), `Gap` **12dp** between tiles, `Tight` **8dp**, `Section` **24dp**. Don't write a
+margin of your own. Other geometry: artwork corner ≈5.5% of its edge (`artworkRadius`,
 4–14dp); grouped sections 22dp; sheets 36dp top corners; capsules everywhere else.
 
 Panels (`LiquidPanel.kt`): corner **22dp** (`PanelShape`), quick-action tiles **18dp**

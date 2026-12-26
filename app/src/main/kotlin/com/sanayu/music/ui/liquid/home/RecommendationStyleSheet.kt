@@ -20,6 +20,7 @@ import com.sanayu.music.ui.component.Material3MenuGroup
 import com.sanayu.music.ui.component.Material3MenuItemData
 import com.sanayu.music.ui.liquid.Liquid
 import com.sanayu.music.ui.liquid.LiquidTypography
+import com.sanayu.music.ui.liquid.PageMargin
 import kotlinx.coroutines.launch
 
 @Composable
@@ -31,7 +32,7 @@ fun RecommendationStyleSheet(intelligence: IntelligenceRepository, onDone: () ->
             stringResource(R.string.style_choose),
             style = LiquidTypography.headline,
             color = Liquid.colors.label,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
+            modifier = Modifier.padding(start = PageMargin, end = PageMargin, top = 4.dp, bottom = 12.dp),
         )
         Material3MenuGroup(
             descriptions = true,

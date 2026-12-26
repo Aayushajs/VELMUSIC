@@ -49,7 +49,7 @@ val PanelShape = RoundedCornerShape(PanelRadius)
 val TileShape = RoundedCornerShape(18.dp)
 
 /** From the edge of the screen or sheet to a panel. */
-val PanelMargin = 16.dp
+val PanelMargin = Spacing.Page
 
 /** From a panel's edge to the content of its rows. */
 val PanelPadding = 16.dp

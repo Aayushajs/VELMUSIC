@@ -116,11 +116,24 @@ import com.sanayu.music.ui.theme.pressScale
 import kotlinx.coroutines.launch
 import kotlin.math.floor
 
-/** iOS page margin: large titles, section headers and the first tile all sit on it. */
-val PageMargin = 20.dp
+/**
+ * The distances screens are built from. A page, a panel and a sheet keep the same distance from the
+ * screen's edge ([Page]), so everything on a screen lines up. Use these instead of a number of one's own.
+ */
+object Spacing {
+    val Page = 16.dp
+    val Gap = 12.dp
+    /** Between things that belong together: an icon and its label, two chips. */
+    val Tight = 8.dp
+    /** Between one section and the next. */
+    val Section = 24.dp
+}
+
+/** Large titles, section headers and the first tile all sit on it. */
+val PageMargin = Spacing.Page
 
 /** Gap between tiles on a shelf. */
-val ShelfGap = 12.dp
+val ShelfGap = Spacing.Gap
 
 /**
  * Height of the floating chrome at the bottom of the window — tab bar, mini player and
