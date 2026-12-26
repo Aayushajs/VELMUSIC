@@ -1,6 +1,6 @@
 # Privacy
 
-*Last updated: 30 October 2026*
+*Last updated: 26 December 2026*
 
 Sanayu is a music player, not an advertising business. It has no ads and nothing to sell, so it has no reason to collect much. This page says what leaves your phone, when, and where it goes.
 
@@ -41,6 +41,16 @@ To fill recommendations, Sanayu also asks YouTube for related songs and for the 
 
 To find lyrics, animated covers and artist images, Sanayu sends the song's title, artist and sometimes its length to the service that provides them. These lookups carry no account and no identifier of yours.
 
+### To show and play films
+
+Cinema asks for its lists and pictures only when you open it. They come from:
+
+- **YouTube**, for films their rights holders show there. The film plays in YouTube's own player, inside a web page, so YouTube sees your IP address and what you watch, may show ads, and may set cookies, as on its website. [YouTube's terms](https://www.youtube.com/t/terms) and [Google's privacy policy](https://policies.google.com/privacy) apply.
+- **The Internet Archive**, which sees your IP address and what you open, as with any visit to [archive.org](https://archive.org).
+- **The Together server**, for new releases and where to watch them. It asks TMDB for everyone together and passes on nothing about you. The pictures come from TMDB, which sees your IP address.
+
+ What you watched and how far stays on your phone.
+
 ### To recognise a song
 
 When you ask Sanayu to recognise what's playing, it records a few seconds from the microphone, turns them into an audio fingerprint on your phone, and sends only the fingerprint to the recognition service. The recording itself isn't uploaded or kept. The microphone is used only while you've asked for recognition.
@@ -65,7 +75,8 @@ Each of these is off until you choose it, and stops when you disconnect it.
 | Feature | What is shared | With |
 | :-- | :-- | :-- |
 | **Sanayu Social** | Your Google sign-in identifies your account. Your profile, your friends list and the song you're playing are stored so friends can see them. | Sanayu's servers |
-| **Listen Together** | The name you pick, the shared queue, votes, reactions and chat, so everyone in the room stays in step, and an address for notifications of new messages. A room keeps its last 200 messages, and is deleted once nobody has opened it for 30 days. | Sanayu's servers |
+| **Listen Together** | The name you pick, the shared queue, votes, reactions and chat, so everyone in the room stays in step, and an address for notifications of new messages. Your avatar, if you made one, whether a message reached your phone and whether you read it, and the film a room is watching with its position. A room keeps its last 200 messages, and is deleted once nobody has opened it for 30 days. | Sanayu's servers |
+| **Your own films, together** | The film, straight from your phone to someone in the room who is on the same Wi-Fi or hotspot, after you allow it. The room only gets its name, length and fingerprint, and passes on where to connect. | The person you allow |
 | **Shared playlist links** | The playlist's name and songs, so the link can open it. | Sanayu's servers |
 | **Spotify** | Sanayu reads your playlists, Liked Songs and mixes from your account. | Spotify |
 | **Discord** | The song you're playing appears as your status. | Discord |

@@ -264,6 +264,24 @@ cell highlight (`LiquidHighlight`) or a spring scale — **never a ripple**.
 Both live in a popup window, so they **cannot sample the page** — their surfaces are
 opaque. (A 0.97-alpha surface plus a shadow bled the page through visibly.)
 
+### Cinema (`ui/liquid/watch/`)
+
+- **Posters** are 2:3 with a 12dp corner, three to a row, the name always written under them: the Archive's stills are seldom
+  upright and seldom carry the title. What is being watched is a wide 16:10 card with its progress along the foot.
+- **The player** is black, with white glyphs on a gradient, and no glass: it would have to blur every frame of the film. Controls
+  go after 3.5 seconds of playing. Upright, the page under the film holds the episodes, or the room's chat; sideways the chat is a
+  300dp column that can be put away.
+- **A film watched together** says in one line how things stand (who leads, who is still loading, who paused). A control
+  that isn't the person's to use still answers, with a sentence.
+- **Loading.** A shelf that is loading shows blocks where its posters will be; a failed one says so in its own place with *Retry*, and
+  the others stay.
+
+### Avatars (`avatar/`)
+
+A drawn face takes the place of the initials wherever a person appears (`Monogram(face = …)`); without one the initials stay.
+In lists it stands still and is kept as a picture (`AvatarFace`). Only the one in the studio moves (`LivingAvatar`), and it stands
+still too with *Reduce motion*. In the studio every choice is shown on the person's own face, never as an icon.
+
 ### Panels and option sheets (`LiquidPanel.kt`, `ui/component/Menu.kt` · `NewMenuComponents.kt` · `BottomSheetMenu.kt`)
 
 The sheet a ⋯ or a long press opens, and the Settings index, are built from one raised
