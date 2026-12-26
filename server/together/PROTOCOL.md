@@ -60,11 +60,13 @@ video id. `local` marks a file only the host has (its id is then a stand-in).
 | `skip {on}` | Skip vote on the current song. Needs `max(2, ceil(connected/2))`; then the host gets `control {action:"next", reason:"vote"}` and all get `skip {skip, passed:true}`. |
 | `control {action, positionMs?}` | `play`/`pause`/`seek`/`next`/`prev`, needs `guestsCanControl`; relayed to the host as `control {…, from}`. |
 | `react {emoji}` | One of 🔥 ❤️ 😂 😍 👏 🎉 🥹 💃; relayed to all as `react {emoji, from, at}`. |
-| `chat {key, kind, text, track?, replyTo?}` | `kind` is `text`, `sticker` or `song` (needs `track`). ≤ 500 chars; `chat {message}` to all; the last 200 are kept. The same `key` again is the same message. Too many at once: `chat.refused {key}`, to be sent again later. Members who aren't connected get a push. |
+| `chat {key, kind, text, track?, replyTo?}` | `kind` is `text`, `sticker` or `song` (needs `track`; `scan: true` when it was found with the scanner). ≤ 500 chars; `chat {message}` to all; the last 200 are kept. The same `key` again is the same message. Too many at once: `chat.refused {key}`, to be sent again later. Members who aren't connected get a push. |
 | `chat.react {id, emoji}` | One reaction each, `null` takes it back; `chat.update {message}` to all, with `reactions:{memberId: emoji}`. |
 | `chat.delete {id}` | Whoever wrote it, the host or the owner; `chat.update` with `deleted:true` and no text. |
 | `chat.typing` | `chat.typing {from}` to the others. |
 | `look {name?, theme?}` | The room's name and colours, the same for everyone; `null` clears one. `room {…}` to all. |
+| `avatar {avatar}` | The face the app draws for this member: `1` and 8 to 20 numbers with dots between them; `null` clears it. Also in `hello`. `room {…}` to all, with `avatar` on the member. |
+| `signal {to, data}` | Passed to one other member as `signal {from, data}` and not kept, so two phones can connect directly. ≤ 8 KB. `error not_here` when they aren't connected. |
 | `push {token}` | Where to reach this phone while it isn't connected; empty forgets it. |
 | `mode {mode}`, `rename {name}` | Updates the member; `room {…}` to all. |
 | `leave` | You leave; if you hosted, the longest-present member becomes host (`notice {kind:"host_changed"}`). |
@@ -76,6 +78,31 @@ The owner is whoever made the room, and keeps these rights while someone else's 
 `approve`, `deny`, `kick {id, block}`, `host {id}` (hand over), `settings {approval?, guestsCanAdd?,
 guestsCanControl?, votesReorder?}` (opening the door lets everyone waiting in), `end` (everyone gets `ended`).
 
+## Watching together
+
+`room.watch` is what is being watched, or `null`: `{media, playing, positionMs, at, rate, hostId, startedBy, seq}`. It was at
+`positionMs` at server time `at` and advances at `rate` while `playing`. The server is the authority: every change is
+stamped with its own clock, so nobody's phone has to conduct. `seq` grows with every change.
+
+`media` is `{kind, id, title, episode?, name?, poster?, durationMs}`. `kind` is `archive` (an Internet Archive item, with
+the episode's key) or `file` (a file every phone has its own copy of; `id` is its SHA-256). An address is never accepted.
+
+| Client → server | Effect |
+|---|---|
+| `watch.start {media, positionMs?}` | Puts it on, paused. Anyone may when nobody else is watching; otherwise whoever may control. Members who aren't connected get a push the first time. |
+| `watch.control {action, positionMs?, rate?}` | `play`, `pause`, `seek` or `rate` (0.5 to 2): the watch host, whoever put it on, whoever runs the room, or anyone when `guestsCanControl`. `watch {watch, s, by, action}` to all. |
+| `watch.here {on, buffering?}` | This phone has it open, closed it, or is waiting for it to load. `watch.people {people:[{id, name, buffering}]}` to all. |
+| `watch.stop` | Takes it off. `watch {watch: null}` to all. |
+
+Whoever put it on leads while they watch; when they leave or drop, the one who has watched longest leads until they are
+back. When nobody is left it pauses where it was and stays in the room. `welcome` carries `room.watch` and
+`room.watchPeople`, so a phone that reconnects is where the others are.
+
+A phone corrects itself as with music: it plays a few percent faster or slower, and jumps when it is more than a second off.
+
+`welcome.features` lists what a server knows beyond the first protocol: `watch`, `avatar`, `scan`, `signal`. Don't send
+these messages to a server that doesn't list them.
+
 ## Pairs
 
 A linked pair's room (`POST /v1/pairs/room` gives both phones its code and key), or any room with
@@ -85,7 +112,8 @@ Anyone else gets `denied {reason:"full"}`, also when approved after the room fil
 
 A pair's own conversation is another socket, `/v1/pairs/socket`, opened with the pair's credential. Besides `send` it takes
 `react {id, emoji}` and `delete {id}`, which answer both phones with the changed `message`, and `dates {theme?, weather?}`
-for the look the two share. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
+for the look the two share, and
+`avatar {avatar}`, which the other phone gets as it is and finds in its `hello`. A `song` may carry `scan: true`. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
 
 ## Upkeep
 

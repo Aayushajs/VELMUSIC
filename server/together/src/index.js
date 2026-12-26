@@ -3,6 +3,7 @@ import { assetLinks, invitePage, homePage, partnerPage, songPage } from "./pages
 import { push } from "./push.js";
 import { linesRoute } from "./lines.js";
 import { pairPhoto, pairRoute, pairSocket } from "./pair.js";
+import { cleanMedia, controlWatch, startWatch, watchPosition } from "./watch.js";
 
 export { LineBook } from "./lines.js";
 export { CouplePair } from "./pair.js";
@@ -47,6 +48,11 @@ const THEME_RE = /^[a-z]{2,16}$/;
 /** One emoji, however many code points it is made of. */
 const EMOJI_RE = /^(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3])[^\s<>&"']{1,24}$/u;
 const APPROVALS = ["ask", "open"];
+/** An avatar is a list of small numbers the app draws a face from, never a picture. */
+export const AVATAR_RE = /^1(\.\d{1,2}){8,20}$/;
+/** What this server knows beyond the first protocol, so a newer app doesn't ask an older one for it. */
+const FEATURES = ["watch", "avatar", "scan", "signal"];
+const MAX_SIGNAL = 8_192;
 
 const TRACK_ID_RE = /^[A-Za-z0-9_\-.:]{1,64}$/;
 const IMAGE_RE = /^https:\/\/[^\s"'<>]{1,500}$/;
@@ -214,6 +220,7 @@ export class TogetherRoom extends DurableObject {
       pending: {},
       banned: [],
       playback: null,
+      watch: null,
       queue: [],
       votes: {},
       skip: { trackId: null, voters: [] },
@@ -239,6 +246,7 @@ export class TogetherRoom extends DurableObject {
       name: room.name ?? null,
       lastChat: room.chat.at(-1)?.at ?? 0,
       playing: track ? { title: track.title, artist: track.artist, thumbnail: track.thumbnail ?? null } : null,
+      watching: room.watch ? { title: room.watch.media.title, poster: room.watch.media.poster ?? null, people: this.watchers().length } : null,
     };
   }
 
@@ -297,7 +305,13 @@ export class TogetherRoom extends DurableObject {
     const member = attachment.memberId ? room.members[attachment.memberId] : null;
     if (!member) return;
     // Another socket of the same member (a quick reconnect) keeps them present.
+    const watched = attachment.watching;
+    if (watched) ws.serializeAttachment({ ...attachment, watching: null });
     const stillHere = this.socketsOf(member.id).some((other) => other !== ws);
+    if (watched) {
+      this.settleWatch(ws);
+      if (stillHere) await this.save();
+    }
     if (stillHere) return;
     member.connected = false;
     member.lastSeen = Date.now();
@@ -327,6 +341,7 @@ export class TogetherRoom extends DurableObject {
       if (name) known.name = name;
       if (MODES.includes(msg.mode)) known.mode = msg.mode;
       if (msg.stay === true) known.stay = true;
+      if (AVATAR_RE.test(msg.avatar)) known.avatar = msg.avatar;
       if (known.id === room.hostId) room.hostGoneSince = null;
       ws.serializeAttachment({ ...attachment, memberId: known.id });
       room.emptySince = null;
@@ -363,6 +378,7 @@ export class TogetherRoom extends DurableObject {
     if (needsApproval) {
       const id = randomId("p");
       room.pending[id] = { id, name: name || "Guest", device, mode, at: Date.now() };
+      if (AVATAR_RE.test(msg.avatar)) room.pending[id].avatar = msg.avatar;
       ws.serializeAttachment({ ...attachment, pendingId: id });
       await this.save();
       safeSend(ws, { t: "waiting", host: room.members[room.hostId]?.name ?? null, hostPresent: !!hostPresent });
@@ -375,6 +391,7 @@ export class TogetherRoom extends DurableObject {
     }
 
     const member = this.addMember(name || "Guest", device, mode, msg.stay === true);
+    if (AVATAR_RE.test(msg.avatar)) member.avatar = msg.avatar;
     if (isCreator || !room.hostId) {
       room.hostId = member.id;
       room.hostGoneSince = null;
@@ -445,6 +462,7 @@ export class TogetherRoom extends DurableObject {
     safeSend(ws, {
       t: "welcome",
       protocol: PROTOCOL,
+      features: FEATURES,
       you: { id: member.id, token: member.token },
       room: this.snapshot(member),
       s: Date.now(),
@@ -466,6 +484,12 @@ export class TogetherRoom extends DurableObject {
       "chat.delete": this.onChatDelete,
       "chat.typing": this.onChatTyping,
       look: this.onLook,
+      avatar: this.onAvatar,
+      signal: this.onSignal,
+      "watch.start": this.onWatchStart,
+      "watch.control": this.onWatchControl,
+      "watch.here": this.onWatchHere,
+      "watch.stop": this.onWatchStop,
       push: this.onPush,
       mode: this.onMode,
       rename: this.onRename,
@@ -654,6 +678,8 @@ export class TogetherRoom extends DurableObject {
     if (key) message.key = key;
     if (kind !== "text") message.kind = kind;
     if (track) message.track = track;
+    // Found by listening with the scanner, not picked from a list.
+    if (track && msg.scan === true) message.scan = true;
     room.chat.push(message);
     if (room.chat.length > MAX_CHAT) room.chat.splice(0, room.chat.length - MAX_CHAT);
     await this.save();
@@ -704,6 +730,117 @@ export class TogetherRoom extends DurableObject {
     else if (typeof msg.theme === "string" && THEME_RE.test(msg.theme)) room.theme = msg.theme;
     await this.save();
     this.broadcastRoom();
+  }
+
+  async onAvatar(ws, member, msg) {
+    if (!this.allow(member.id, "look", 20, 60_000)) return;
+    if (msg.avatar === null) delete member.avatar;
+    else if (AVATAR_RE.test(msg.avatar)) member.avatar = msg.avatar;
+    else return;
+    await this.save();
+    this.broadcastRoom();
+  }
+
+  /** Something one phone tells another so the two can connect directly. Passed on, never kept. */
+  async onSignal(ws, member, msg) {
+    if (!this.allow(member.id, "signal", 60, 60_000)) return this.error(ws, "slow_down", "Too much at once");
+    const target = this.room.members[msg.to];
+    if (!target || target.id === member.id || msg.data == null) return;
+    if (JSON.stringify(msg.data).length > MAX_SIGNAL) return this.error(ws, "bad_message", "Too long");
+    if (!target.connected) return this.error(ws, "not_here", "They aren't in the room");
+    for (const other of this.socketsOf(target.id)) safeSend(other, { t: "signal", from: { id: member.id, name: member.name }, data: msg.data });
+  }
+
+  /** Those with the film open now, one entry each. */
+  watchers(except) {
+    const people = new Map();
+    for (const ws of this.ctx.getWebSockets()) {
+      const { memberId, watching } = ws.deserializeAttachment() ?? {};
+      const member = ws !== except && watching && this.room.members[memberId];
+      if (member) people.set(member.id, { id: member.id, name: member.name, buffering: !!watching.buffering, at: watching.at });
+    }
+    return [...people.values()].sort((a, b) => a.at - b.at).map(({ at, ...person }) => person);
+  }
+
+  canDriveWatch(member) {
+    const { watch } = this.room;
+    return watch?.hostId === member.id || watch?.startedBy === member.id || this.manages(member) || this.room.settings.guestsCanControl;
+  }
+
+  tellWatch() {
+    this.broadcast({ t: "watch", watch: this.room.watch, s: Date.now() });
+  }
+
+  /**
+   * After someone opened or closed the film: who is there, and who leads it. Whoever put it on leads while
+   * they are watching. With nobody left it waits where it was, to go on another day.
+   */
+  settleWatch(except) {
+    const { watch } = this.room;
+    if (!watch) return;
+    const people = this.watchers(except);
+    const host = people.find((p) => p.id === watch.startedBy) ?? people.find((p) => p.id === watch.hostId) ?? people[0];
+    const now = Date.now();
+    let changed = false;
+    if (host && host.id !== watch.hostId) {
+      watch.hostId = host.id;
+      changed = true;
+    }
+    if (!people.length && watch.playing) {
+      Object.assign(watch, { positionMs: watchPosition(watch, now), at: now, playing: false, seq: watch.seq + 1 });
+      changed = true;
+    }
+    this.broadcast({ t: "watch.people", people }, except);
+    if (changed) this.tellWatch();
+  }
+
+  async onWatchStart(ws, member, msg) {
+    const room = this.room;
+    const media = cleanMedia(msg.media);
+    if (!media) return this.error(ws, "bad_media", "That can't be watched together");
+    if (room.watch && this.watchers().some((p) => p.id !== member.id) && !this.canDriveWatch(member)) return this.error(ws, "not_allowed", "Someone else is already showing something");
+    if (!this.allow(member.id, "watch.start", 12, 60_000)) return this.error(ws, "slow_down", "Too many at once");
+    const fresh = !room.watch;
+    const leader = room.watch?.startedBy;
+    room.watch = startWatch(media, member, msg.positionMs, Date.now());
+    // The next episode, put on by someone else, leaves the lead where it was.
+    if (leader && room.members[leader] && this.watchers().some((p) => p.id === leader)) Object.assign(room.watch, { startedBy: leader, hostId: leader });
+    await this.save();
+    this.tellWatch();
+    if (!fresh) return;
+    const absent = Object.values(room.members).filter((m) => !m.connected);
+    await this.pushTo(absent, { type: "room_message", name: member.name, kind: "watch", text: `🎬 ${media.title}` }, "message");
+  }
+
+  async onWatchControl(ws, member, msg) {
+    const room = this.room;
+    if (!room.watch) return;
+    if (!this.canDriveWatch(member)) return this.error(ws, "not_allowed", "Only the host controls the film");
+    if (!this.allow(member.id, "watch.control", 30, 10_000)) return;
+    const next = controlWatch(room.watch, msg, Date.now());
+    if (!next) return this.error(ws, "bad_control", "Unknown control");
+    room.watch = next;
+    await this.save();
+    this.broadcast({ t: "watch", watch: room.watch, s: Date.now(), by: { id: member.id, name: member.name }, action: msg.action });
+  }
+
+  /** This phone opened the film, closed it, or is waiting for it to load. */
+  async onWatchHere(ws, member, msg) {
+    if (!this.allow(member.id, "watch.here", 60, 60_000)) return;
+    const attachment = ws.deserializeAttachment() ?? {};
+    const on = msg.on !== false;
+    ws.serializeAttachment({ ...attachment, watching: on ? { buffering: !!msg.buffering, at: attachment.watching?.at ?? Date.now() } : null });
+    this.settleWatch();
+    await this.save();
+  }
+
+  async onWatchStop(ws, member) {
+    const room = this.room;
+    if (!room.watch) return;
+    if (!this.canDriveWatch(member)) return this.error(ws, "not_allowed", "Only the host can stop the film");
+    room.watch = null;
+    await this.save();
+    this.tellWatch();
   }
 
   /** Where to reach this phone while it isn't connected. */
@@ -775,6 +912,7 @@ export class TogetherRoom extends DurableObject {
       return;
     }
     const joined = this.addMember(request.name, request.device, request.mode);
+    if (request.avatar) joined.avatar = request.avatar;
     for (const s of sockets) {
       s.serializeAttachment({ ...(s.deserializeAttachment() ?? {}), pendingId: null, memberId: joined.id });
       this.welcome(s, joined);
@@ -854,6 +992,7 @@ export class TogetherRoom extends DurableObject {
     room.ownerId ??= room.hostId;
     this.markEmptiness();
     ws.serializeAttachment({ memberId: null, pendingId: null });
+    this.settleWatch();
     await this.save();
     await this.scheduleAlarm();
     safeSend(ws, { t: "left" });
@@ -865,6 +1004,7 @@ export class TogetherRoom extends DurableObject {
     if (!this.manages(member)) return;
     this.room.ended = true;
     this.room.playback = null;
+    this.room.watch = null;
     await this.save();
     this.broadcast({ t: "ended", reason: "host" });
     for (const s of this.ctx.getWebSockets()) s.close(1000, "ended");
@@ -943,8 +1083,10 @@ export class TogetherRoom extends DurableObject {
       settings: room.settings,
       members: Object.values(room.members)
         .sort((a, b) => a.joinedAt - b.joinedAt)
-        .map((m) => ({ id: m.id, name: m.name, mode: m.mode, connected: m.connected, joinedAt: m.joinedAt })),
+        .map((m) => ({ id: m.id, name: m.name, mode: m.mode, connected: m.connected, joinedAt: m.joinedAt, avatar: m.avatar })),
       playback: room.playback,
+      watch: room.watch ?? null,
+      watchPeople: this.watchers(),
       queue: this.mergedQueue(),
       votes: room.votes,
       skip: this.skipState(),

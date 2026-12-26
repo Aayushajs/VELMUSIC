@@ -1,6 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { push } from "./push.js";
 
+/** The same rule as in a room (index.js). */
+const AVATAR_RE = /^1(\.\d{1,2}){8,20}$/;
+
 /**
  * Two phones linked for good, so one can be told what the other is playing even with the app closed.
  * A pair is one Durable Object; the invite code that joins it is another, used once.
@@ -289,6 +292,8 @@ export class CouplePair extends DurableObject {
       t: "hello",
       you: s.me.name,
       partner: s.partner?.name ?? null,
+      avatar: s.partner?.avatar ?? null,
+      features: ["avatar", "scan"],
       online: this.socketsOf(s.partner).length > 0,
       seen: s.partner?.seen ?? 0,
       playing: s.partner?.song ?? null,
@@ -322,6 +327,14 @@ export class CouplePair extends DurableObject {
       me.name = name;
       await this.ctx.storage.put("members", members);
       return this.tell(partner, { t: "name", name });
+    }
+    if (msg?.t === "avatar") {
+      if (msg.avatar !== null && !AVATAR_RE.test(msg.avatar)) return;
+      if ((me.avatar ?? null) === msg.avatar) return;
+      if (msg.avatar) me.avatar = msg.avatar;
+      else delete me.avatar;
+      await this.ctx.storage.put("members", members);
+      return this.tell(partner, { t: "avatar", avatar: msg.avatar });
     }
     if (msg?.t === "seen") {
       const id = Number(msg.id) || 0;
@@ -397,6 +410,8 @@ export class CouplePair extends DurableObject {
   async say(ws, me, partner, msg) {
     const key = text(msg.key, 40);
     const song = cleanSong(msg.song);
+    // Found by listening with the scanner, not picked from a list.
+    if (song && msg.song.scan === true) song.scan = true;
     const photo = Number.isSafeInteger(msg.photo) ? msg.photo : null;
     const voice = !photo && Number.isSafeInteger(msg.voice) ? msg.voice : null;
     const length = voice ? Math.min(VOICE_MAX_MS, Math.max(0, Number(msg.length) || 0)) : null;
