@@ -5,11 +5,13 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sanayu.music.db.entities.CandidateSource
+import com.sanayu.music.db.entities.CinemaProgress
 import com.sanayu.music.db.entities.ListenOutcome
 import com.sanayu.music.db.entities.MusicFeedback
 import com.sanayu.music.db.entities.MusicRelation
 import com.sanayu.music.db.entities.RecSurface
 import com.sanayu.music.db.entities.RecommendationImpression
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -96,6 +98,24 @@ class IntelligenceMigrationTest {
             dao.clearOutcomes()
             dao.clearImpressions()
             assertEquals(0, dao.songOutcomeBuckets(now, 86_400_000L * 14, 26).size)
+        }
+    }
+
+    @Test
+    fun filmsAreKeptInAnUpdatedDatabase() {
+        createVersion45()
+        val dao = open().cinemaDao
+        runBlocking {
+            dao.keep("film", "Film", "{}")
+            dao.setSaved("film", 7)
+            // Newer details don't take it off the list.
+            dao.keep("film", "Film, restored", "{}")
+            assertEquals("Film, restored", dao.watchlist().first().single().name)
+
+            dao.setProgress(CinemaProgress("film", "a", 1_000, 9_000, false, 1))
+            dao.setProgress(CinemaProgress("film", "b", 2_000, 9_000, false, 2))
+            assertEquals("b", dao.watched().first().single().episodeKey)
+            assertEquals(1_000L, dao.progressOf("film", "a")?.positionMs)
         }
     }
 
