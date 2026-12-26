@@ -1,70 +1,113 @@
 package com.sanayu.music.ui.liquid.together
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import com.sanayu.music.LocalDatabase
+import com.sanayu.music.LocalPlayerConnection
 import com.sanayu.music.R
+import com.sanayu.music.db.entities.Song
 import com.sanayu.music.models.MediaMetadata
 import com.sanayu.music.models.toMediaMetadata
+import com.sanayu.music.network.connectionShared
+import com.sanayu.music.reels.ReelsKind
+import com.sanayu.music.reels.ReelsViewModel
 import com.sanayu.music.together.TogetherSession
 import com.sanayu.music.ui.liquid.ActivityIndicator
 import com.sanayu.music.ui.liquid.Artwork
+import com.sanayu.music.ui.liquid.ButtonTone
 import com.sanayu.music.ui.liquid.Liquid
+import com.sanayu.music.ui.liquid.LiquidButton
 import com.sanayu.music.ui.liquid.LiquidSearchField
 import com.sanayu.music.ui.liquid.LiquidSegmentedControl
 import com.sanayu.music.ui.liquid.LiquidTypography
-import com.sanayu.music.ui.liquid.PageMargin
+import com.sanayu.music.ui.liquid.ScopeCapsule
+import com.sanayu.music.ui.liquid.SkeletonBlock
+import com.sanayu.music.ui.liquid.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** Where a picked song goes: on now for everyone, straight after this one, or at the end. */
-private enum class PickMode { Now, Next, Last, Chat }
+private enum class PickMode(@param:androidx.annotation.StringRes val label: Int) {
+    Now(R.string.together_add_now), Next(R.string.together_add_next), Last(R.string.together_add_end), Chat(R.string.together_add_chat)
+}
+
+/** What the list shows before anything is typed: the person's own songs, or a [ReelsKind] by its name. */
+private const val ForYou = "you"
+private const val Recent = "recent"
+private const val Liked = "liked"
+private const val RecentDays = 30L
+
+private class Section(val title: String?, val songs: List<MediaMetadata>)
+
+/** The artists worth a filter: those with more than one song in [songs], most songs first. */
+internal fun artistsIn(songs: List<MediaMetadata>, max: Int = 12): List<String> =
+    songs.distinctBy { it.id }.flatMap { song -> song.artists.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct() }
+        .groupingBy { it }.eachCount().filterValues { it > 1 }.entries.sortedByDescending { it.value }.take(max).map { it.key }
 
 /**
- * Picking songs without leaving the session: your own favourites first — the songs you'd
- * put on anyway — then a search. Whoever may drive the room (the host, or a guest the host
- * lets) can play a pick for everyone right away; anyone can put it next or last in the
- * shared queue, with their name on it. [focusSearch] opens it ready to type.
+ * Picking songs without leaving the session: your own favourites first — the songs you'd put on
+ * anyway — then what is trending by language and mood, or a search. A tap opens a song, to hear a
+ * bit of it and then confirm. Whoever may drive the room (the host, or a guest the host lets) can
+ * play a pick for everyone right away; anyone can put it next or last in the shared queue, with
+ * their name on it. [focusSearch] opens it ready to type.
  */
 @Composable
 fun ColumnScope.TogetherAddSongs(
@@ -78,14 +121,20 @@ fun ColumnScope.TogetherAddSongs(
     startWithChat: Boolean = false,
     /** Songs picked here only go into a conversation: its room's music isn't on. */
     onlyChat: Boolean = false,
+    /** What the button says that hands the song to [sendInChat]. */
+    @androidx.annotation.StringRes chatAction: Int = R.string.pick_send,
     @androidx.annotation.StringRes chatHint: Int = R.string.together_add_chat_subtitle,
     /** Shown before anything is typed, after the person's own songs. */
     suggestions: List<MediaMetadata> = emptyList(),
     suggestionsTitle: String = "",
 ) {
     val colors = Liquid.colors
+    val context = LocalContext.current
     val database = LocalDatabase.current
+    val player = LocalPlayerConnection.current
+    val scope = rememberCoroutineScope()
     val state by session.state.collectAsState()
+    val connection by remember { context.connectionShared() }.collectAsState()
     val canPlay = state.canControl || (playHere != null && !state.isLive)
     val offline = playHere.takeIf { !state.isLive }
     val modes = if (offline != null) listOf(PickMode.Now) else if (canPlay) listOf(PickMode.Now, PickMode.Next, PickMode.Last) else listOf(PickMode.Last, PickMode.Next)
@@ -94,8 +143,9 @@ fun ColumnScope.TogetherAddSongs(
     var chosenMode by rememberSaveable { mutableStateOf(if (startWithChat && sendInChat != null) PickMode.Chat else if (canPlay) PickMode.Now else PickMode.Last) }
     // The host can take driving away while the sheet is open.
     val mode = chosenMode.takeIf { it in choices } ?: choices.first()
-    var searching by remember { mutableStateOf(false) }
-    var results by remember { mutableStateOf<List<MediaMetadata>>(emptyList()) }
+    var chosenSource by rememberSaveable { mutableStateOf<String?>(null) }
+    var artist by rememberSaveable { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val added = remember { mutableStateListOf<String>() }
     val focusRequester = remember { FocusRequester() }
     if (focusSearch) {
@@ -105,57 +155,117 @@ fun ColumnScope.TogetherAddSongs(
             runCatching { focusRequester.requestFocus() }
         }
     }
+    val preview = remember { SongPreview(context.applicationContext, scope) { player } }
+    DisposableEffect(Unit) { onDispose { preview.stop() } }
 
     // Only songs everyone can stream: a file on this phone has nothing for the others to play.
-    val picks by remember(database) {
-        database.quickPicks().map { songs ->
-            songs.filter { TogetherSession.isShareable(it.id) }.take(20).map { it.toMediaMetadata() }
+    fun List<Song>.shareable(max: Int) = filter { TogetherSession.isShareable(it.id) }.distinctBy { it.id }.take(max).map { it.toMediaMetadata() }
+    val picks by remember(database) { database.quickPicks().map { it.shareable(30) } }.collectAsState(initial = null)
+    val liked by remember(database) { database.likedSongsByCreateDateAsc().map { it.asReversed().shareable(100) } }.collectAsState(initial = null)
+    val recent by produceState<List<MediaMetadata>?>(null, database) {
+        value = withContext(Dispatchers.IO) {
+            database.libraryDao.eventsSince(System.currentTimeMillis() - RecentDays * 24 * 3600_000).map { it.song }.shareable(60)
         }
-    }.collectAsState(initial = emptyList())
-    val liked by remember(database) {
-        database.likedSongsByCreateDateAsc().map { songs ->
-            songs.filter { TogetherSession.isShareable(it.id) }.takeLast(20).reversed().map { it.toMediaMetadata() }
-        }
-    }.collectAsState(initial = emptyList())
+    }
+    // Someone new has no songs of their own yet: what is trending is a better start than an empty page.
+    val nothingOwn = picks?.isEmpty() == true && liked?.isEmpty() == true && suggestions.isEmpty()
+    val source = chosenSource ?: if (nothingOwn) ReelsKind.All.name else ForYou
+    val kind = ReelsKind.entries.find { it.name == source }
+    val reels = hiltViewModel<ReelsViewModel>(key = "picker")
+    val trending by reels.state.collectAsState()
+    LaunchedEffect(kind) { if (kind != null) reels.show(kind) }
 
-    LaunchedEffect(query) {
-        val text = query.trim()
+    var attempt by remember { mutableIntStateOf(0) }
+    var searching by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf<List<MediaMetadata>>(emptyList()) }
+    var own by remember { mutableStateOf<List<MediaMetadata>>(emptyList()) }
+    val text = query.trim()
+    LaunchedEffect(text, attempt) {
+        failed = false
         if (text.isEmpty()) {
             results = emptyList()
+            own = emptyList()
             searching = false
             return@LaunchedEffect
         }
-        delay(350)
         searching = true
-        results = withContext(Dispatchers.IO) {
-            YouTube.search(text, YouTube.SearchFilter.FILTER_SONG).getOrNull()
-                ?.items?.filterIsInstance<SongItem>()?.map { it.toMediaMetadata() }.orEmpty()
-        }
+        // What is on the phone answers at once, and without internet.
+        own = withContext(Dispatchers.IO) { database.searchSongs(text, 12).first().shareable(6) }
+        delay(350)
+        val found = withContext(Dispatchers.IO) { YouTube.search(text, YouTube.SearchFilter.FILTER_SONG) }
+        results = found.getOrNull()?.items?.filterIsInstance<SongItem>()?.map { it.toMediaMetadata() }?.distinctBy { it.id }.orEmpty()
+        failed = found.isFailure
         searching = false
     }
 
-    fun pick(song: MediaMetadata) {
+    val picksTitle = stringResource(R.string.together_add_picks)
+    val ownTitle = stringResource(R.string.pick_own)
+    val sections = remember(text, source, picks, liked, recent, trending, results, own, suggestions) {
+        when {
+            text.isNotEmpty() -> {
+                val mine = own.mapTo(HashSet()) { it.id }
+                listOf(Section(ownTitle, own), Section(null, results.filter { it.id !in mine }))
+            }
+            source == ForYou -> {
+                val mine = picks.orEmpty().mapTo(HashSet()) { it.id }
+                listOf(Section(picksTitle, picks.orEmpty()), Section(suggestionsTitle, suggestions.distinctBy { it.id }.filter { it.id !in mine }))
+            }
+            source == Recent -> listOf(Section(null, recent.orEmpty()))
+            source == Liked -> listOf(Section(null, liked.orEmpty()))
+            else -> listOf(Section(null, trending.page?.songs.orEmpty().take(100).map { it.toMediaMetadata() }))
+        }
+    }
+    val artists = remember(sections) { artistsIn(sections.flatMap { it.songs }) }
+    val byArtist = artist?.takeIf { it in artists }
+    val shown = remember(sections, byArtist) {
+        sections.map { part -> if (byArtist == null) part else Section(part.title, part.songs.filter { song -> song.artists.any { it.name.trim() == byArtist } }) }
+            .filter { it.songs.isNotEmpty() }
+    }
+    val loading = when {
+        text.isNotEmpty() -> searching
+        source == ForYou -> picks == null
+        source == Recent -> recent == null
+        source == Liked -> liked == null
+        else -> trending.loading || (trending.kind != kind)
+    }
+    val broken = if (text.isNotEmpty()) failed else kind != null && trending.kind == kind && trending.failed
+
+    val list = rememberLazyListState()
+    LaunchedEffect(text, source, byArtist) {
+        selected = null
+        preview.stop()
+        list.scrollToItem(0)
+    }
+
+    fun confirm(song: MediaMetadata) {
+        if (song.id in added) return
+        preview.stop()
         when (mode) {
             PickMode.Now -> {
                 if (offline != null) offline(song) else session.playNow(song)
-                onDismiss()
-                return
+                return onDismiss()
+            }
+            PickMode.Chat -> {
+                sendInChat?.invoke(song)
+                return onDismiss()
             }
             PickMode.Next -> session.add(listOf(song), next = true)
             PickMode.Last -> session.add(listOf(song), next = false)
-            PickMode.Chat -> {
-                sendInChat?.invoke(song)
-                onDismiss()
-                return
-            }
         }
         added += song.id
+        selected = null
     }
 
-    Column(Modifier.padding(horizontal = PageMargin).padding(top = 6.dp, bottom = 10.dp)) {
+    // The sheet already keeps its content off the edges.
+    Column(Modifier.padding(top = 6.dp)) {
         Text(stringResource(R.string.together_add_title), style = LiquidTypography.title3, color = colors.label)
         Text(
-            stringResource(if (onlyChat) chatHint else R.string.together_add_subtitle),
+            when {
+                connection.isOffline -> stringResource(R.string.pick_offline)
+                connection.isWeak -> stringResource(R.string.pick_weak)
+                else -> stringResource(if (onlyChat) chatHint else R.string.together_add_subtitle)
+            },
             style = LiquidTypography.footnote,
             color = colors.secondaryLabel,
             modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
@@ -167,109 +277,166 @@ fun ColumnScope.TogetherAddSongs(
             focusRequester = focusRequester,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(10.dp))
         if (choices.size > 1) LiquidSegmentedControl(
-            items = choices.map {
-                when (it) {
-                    PickMode.Now -> stringResource(R.string.together_add_now)
-                    PickMode.Next -> stringResource(R.string.together_add_next)
-                    PickMode.Last -> stringResource(R.string.together_add_end)
-                    PickMode.Chat -> stringResource(R.string.together_add_chat)
-                }
-            },
+            items = choices.map { stringResource(it.label) },
             selectedIndex = choices.indexOf(mode),
             onSelect = { chosenMode = choices[it] },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.padding(top = Spacing.Tight).fillMaxWidth(),
         )
+        if (text.isEmpty()) LazyRow(Modifier.padding(top = Spacing.Gap), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
+            fun choose(key: String) {
+                chosenSource = key
+                artist = null
+            }
+            item(ForYou) { ScopeCapsule(stringResource(R.string.pick_for_you), source == ForYou, { choose(ForYou) }) }
+            item(Recent) { ScopeCapsule(stringResource(R.string.pick_recent), source == Recent, { choose(Recent) }) }
+            item(Liked) { ScopeCapsule(stringResource(R.string.pick_liked), source == Liked, { choose(Liked) }) }
+            items(ReelsKind.entries, key = { it.name }) {
+                ScopeCapsule(stringResource(if (it == ReelsKind.All) R.string.pick_trending else it.label), it == kind, { choose(it.name) })
+            }
+        }
+        if (artists.size > 1) LazyRow(Modifier.padding(top = Spacing.Tight), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
+            items(artists, key = { it }) { name -> ArtistChip(name, name == byArtist) { artist = name.takeIf { it != byArtist } } }
+        }
     }
 
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
-        if (query.isBlank()) {
-            if (picks.isNotEmpty()) {
-                item(key = "picks_h") { Caption(stringResource(R.string.together_add_picks)) }
-                items(picks, key = { "p_${it.id}" }) { song -> AddRow(song, song.id in added, playing = mode == PickMode.Now) { pick(song) } }
+    LazyColumn(Modifier.fillMaxWidth().weight(1f).imePadding(), state = list, contentPadding = PaddingValues(top = Spacing.Tight, bottom = Spacing.Section)) {
+        shown.forEachIndexed { index, part ->
+            if (!part.title.isNullOrEmpty()) item(key = "h$index") { Caption(part.title) }
+            items(part.songs, key = { "$index ${it.id}" }) { song ->
+                PickRow(
+                    song = song,
+                    selected = song.id == selected,
+                    added = song.id in added,
+                    preview = preview,
+                    action = stringResource(if (mode == PickMode.Chat) chatAction else mode.label),
+                    onSelect = {
+                        preview.stop()
+                        selected = song.id.takeIf { it != selected }
+                    },
+                    onConfirm = { confirm(song) },
+                )
             }
-            if (liked.isNotEmpty()) {
-                item(key = "liked_h") { Caption(stringResource(R.string.together_add_liked)) }
-                items(liked, key = { "l_${it.id}" }) { song -> AddRow(song, song.id in added, playing = mode == PickMode.Now) { pick(song) } }
-            }
-            if (suggestions.isNotEmpty()) {
-                item(key = "more_h") { Caption(suggestionsTitle) }
-                items(suggestions, key = { "s_${it.id}" }) { song -> AddRow(song, song.id in added, playing = mode == PickMode.Now) { pick(song) } }
-            }
-            if (picks.isEmpty() && liked.isEmpty() && suggestions.isEmpty()) {
-                item(key = "hint") {
-                    Text(
-                        stringResource(R.string.together_add_empty),
-                        style = LiquidTypography.subheadline,
-                        color = colors.secondaryLabel,
-                        modifier = Modifier.padding(horizontal = PageMargin, vertical = 18.dp),
-                    )
-                }
-            }
-        } else {
-            if (searching && results.isEmpty()) {
-                item(key = "searching") {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { ActivityIndicator() }
-                }
-            }
-            items(results, key = { "r_${it.id}" }) { song -> AddRow(song, song.id in added, playing = mode == PickMode.Now) { pick(song) } }
         }
-        item(key = "tail") { Spacer(Modifier.height(24.dp)) }
+        when {
+            loading && shown.isEmpty() -> items(7, key = { "skeleton $it" }) { SkeletonRow() }
+            loading -> item(key = "more") { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { ActivityIndicator() } }
+            broken -> item(key = "broken") {
+                Notice(stringResource(if (connection.isOffline) R.string.pick_offline else R.string.pick_failed)) {
+                    if (text.isNotEmpty()) attempt++ else kind?.let(reels::retry)
+                }
+            }
+            shown.isEmpty() -> item(key = "empty") {
+                Notice(
+                    if (text.isNotEmpty()) stringResource(R.string.pick_none, text)
+                    else stringResource(
+                        when (source) {
+                            Recent -> R.string.pick_recent_empty
+                            Liked -> R.string.pick_liked_empty
+                            else -> R.string.together_add_empty
+                        },
+                    ),
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun Caption(text: String) {
+    Text(text, style = LiquidTypography.headline, color = Liquid.colors.label, modifier = Modifier.padding(top = Spacing.Gap, bottom = 4.dp))
+}
+
+@Composable
+private fun Notice(text: String, onRetry: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.Section), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text, style = LiquidTypography.subheadline, color = Liquid.colors.secondaryLabel, textAlign = TextAlign.Center)
+        if (onRetry != null) LiquidButton(stringResource(R.string.retry), onRetry, Modifier.padding(top = Spacing.Gap), height = 40.dp)
+    }
+}
+
+/** Lighter than the categories above it: it narrows what they show. */
+@Composable
+private fun ArtistChip(name: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = Liquid.colors
     Text(
-        text = text,
-        style = LiquidTypography.headline,
-        color = Liquid.colors.label,
-        modifier = Modifier.padding(start = PageMargin, end = PageMargin, top = 14.dp, bottom = 4.dp),
+        text = name,
+        style = LiquidTypography.footnote,
+        color = if (selected) colors.accent else colors.secondaryLabel,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(CircleShape)
+            .border(1.dp, if (selected) colors.accent else colors.separator, CircleShape)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
     )
 }
 
 @Composable
-private fun AddRow(song: MediaMetadata, added: Boolean, playing: Boolean, onAdd: () -> Unit) {
+private fun SkeletonRow() {
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        SkeletonBlock(Modifier.size(48.dp))
+        Column(Modifier.padding(start = Spacing.Gap)) {
+            SkeletonBlock(Modifier.size(width = 170.dp, height = 14.dp))
+            Spacer(Modifier.height(7.dp))
+            SkeletonBlock(Modifier.size(width = 110.dp, height = 12.dp))
+        }
+    }
+}
+
+/** One song. Chosen, it opens up: the whole cover and title, a listen, and the button that does it. */
+@Composable
+private fun PickRow(
+    song: MediaMetadata,
+    selected: Boolean,
+    added: Boolean,
+    preview: SongPreview,
+    action: String,
+    onSelect: () -> Unit,
+    onConfirm: () -> Unit,
+) {
     val colors = Liquid.colors
-    Box {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .combinedClickableNoRipple { if (!added) onAdd() }
-                .padding(start = PageMargin, end = PageMargin - 4.dp, top = 7.dp, bottom = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Artwork(model = song.thumbnailUrl, shape = RoundedCornerShape(6.dp), modifier = Modifier.size(44.dp))
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(song.title, style = LiquidTypography.body, color = colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val open = selected && !added
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (open) colors.tertiaryFill else Color.Transparent)
+            .clickable(enabled = !added, onClick = onSelect)
+            .semantics { this.selected = selected }
+            .animateContentSize()
+            .padding(horizontal = if (open) Spacing.Gap else 0.dp, vertical = if (open) Spacing.Gap else 7.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Artwork(model = song.thumbnailUrl, shape = RoundedCornerShape(if (open) 12.dp else 8.dp), modifier = Modifier.size(if (open) 84.dp else 48.dp))
+            Column(Modifier.weight(1f).padding(horizontal = Spacing.Gap)) {
+                Text(song.title, style = if (open) LiquidTypography.headline else LiquidTypography.body, color = colors.label, maxLines = if (open) 3 else 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     song.artists.joinToString { it.name },
                     style = LiquidTypography.subheadline,
                     color = colors.secondaryLabel,
-                    maxLines = 1,
+                    maxLines = if (open) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(if (added) colors.green else colors.accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    when {
-                        added -> Icons.Rounded.Check
-                        playing -> Icons.Rounded.PlayArrow
-                        else -> Icons.Rounded.Add
-                    },
-                    null,
-                    tint = colors.onAccent,
-                    modifier = Modifier.size(20.dp),
+            if (added) Icon(Icons.Rounded.Check, stringResource(R.string.pick_added), tint = colors.green, modifier = Modifier.size(24.dp))
+        }
+        if (open) {
+            Row(Modifier.padding(top = Spacing.Gap), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
+                val here = preview.song == song.id
+                LiquidButton(
+                    text = stringResource(if (here && preview.loading) R.string.player_loading else if (here) R.string.pick_stop else R.string.pick_listen),
+                    onClick = { preview.toggle(song.id) },
+                    icon = if (here) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                    height = 42.dp,
+                    modifier = Modifier.weight(1f),
                 )
+                LiquidButton(text = action, onClick = onConfirm, tone = ButtonTone.Filled, height = 42.dp, modifier = Modifier.weight(1f))
             }
-            Spacer(Modifier.width(4.dp))
+            if (preview.failed == song.id) {
+                Text(stringResource(R.string.pick_listen_failed), style = LiquidTypography.footnote, color = colors.secondaryLabel, modifier = Modifier.padding(top = Spacing.Tight))
+            }
         }
     }
 }

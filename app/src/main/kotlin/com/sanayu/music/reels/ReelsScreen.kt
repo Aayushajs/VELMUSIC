@@ -75,6 +75,12 @@ class ReelsViewModel @Inject constructor(private val repository: ReelsRepository
     val state: StateFlow<State> = _state.asStateFlow()
     private var job: Job? = null
 
+    /** [show] again after it failed. */
+    fun retry(kind: ReelsKind) {
+        if (!_state.value.loading) _state.value = State(kind)
+        show(kind)
+    }
+
     fun show(kind: ReelsKind) {
         val now = _state.value
         if (now.kind == kind && (now.page != null || now.loading)) return

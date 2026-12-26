@@ -418,4 +418,24 @@
     <string name="share_in_app_picture">Gets the picture</string>
     <string name="share_in_app_words">Gets the words and the song</string>
     <string name="share_in_app_failed">The picture couldn\'t be sent. Check your internet and try again.</string>
+    <string name="pick_for_you">For You</string>
+    <string name="pick_recent">Recent</string>
+    <string name="pick_liked">Liked</string>
+    <string name="pick_trending">Trending</string>
+    <string name="pick_own">On your phone</string>
+    <string name="pick_listen">Listen</string>
+    <string name="pick_stop">Stop</string>
+    <string name="pick_listen_failed">This song can\'t be played here right now.</string>
+    <string name="pick_send">Send</string>
+    <string name="pick_use">Use This Song</string>
+    <string name="pick_added">Added</string>
+    <string name="pick_offline">No internet. Your own songs are still here.</string>
+    <string name="pick_weak">Slow internet. Songs may take a moment.</string>
+    <string name="pick_failed">These songs couldn\'t be loaded.</string>
+    <string name="pick_none">Nothing found for “%1$s”.</string>
+    <string name="pick_recent_empty">Songs you play show up here.</string>
+    <string name="pick_liked_empty">Songs you like show up here.</string>
+    <string name="chat_found_by">%1$s found this by listening</string>
+    <string name="scan_share">Send in Chat</string>
+    <string name="scan_playlist">Playlist</string>
 </resources>
