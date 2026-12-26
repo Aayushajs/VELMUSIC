@@ -64,6 +64,8 @@ video id. `local` marks a file only the host has (its id is then a stand-in).
 | `chat.react {id, emoji}` | One reaction each, `null` takes it back; `chat.update {message}` to all, with `reactions:{memberId: emoji}`. |
 | `chat.delete {id}` | Whoever wrote it, the host or the owner; `chat.update` with `deleted:true` and no text. |
 | `chat.typing` | `chat.typing {from}` to the others. |
+| `chat.got {at}` | Everything up to the message of that time has reached this phone. `chat.mark {id, got, seen}` to all, where `id` is the member; also `got` and `seen` on each member. A phone woken by a push says it with `POST /v1/rooms/:code/got {token, at}`, `at` being the push's. |
+| `chat.seen {at}` | The same, and read. |
 | `look {name?, theme?}` | The room's name and colours, the same for everyone; `null` clears one. `room {…}` to all. |
 | `avatar {avatar}` | The face the app draws for this member: `1` and 8 to 20 numbers with dots between them; `null` clears it. Also in `hello`. `room {…}` to all, with `avatar` on the member. |
 | `signal {to, data}` | Passed to one other member as `signal {from, data}` and not kept, so two phones can connect directly. ≤ 8 KB. `error not_here` when they aren't connected. |
@@ -112,8 +114,9 @@ Anyone else gets `denied {reason:"full"}`, also when approved after the room fil
 
 A pair's own conversation is another socket, `/v1/pairs/socket`, opened with the pair's credential. Besides `send` it takes
 `react {id, emoji}` and `delete {id}`, which answer both phones with the changed `message`, and `dates {theme?, weather?}`
-for the look the two share, and
-`avatar {avatar}`, which the other phone gets as it is and finds in its `hello`. A `song` may carry `scan: true`. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
+for the look the two share,
+`got {id}` when a message reached the phone (the other gets `got {id}`, and `got` in its `hello`; after a push it is
+`POST /v1/pairs/got {id}`, with the push's `id`), and `avatar {avatar}`, which the other phone gets as it is and finds in its `hello`. A `song` may carry `scan: true`. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
 
 ## Upkeep
 

@@ -146,5 +146,32 @@ check((await link(two).next("hello")).avatar === FACE, "and is there next time")
 left.send({ t: "send", key: "s1", kind: "song", song: { id: "dQw4w9WgXcQ", title: "Song", scan: true } });
 check((await right.next("message")).message.song.scan === true, "a scanned song says so here too");
 
+console.log("ticks");
+const sent = (await left.next("message")).message;
+right.send({ t: "got", id: sent.id + 50 });
+check((await left.next("got")).id === sent.id, "a second tick when it reached the partner, and not for more than was written");
+check((await link(one).next("hello")).got === sent.id, "still there after coming back");
+right.ws.close();
+await wait(300);
+left.send({ t: "send", key: "s2", text: "later" });
+const later = (await left.next("message")).message;
+check((await call("/got", { id: later.id }, `${two.pairId}.${two.secret}`)).got === later.id && (await left.next("got")).id === later.id, "a phone woken by a push says so without a connection");
+check((await call("/got", { id: 1 }, `${two.pairId}.wrong`)).error === "unauthorized", "nobody else can");
+
+ana.inbox = [];
+ana.send({ t: "chat", key: "t1", text: "tick" });
+const tick = (await ana.next("chat")).message;
+cara.send({ t: "chat.got", at: tick.at + 5000 });
+const mark = await ana.next("chat.mark");
+check(mark.id === cara.me.you.id && mark.got === tick.at && mark.seen === 0, "a room hears whom it reached");
+cara.send({ t: "chat.seen", at: tick.at });
+check((await ana.next("chat.mark")).seen === tick.at, "and who read it");
+cara.send({ t: "chat.got", at: tick.at - 1 });
+const gotIt = await fetch(`${BASE}/v1/rooms/${code}/got`, { method: "POST", body: JSON.stringify({ token: ben.me.you.token, at: tick.at }) });
+check(gotIt.status === 200 && (await ana.next("chat.mark")).id === ben.me.you.id, "a member's phone can say it after a push, and no mark goes back");
+check((await fetch(`${BASE}/v1/rooms/${code}/got`, { method: "POST", body: JSON.stringify({ token: "x", at: 1 }) })).status === 401, "a stranger can't");
+const again = await enter({ name: "Cara", device: "device-cara-000001", token: cara.me.you.token });
+check(again.me.room.members.find((m) => m.name === "Cara").seen === tick.at, "marks are there on coming back");
+
 console.log(`${checks - failures}/${checks} passed`);
 process.exit(failures ? 1 : 0);

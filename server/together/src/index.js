@@ -51,7 +51,7 @@ const APPROVALS = ["ask", "open"];
 /** An avatar is a list of small numbers the app draws a face from, never a picture. */
 export const AVATAR_RE = /^1(\.\d{1,2}){8,20}$/;
 /** What this server knows beyond the first protocol, so a newer app doesn't ask an older one for it. */
-const FEATURES = ["watch", "avatar", "scan", "signal"];
+const FEATURES = ["watch", "avatar", "scan", "signal", "marks"];
 const MAX_SIGNAL = 8_192;
 
 const TRACK_ID_RE = /^[A-Za-z0-9_\-.:]{1,64}$/;
@@ -101,6 +101,12 @@ async function route(request, env) {
     if (request.headers.get("Upgrade") !== "websocket") return json({ error: "upgrade_required" }, 426);
     const code = normalizeCode(match[1]);
     return roomStub(env, code).fetch(new Request(`https://room/socket?code=${code}`, request));
+  }
+  // A phone woken by a push says the message arrived, without joining.
+  if ((match = path.match(/^\/v1\/rooms\/([A-Za-z0-9]+)\/got$/)) && method === "POST") {
+    const raw = await request.text();
+    if (raw.length > 1_024) return json({ error: "too_large" }, 413);
+    return roomStub(env, normalizeCode(match[1])).fetch("https://room/got", { method: "POST", body: raw });
   }
   if ((match = path.match(/^\/j\/([A-Za-z0-9]+)$/)) && method === "GET") {
     const code = normalizeCode(match[1]);
@@ -181,6 +187,13 @@ export class TogetherRoom extends DurableObject {
     if (url.pathname === "/preview") {
       if (!this.room || this.room.ended) return json({ error: "not_found" }, 404);
       return json(this.preview());
+    }
+    if (url.pathname === "/got") {
+      const body = await request.json().catch(() => null);
+      const member = this.room && !this.room.ended && typeof body?.token === "string" && Object.values(this.room.members).find((m) => m.token === body.token);
+      if (!member) return json({ error: "unauthorized" }, 401);
+      await this.mark(member, { got: body.at });
+      return json({ got: member.got ?? 0 });
     }
     if (url.pathname === "/socket") {
       if (!this.room || this.room.ended) {
@@ -483,6 +496,8 @@ export class TogetherRoom extends DurableObject {
       "chat.react": this.onChatReact,
       "chat.delete": this.onChatDelete,
       "chat.typing": this.onChatTyping,
+      "chat.got": this.onChatGot,
+      "chat.seen": this.onChatSeen,
       look: this.onLook,
       avatar: this.onAvatar,
       signal: this.onSignal,
@@ -685,7 +700,7 @@ export class TogetherRoom extends DurableObject {
     await this.save();
     this.broadcast({ t: "chat", message });
     const absent = Object.values(room.members).filter((m) => !m.connected);
-    await this.pushTo(absent, { type: "room_message", name: member.name, kind, text: (text || track.title).slice(0, 300) }, "message");
+    await this.pushTo(absent, { type: "room_message", name: member.name, kind, text: (text || track.title).slice(0, 300), at: String(message.at) }, "message");
   }
 
   /** One reaction each; the same again, or none, takes it back. */
@@ -713,6 +728,29 @@ export class TogetherRoom extends DurableObject {
     for (const answer of quoting) answer.replyTo = { ...answer.replyTo, text: "" };
     await this.save();
     for (const changed of [room.chat[at], ...quoting]) this.broadcast({ t: "chat.update", message: changed });
+  }
+
+  async onChatGot(ws, member, msg) {
+    await this.mark(member, { got: msg.at });
+  }
+
+  async onChatSeen(ws, member, msg) {
+    await this.mark(member, { got: msg.at, seen: msg.at });
+  }
+
+  /** How far [member] has received and read the chat: the time of the last message, never backwards or past it. */
+  async mark(member, marks) {
+    const newest = this.room.chat.at(-1)?.at ?? 0;
+    let changed = false;
+    for (const [name, at] of Object.entries(marks)) {
+      const upTo = Math.min(Number(at) || 0, newest);
+      if (!(upTo > (member[name] ?? 0))) continue;
+      member[name] = upTo;
+      changed = true;
+    }
+    if (!changed || !this.allow(member.id, "mark", 60, 60_000)) return;
+    await this.save();
+    this.broadcast({ t: "chat.mark", id: member.id, got: member.got ?? 0, seen: member.seen ?? 0 });
   }
 
   async onChatTyping(ws, member) {
@@ -856,7 +894,7 @@ export class TogetherRoom extends DurableObject {
     const room = this.room;
     const reachable = members.filter((m) => m.push);
     if (!reachable.length) return;
-    const full = { ...data, code: room.code, room: room.name ?? "", at: String(Date.now()) };
+    const full = { at: String(Date.now()), ...data, code: room.code, room: room.name ?? "" };
     const results = await Promise.all(reachable.map((m) => push(this.env, m.push, full, { urgent: true, topic })));
     const gone = reachable.filter((_, i) => results[i] === "gone");
     for (const member of gone) delete member.push;
@@ -1083,7 +1121,7 @@ export class TogetherRoom extends DurableObject {
       settings: room.settings,
       members: Object.values(room.members)
         .sort((a, b) => a.joinedAt - b.joinedAt)
-        .map((m) => ({ id: m.id, name: m.name, mode: m.mode, connected: m.connected, joinedAt: m.joinedAt, avatar: m.avatar })),
+        .map((m) => ({ id: m.id, name: m.name, mode: m.mode, connected: m.connected, joinedAt: m.joinedAt, avatar: m.avatar, got: m.got, seen: m.seen })),
       playback: room.playback,
       watch: room.watch ?? null,
       watchPeople: this.watchers(),
