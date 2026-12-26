@@ -10,11 +10,13 @@ data class Title(
     val year: Int? = null,
     val licence: String = "",
     val subjects: List<String> = emptyList(),
-) {
-    val poster: String get() = "$ArchiveHost/services/img/$id"
-
+    val poster: String = "$ArchiveHost/services/img/$id",
     /** Where it came from, and where its licence is stated. */
-    val page: String get() = "$ArchiveHost/details/$id"
+    val page: String = "$ArchiveHost/details/$id",
+    /** Who shows it. */
+    val by: String = "",
+) {
+    val source: Source? get() = Source.of(id)
 }
 
 /** Everything about one title. More than one [Episode] makes it a series. */

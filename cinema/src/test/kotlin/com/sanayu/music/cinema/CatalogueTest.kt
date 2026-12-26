@@ -12,7 +12,7 @@ class CatalogueTest {
         val titles = ArchiveCatalogue.readTitles(
             """{"response":{"docs":[
             {"identifier":"his_girl_friday","title":"His Girl Friday","year":1940,"licenseurl":"http://creativecommons.org/licenses/publicdomain/","subject":["Comedy; Romance","comedy"]},
-            {"identifier":"Sintel","title":"Sintel","year":"2010","licenseurl":"http://creativecommons.org/licenses/by/3.0/"},
+            {"identifier":"Sintel","title":"Sintel","year":"2010","creator":"Blender Foundation","licenseurl":"http://creativecommons.org/licenses/by/3.0/"},
             {"identifier":"new_film","title":"A New Film","licenseurl":"https://example.com/terms"},
             {"identifier":"no_licence","title":"Unknown"},
             {"identifier":"x","title":"Sex Madness","licenseurl":"http://creativecommons.org/licenses/publicdomain/"},
@@ -28,7 +28,7 @@ class CatalogueTest {
 
     private fun details(vararg files: String) = ArchiveCatalogue.readDetails(
         "item",
-        """{"metadata":{"title":"T","licenseurl":"http://creativecommons.org/publicdomain/mark/1.0/","description":"<p>One &amp; two</p><br>three"},"files":[${files.joinToString()}]}""",
+        """{"metadata":{"title":"T","year":"1950","licenseurl":"http://creativecommons.org/publicdomain/mark/1.0/","description":"<p>One &amp; two</p><br>three"},"files":[${files.joinToString()}]}""",
     )!!
 
     @Test

@@ -11,56 +11,45 @@ import java.net.URLEncoder
 
 internal const val ArchiveHost = "https://archive.org"
 
-/** A row of titles on the Cinema page. [query] is in the Archive's own search language. */
-enum class Shelf(internal val query: String) {
-    Popular("collection:feature_films"),
-    OpenMovies("creator:\"Blender Foundation\""),
-    Series("collection:classic_tv"),
-    SciFi("collection:feature_films AND subject:(\"sci-fi\" OR \"science fiction\")"),
-    Comedy("collection:feature_films AND subject:comedy"),
-    Mystery("collection:feature_films AND subject:(\"film noir\" OR mystery OR crime)"),
-    Western("collection:feature_films AND subject:western"),
-    Animation("collection:animationandcartoons"),
-    Silent("collection:silent_films"),
-}
-
 /**
  * Films and series from the Internet Archive whose uploader states a public-domain or Creative Commons
- * licence. Needs no key. [fetch] gets the text behind an address and throws when it can't.
+ * licence. Uploaders say so of films that aren't theirs too, so [isFree] also asks for an age or a maker that
+ * makes it likely. Needs no key. [fetch] gets the text behind an address and throws when it can't.
  */
-class ArchiveCatalogue(private val fetch: suspend (String) -> String) {
-    suspend fun shelf(shelf: Shelf, page: Int = 1): List<Title> = find(shelf.query, page)
+class ArchiveCatalogue(private val fetch: suspend (String) -> String) : FilmSource {
+    override suspend fun shelf(shelf: Shelf, page: Int): List<Title> = shelf.query?.let { find(it, page) }.orEmpty()
 
-    suspend fun search(words: String, page: Int = 1): List<Title> {
+    override suspend fun search(words: String, page: Int): List<Title> {
         val terms = terms(words)
         if (terms.isEmpty()) return emptyList()
         val all = terms.joinToString(" AND ")
         return find("(collection:(feature_films OR classic_tv OR animationandcartoons OR silent_films) OR creator:\"Blender Foundation\") AND (title:($all) OR subject:($all))", page)
     }
 
-    /** Titles about the same things as [title], without it. */
-    suspend fun similar(title: Title): List<Title> {
+    /** Titles about the same things. */
+    override suspend fun similar(title: Title): List<Title> {
         val subjects = title.subjects.filter { it.length in 3..30 }.take(4)
         if (subjects.isEmpty()) return emptyList()
         val about = subjects.joinToString(" OR ") { subject -> "\"" + terms(subject).joinToString(" ") + "\"" }
         return find("collection:(feature_films OR classic_tv OR animationandcartoons) AND subject:($about)", 1).filter { it.id != title.id }
     }
 
-    suspend fun details(id: String): TitleDetails? {
+    override suspend fun details(id: String): TitleDetails? {
         if (!IdPattern.matches(id)) return null
         return readDetails(id, fetch("$ArchiveHost/metadata/$id"))
     }
 
     private suspend fun find(query: String, page: Int): List<Title> {
-        val full = "mediatype:movies AND licenseurl:*creativecommons.org* AND ($query) AND NOT subject:($UnwantedSubjects)"
-        val address = "$ArchiveHost/advancedsearch.php?q=${encode(full)}&fl=identifier,title,year,licenseurl,subject" +
+        val makers = OpenMakers.joinToString(" OR ") { "\"$it\"" }
+        val full = "mediatype:movies AND licenseurl:*creativecommons.org* AND ($query) AND (year:[1870 TO $LastFreeYear] OR creator:($makers)) AND NOT subject:($UnwantedSubjects)"
+        val address = "$ArchiveHost/advancedsearch.php?q=${encode(full)}&fl=identifier,title,year,licenseurl,subject,creator,language" +
             "&sort=${encode("downloads desc")}&rows=$PageSize&page=$page&output=json"
         return readTitles(fetch(address))
     }
 
     companion object {
         const val PageSize = 30
-        private const val UnwantedSubjects = "adult OR erotic OR erotica OR porn OR pornography OR sexploitation OR nudity OR nude OR sex"
+        private const val UnwantedSubjects = "adult OR erotic OR erotica OR porn OR pornography OR sexploitation OR nudity OR nude OR sex OR BBC OR ITV"
         private val UnwantedName = Regex("""\b(sex|sexy|nude|nudist|naked|porn\w*|erotic\w*|xxx|stag film)\b""", RegexOption.IGNORE_CASE)
         val IdPattern = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 
@@ -78,9 +67,29 @@ class ArchiveCatalogue(private val fetch: suspend (String) -> String) {
             val name = json.text("title")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
             val licence = licenceName(json.text("licenseurl")) ?: return null
             if (UnwantedName.containsMatchIn(name)) return null
-            val year = (json.text("year") ?: json.text("date")?.take(4))?.toIntOrNull()?.takeIf { it in 1870..2100 }
+            val year = (json.text("year") ?: json.text("date")?.take(4) ?: Regex("""[(\[]((?:18|19|20)\d\d)[)\]]""").find(name)?.groupValues?.get(1))?.toIntOrNull()?.takeIf { it in 1870..2100 }
             val subjects = json.all("subject").flatMap { it.split(';', ',') }.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.take(12)
+            if (!isFree(name + " " + id, year, json.all("creator"), json.all("language") + subjects)) return null
             return Title(id, name, year, licence, subjects)
+        }
+
+        /** In the United States a film from before 1978 was only protected if it said so, and later was renewed. */
+        private const val LastFreeYear = 1977
+
+        /** India protects a film for sixty years. */
+        private const val LastFreeYearInIndia = 1965
+        private val OpenMakers = listOf("Blender Foundation", "Nina Paley")
+        private val India = Regex("""\b(india|indian|hindi|hin|bollywood|tamil|tam|telugu|tel|malayalam|mal|kannada|kan|bengali|bangla|ben|marathi|mar|punjabi|pan|gujarati|guj|urdu|urd)\b""", RegexOption.IGNORE_CASE)
+
+        // How copies made from discs and streaming services are named.
+        private val Ripped = Regex("""(?<![a-z])(hd-?rip|dvd-?rip|br-?rip|bd-?rip|web-?rip|web-?dl|blu-?ray|hdtv|x26[45]|hevc|10bit|cam-?rip|yify|yts|esubs?)(?![a-z])""", RegexOption.IGNORE_CASE)
+
+        /** Whether the licence an uploader states can be believed. */
+        internal fun isFree(name: String, year: Int?, creators: List<String>, about: List<String>): Boolean {
+            if (creators.any { creator -> OpenMakers.any { it.equals(creator.trim(), ignoreCase = true) } }) return true
+            if (Ripped.containsMatchIn(name)) return false
+            val last = if ((about + name).any(India::containsMatchIn)) LastFreeYearInIndia else LastFreeYear
+            return year != null && year <= last
         }
 
         /** What a licence address allows, in the words it is known by; null for one that isn't free to share. */

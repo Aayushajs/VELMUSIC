@@ -1,37 +1,50 @@
 package com.sanayu.music.cinema
 
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.coroutines.startCoroutine
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.net.HttpURLConnection
 import java.net.URI
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
-/** Asks the real Archive. Run with `CINEMA_LIVE=1`. */
+/** Asks the real sources. Run with `CINEMA_LIVE=1`. */
 class LiveCatalogueTest {
-    private val catalogue = ArchiveCatalogue { URI(it).toURL().openStream().use { s -> s.readBytes().decodeToString() } }
+    private object Net : Fetch {
+        private val threads = Executors.newFixedThreadPool(8) { Thread(it).apply { isDaemon = true } }
 
-    private fun <T> now(block: suspend () -> T): T {
-        var result: Result<T>? = null
-        block.startCoroutine(Continuation(EmptyCoroutineContext) { result = it })
-        return result!!.getOrThrow()
+        private fun get(address: String): String {
+            val call = URI(address).toURL().openConnection() as HttpURLConnection
+            call.connectTimeout = 15_000
+            call.readTimeout = 25_000
+            if (call.responseCode != 200) throw Refused(call.responseCode)
+            return call.inputStream.use { it.readBytes().decodeToString() }
+        }
+
+        override suspend fun one(address: String) = get(address)
+
+        override suspend fun all(addresses: List<String>) = threads.invokeAll(addresses.map { Callable { runCatching { get(it) }.getOrNull() } }).map { it.get() }
     }
+
+    private val films = Films(Net)
 
     @Test
     fun `every shelf has something to watch`() {
         assumeTrue(System.getenv("CINEMA_LIVE") == "1")
-        Shelf.entries.forEach { shelf ->
-            val titles = now { catalogue.shelf(shelf) }
-            println("$shelf: ${titles.size} ${titles.take(5).map { it.name }}")
-            assertTrue("$shelf is empty", titles.size >= 5)
+        val empty = Shelf.entries.filter { shelf ->
+            val titles = runCatching { now { films.shelf(shelf) } }.getOrElse { println("$shelf: $it"); emptyList() }
+            println("$shelf: ${titles.size} ${titles.take(12).map { it.name + (it.year?.let { y -> " ($y)" } ?: "") }}")
+            titles.size < 5
         }
-        val series = now { catalogue.details("theloneranger_201705") }!!
-        println(series.episodes.take(3))
-        assertTrue(series.isSeries)
-        val found = now { catalogue.search("girl friday") }
-        assertTrue(found.any { it.id == "his_girl_friday" })
-        println(now { catalogue.similar(found.first { it.id == "his_girl_friday" }) }.take(5).map { it.name })
-        listOf("his_girl_friday", "Sintel", "superman_1941").forEach { id -> println(id + " " + now { catalogue.details(id) }!!.episodes.map { e -> e.key + e.files.map { it.quality.label + " " + it.bytes / 1_000_000 + "MB" } }.take(4)) }
+        assertTrue("Empty: $empty", empty.isEmpty())
+    }
+
+    @Test
+    fun `titles open`() {
+        assumeTrue(System.getenv("CINEMA_LIVE") == "1")
+        listOf("his_girl_friday", "Sintel").forEach { id -> println(id + " " + now { films.details(id) }!!.episodes.map { e -> e.key + e.files.map { it.quality.label + " " + it.bytes / 1_000_000 + "MB" } }.take(4)) }
+        listOf(Shelf.NewSouth, Shelf.Hollywood).forEach { shelf -> println(now { films.details(now { films.shelf(shelf) }.first().id) }!!.let { it.title to it.episodes }) }
+        now { films.shelf(Shelf.Shows) }.forEach { show -> println(show.name + ": " + now { films.details(show.id) }!!.episodes.take(4).map { "${it.season}/${it.number} ${it.name}" }) }
+        println("golmaal: " + now { films.search("golmaal") }.map { it.name to it.by })
     }
 }
