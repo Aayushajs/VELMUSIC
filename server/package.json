@@ -15,7 +15,8 @@
     "together:test:pair": "node together/test/pair.mjs",
     "together:test:group": "node together/test/smoke.mjs",
     "together:test:watch": "node together/test/watch.mjs",
-    "together:test:lines": "node together/test/lines.mjs"
+    "together:test:lines": "node together/test/lines.mjs",
+    "together:test:films": "node together/test/films.mjs"
   },
   "dependencies": {
     "jose": "^5.9.6"

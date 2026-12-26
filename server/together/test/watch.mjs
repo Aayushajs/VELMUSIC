@@ -155,6 +155,13 @@ left.send({ t: "send", key: "f3", kind: "film", film: { kind: "file", id: print,
 const own = (await right.next("message")).message;
 check(own.film.kind === "file" && own.film.id === print, "a film from someone's own phone can be the invitation, told by its fingerprint");
 await left.next("message");
+left.send({ t: "send", key: "f4", kind: "film", film: { kind: "youtube", id: "JtRBRHIiDdg", episode: "JtRBRHIiDdg", title: "A film" } });
+const tube = (await right.next("message")).message;
+check(tube.film.kind === "youtube" && tube.film.episode === "JtRBRHIiDdg", "and so can a video on YouTube");
+await left.next("message");
+left.send({ t: "send", key: "f5", kind: "film", text: "no", film: { kind: "youtube", id: "https://x.example/a", episode: "JtRBRHIiDdg", title: "x" } });
+check((await right.next("message")).message.kind === "text", "but never an address");
+await left.next("message");
 left.send({ t: "send", key: "f2", kind: "film", text: "look", film: { id: "../etc", title: "x" } });
 check((await right.next("message")).message.kind === "text", "what isn't in the Archive is only words");
 await left.next("message");

@@ -87,7 +87,7 @@ guestsCanControl?, votesReorder?}` (opening the door lets everyone waiting in), 
 stamped with its own clock, so nobody's phone has to conduct. `seq` grows with every change.
 
 `media` is `{kind, id, title, episode?, name?, poster?, durationMs}`. `kind` is `archive` (an Internet Archive item, with
-the episode's key) or `file` (a file every phone has its own copy of; `id` is a SHA-256 over its length as eight big-endian bytes and the 2 MB at its beginning, middle and end). An address is never accepted.
+the episode's key), `youtube` (`episode` is a video's id, `id` the same or that of the playlist it is an episode in) or `file` (a file every phone has its own copy of; `id` is a SHA-256 over its length as eight big-endian bytes and the 2 MB at its beginning, middle and end). An address is never accepted.
 
 | Client → server | Effect |
 |---|---|
@@ -127,12 +127,20 @@ A pair's own conversation is another socket, `/v1/pairs/socket`, opened with the
 `react {id, emoji}` and `delete {id}`, which answer both phones with the changed `message`, and `dates {theme?, weather?}`
 for the look the two share,
 `got {id}` when a message reached the phone (the other gets `got {id}`, and `got` in its `hello`; after a push it is
-`POST /v1/pairs/got {id}`, with the push's `id`), and `avatar {avatar}`, which the other phone gets as it is and finds in its `hello`. A `song` may carry `scan: true`. `send` with `kind: "film"` and `film {id, title, episode, name?, poster?, durationMs?}` (an Internet Archive title, or with `kind: "file"` a fingerprint, as in `watch.start`) invites to watch it; its `text` says so for an app that doesn't know the kind. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
+`POST /v1/pairs/got {id}`, with the push's `id`), and `avatar {avatar}`, which the other phone gets as it is and finds in its `hello`. A `song` may carry `scan: true`. `send` with `kind: "film"` and `film {id, title, episode, name?, poster?, durationMs?}` (an Internet Archive title, or with `kind` `youtube` or `file` as in `watch.start`) invites to watch it; its `text` says so for an app that doesn't know the kind. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
 
 ## Upkeep
 
 A host who drops is given 45 s to come back before the room is handed on. Members away 10 min are forgotten. An empty
 room is deleted after 15 min; an ended one after 1 min. Members with `stay`, and a room that has one, are kept 30 days.
+
+## New releases
+
+`GET /v1/films?list=cinemas|streaming|series&lang=hi&region=IN` answers `{"films": [{kind, id, title, released, language, about, rating, poster, backdrop}]}`;
+`lang` is `hi`, `ta`, `te`, `ml`, `kn`, `en` or left out. `GET /v1/films/movie/{id}` and `/v1/films/tv/{id}` answer `{"film"}`
+with also `minutes`, `genres`, `cast`, `trailer` (a YouTube id), `where [{name, logo, how}]` and `link`. `how` is `free`, `ads`,
+`flatrate`, `rent` or `buy`. The facts are TMDB's and JustWatch's and both have to be named beside them; no film is
+served. Without the secret `TMDB_TOKEN` the answer is 503 `not_configured`.
 
 ## Lines for the status maker
 

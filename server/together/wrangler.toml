@@ -19,6 +19,9 @@ ANDROID_CERT_SHA256 = "85:04:14:B1:3A:27:E0:3B:BD:43:9D:1C:AD:41:05:B7:55:8D:C1:
 GROQ_MODEL = "openai/gpt-oss-120b"
 AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 
+# New releases and where to watch them (src/films.js) need a free TMDB "API Read Access Token", a secret:
+# npx wrangler secret put TMDB_TOKEN -c together/wrangler.toml. Without it the app leaves those rows out.
+
 [ai]
 binding = "AI"
 
