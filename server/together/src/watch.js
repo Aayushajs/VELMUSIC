@@ -33,6 +33,8 @@ export function cleanMedia(raw) {
   return media;
 }
 
+export const sameMedia = (a, b) => a.kind === b.kind && a.id === b.id && (a.episode ?? "") === (b.episode ?? "");
+
 /** Where [watch] is at server time [at]. */
 export function watchPosition(watch, at) {
   const position = watch.playing ? watch.positionMs + Math.max(0, at - watch.at) * watch.rate : watch.positionMs;

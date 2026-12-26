@@ -146,6 +146,19 @@ check((await link(two).next("hello")).avatar === FACE, "and is there next time")
 left.send({ t: "send", key: "s1", kind: "song", song: { id: "dQw4w9WgXcQ", title: "Song", scan: true } });
 check((await right.next("message")).message.song.scan === true, "a scanned song says so here too");
 
+left.send({ t: "send", key: "f1", kind: "film", film: { id: "night_of_the_living_dead", title: "Night", episode: "Night.mp4", poster: "https://archive.org/services/img/x" } });
+const film = (await right.next("message")).message;
+check(film.kind === "film" && film.film.episode === "Night.mp4" && film.song === null && film.text === "🎬 Night", "an invitation to a film arrives, readable for an older app too");
+await left.next("message");
+const print = "ab".repeat(32);
+left.send({ t: "send", key: "f3", kind: "film", film: { kind: "file", id: print, title: "Our trip" } });
+const own = (await right.next("message")).message;
+check(own.film.kind === "file" && own.film.id === print, "a film from someone's own phone can be the invitation, told by its fingerprint");
+await left.next("message");
+left.send({ t: "send", key: "f2", kind: "film", text: "look", film: { id: "../etc", title: "x" } });
+check((await right.next("message")).message.kind === "text", "what isn't in the Archive is only words");
+await left.next("message");
+
 console.log("ticks");
 const sent = (await left.next("message")).message;
 right.send({ t: "got", id: sent.id + 50 });
@@ -172,6 +185,32 @@ check(gotIt.status === 200 && (await ana.next("chat.mark")).id === ben.me.you.id
 check((await fetch(`${BASE}/v1/rooms/${code}/got`, { method: "POST", body: JSON.stringify({ token: "x", at: 1 }) })).status === 401, "a stranger can't");
 const again = await enter({ name: "Cara", device: "device-cara-000001", token: cara.me.you.token });
 check(again.me.room.members.find((m) => m.name === "Cara").seen === tick.at, "marks are there on coming back");
+
+console.log("plans");
+check(again.me.room.films.length === 0 && again.me.room.night === null, "a room begins without plans");
+const dan = await enter({ name: "Dan", device: "device-dan-0000001" });
+ana.send({ t: "films.add", media: FILM });
+check((await dan.next("films")).films[0].by.name === "Ana", "a film on the list reaches everyone");
+dan.send({ t: "films.add", media: { ...FILM, id: "nosferatu", episode: "", title: "Nosferatu" } });
+await dan.next("films");
+dan.send({ t: "films.add", media: FILM });
+const list = (await dan.next("films")).films;
+check(list.length === 2 && list[0].media.id === FILM.id && list[0].by.name === "Dan", "the same film is there once, at the top");
+dan.send({ t: "films.add", media: { ...FILM, id: "../x" } });
+check((await dan.next("error")).code === "bad_media", "nothing else gets on it");
+ana.inbox = [];
+ana.send({ t: "films.remove", media: { kind: FILM.kind, id: FILM.id, episode: FILM.episode } });
+check((await ana.next("films")).films.map((f) => f.media.id).join() === "nosferatu", "and off again");
+dan.send({ t: "night", at: Date.now() - 3600_000 });
+check((await dan.next("error")).code === "bad_time", "a night in the past can't be planned");
+dan.send({ t: "night", at: Date.now() + 1500, media: FILM });
+const night = (await ana.next("night")).night;
+check(night.media.id === FILM.id && night.by.name === "Dan" && !night.told, "a movie night is known to all");
+check((await ana.next("night", (m) => m.night?.told, 8000)).night.at === night.at, "it rings when it begins");
+const late = await enter({ name: "Cara", device: "device-cara-000001", token: cara.me.you.token });
+check(late.me.room.night.at === night.at && late.me.room.films.length === 1, "whoever comes later finds both");
+ana.send({ t: "night", at: null });
+check((await ana.next("night")).night === null, "and it can be called off");
 
 console.log(`${checks - failures}/${checks} passed`);
 process.exit(failures ? 1 : 0);

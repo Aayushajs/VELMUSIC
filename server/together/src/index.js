@@ -3,7 +3,7 @@ import { assetLinks, invitePage, homePage, partnerPage, songPage } from "./pages
 import { push } from "./push.js";
 import { linesRoute } from "./lines.js";
 import { pairPhoto, pairRoute, pairSocket } from "./pair.js";
-import { cleanMedia, controlWatch, startWatch, watchPosition } from "./watch.js";
+import { cleanMedia, controlWatch, sameMedia, startWatch, watchPosition } from "./watch.js";
 
 export { LineBook } from "./lines.js";
 export { CouplePair } from "./pair.js";
@@ -51,7 +51,11 @@ const APPROVALS = ["ask", "open"];
 /** An avatar is a list of small numbers the app draws a face from, never a picture. */
 export const AVATAR_RE = /^1(\.\d{1,2}){8,20}$/;
 /** What this server knows beyond the first protocol, so a newer app doesn't ask an older one for it. */
-const FEATURES = ["watch", "avatar", "scan", "signal", "marks"];
+const FEATURES = ["watch", "avatar", "scan", "signal", "marks", "films"];
+const MAX_FILMS = 60;
+/** How far ahead a movie night can be, and how long it stays up once it has begun. */
+const NIGHT_AHEAD_MS = 90 * 24 * 3600_000;
+const NIGHT_OVER_MS = 6 * 3600_000;
 const MAX_SIGNAL = 8_192;
 
 const TRACK_ID_RE = /^[A-Za-z0-9_\-.:]{1,64}$/;
@@ -505,6 +509,9 @@ export class TogetherRoom extends DurableObject {
       "watch.control": this.onWatchControl,
       "watch.here": this.onWatchHere,
       "watch.stop": this.onWatchStop,
+      "films.add": this.onFilmsAdd,
+      "films.remove": this.onFilmsRemove,
+      night: this.onNight,
       push: this.onPush,
       mode: this.onMode,
       rename: this.onRename,
@@ -890,6 +897,62 @@ export class TogetherRoom extends DurableObject {
     await this.save();
   }
 
+  /** The list of films the room means to watch. Anyone adds to it; the newest comes first. */
+  async onFilmsAdd(ws, member, msg) {
+    const room = this.room;
+    const media = cleanMedia(msg.media);
+    if (!media) return this.error(ws, "bad_media", "That can't be put on the list");
+    if (!this.allow(member.id, "films", 40, 60_000)) return this.error(ws, "slow_down", "Too many at once");
+    const others = (room.films ?? []).filter((f) => !sameMedia(f.media, media));
+    if (others.length >= MAX_FILMS) return this.error(ws, "full", "The list is full");
+    room.films = [{ media, by: { id: member.id, name: member.name }, at: Date.now() }, ...others];
+    await this.save();
+    this.broadcast({ t: "films", films: room.films });
+  }
+
+  async onFilmsRemove(ws, member, msg) {
+    const room = this.room;
+    const media = cleanMedia({ title: "-", ...msg.media });
+    if (!media || !this.allow(member.id, "films", 40, 60_000)) return;
+    room.films = (room.films ?? []).filter((f) => !sameMedia(f.media, media));
+    await this.save();
+    this.broadcast({ t: "films", films: room.films });
+  }
+
+  /** When the room meets for a film. Everyone who isn't there then is told so. */
+  async onNight(ws, member, msg) {
+    const room = this.room;
+    if (!this.allow(member.id, "look", 20, 60_000)) return this.error(ws, "slow_down", "Too many at once");
+    if (msg.at === null) room.night = null;
+    else {
+      const at = Number(msg.at);
+      const now = Date.now();
+      if (!Number.isFinite(at) || at < now - 60_000 || at > now + NIGHT_AHEAD_MS) return this.error(ws, "bad_time", "That time can't be planned");
+      room.night = { at: Math.round(at), media: cleanMedia(msg.media), by: { id: member.id, name: member.name } };
+    }
+    await this.save();
+    this.broadcast({ t: "night", night: room.night });
+    await this.scheduleAlarm();
+  }
+
+  /** Rings when it begins, and is gone some hours later. True when something changed. */
+  async nightFalls(now) {
+    const room = this.room;
+    const { night } = room;
+    if (!night || now < night.at) return false;
+    if (now >= night.at + NIGHT_OVER_MS) {
+      room.night = null;
+      this.broadcast({ t: "night", night: null });
+      return true;
+    }
+    if (night.told) return false;
+    night.told = true;
+    const words = `🍿 ${night.media?.title ?? "Movie night"}`;
+    await this.pushTo(Object.values(room.members).filter((m) => !m.connected), { type: "room_message", name: night.by.name, kind: "watch", text: words }, "message");
+    this.broadcast({ t: "night", night });
+    return true;
+  }
+
   async pushTo(members, data, topic) {
     const room = this.room;
     const reachable = members.filter((m) => m.push);
@@ -1067,6 +1130,7 @@ export class TogetherRoom extends DurableObject {
       }
     }
     if (this.ensureHost()) changed = true;
+    if (await this.nightFalls(now)) await this.save();
     if (changed) {
       await this.save();
       this.broadcastRoom();
@@ -1083,6 +1147,7 @@ export class TogetherRoom extends DurableObject {
     // Only what the alarm can act on, or it would ring every second for as long as the room is empty.
     if (room.hostGoneSince && this.successors().length) times.push(room.hostGoneSince + this.hostGrace);
     for (const m of Object.values(room.members)) if (!m.connected && m.id !== room.hostId) times.push(m.lastSeen + forgetAfter(m));
+    if (room.night) times.push(room.night.told ? room.night.at + NIGHT_OVER_MS : room.night.at);
     if (!times.length) return;
     await this.ctx.storage.setAlarm(Math.max(Date.now() + 1_000, Math.min(...times)));
   }
@@ -1099,9 +1164,10 @@ export class TogetherRoom extends DurableObject {
     return true;
   }
 
-  /** How long the room is kept with nobody in it: while it is on someone's list, a month. */
+  /** How long the room is kept with nobody in it: while it is on someone's list, or has plans, a month. */
   get emptyFor() {
-    return Object.values(this.room.members).some((m) => m.stay) ? STAY_MS : EMPTY_ROOM_TTL_MS;
+    const { members, films, night } = this.room;
+    return films?.length || night || Object.values(members).some((m) => m.stay) ? STAY_MS : EMPTY_ROOM_TTL_MS;
   }
 
   markEmptiness() {
@@ -1125,6 +1191,8 @@ export class TogetherRoom extends DurableObject {
       playback: room.playback,
       watch: room.watch ?? null,
       watchPeople: this.watchers(),
+      films: room.films ?? [],
+      night: room.night ?? null,
       queue: this.mergedQueue(),
       votes: room.votes,
       skip: this.skipState(),

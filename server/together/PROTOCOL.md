@@ -87,7 +87,7 @@ guestsCanControl?, votesReorder?}` (opening the door lets everyone waiting in), 
 stamped with its own clock, so nobody's phone has to conduct. `seq` grows with every change.
 
 `media` is `{kind, id, title, episode?, name?, poster?, durationMs}`. `kind` is `archive` (an Internet Archive item, with
-the episode's key) or `file` (a file every phone has its own copy of; `id` is its SHA-256). An address is never accepted.
+the episode's key) or `file` (a file every phone has its own copy of; `id` is a SHA-256 over its length as eight big-endian bytes and the 2 MB at its beginning, middle and end). An address is never accepted.
 
 | Client → server | Effect |
 |---|---|
@@ -102,7 +102,18 @@ back. When nobody is left it pauses where it was and stays in the room. `welcome
 
 A phone corrects itself as with music: it plays a few percent faster or slower, and jumps when it is more than a second off.
 
-`welcome.features` lists what a server knows beyond the first protocol: `watch`, `avatar`, `scan`, `signal`. Don't send
+### What the room means to watch
+
+`room.films` is the shared list, the newest first: `[{media, by:{id, name}, at}]`, at most 60. `room.night` is the next movie
+night, `{at, media, by}` with `at` in server time and `media` possibly `null`, or `null`.
+
+| Client → server | Effect |
+|---|---|
+| `films.add {media}` | Puts it at the top. `films {films}` to all. `error full` when the list is. |
+| `films.remove {media:{kind, id, episode?}}` | Takes it off, whoever added it. `films {films}` to all. |
+| `night {at, media?}` | Plans one, up to 90 days ahead; `at: null` calls it off. `night {night}` to all. At that time members who aren't connected get a push. It is gone six hours later. |
+
+`welcome.features` lists what a server knows beyond the first protocol: `watch`, `avatar`, `scan`, `signal`, `marks`, `films`. Don't send
 these messages to a server that doesn't list them.
 
 ## Pairs
@@ -116,7 +127,7 @@ A pair's own conversation is another socket, `/v1/pairs/socket`, opened with the
 `react {id, emoji}` and `delete {id}`, which answer both phones with the changed `message`, and `dates {theme?, weather?}`
 for the look the two share,
 `got {id}` when a message reached the phone (the other gets `got {id}`, and `got` in its `hello`; after a push it is
-`POST /v1/pairs/got {id}`, with the push's `id`), and `avatar {avatar}`, which the other phone gets as it is and finds in its `hello`. A `song` may carry `scan: true`. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
+`POST /v1/pairs/got {id}`, with the push's `id`), and `avatar {avatar}`, which the other phone gets as it is and finds in its `hello`. A `song` may carry `scan: true`. `send` with `kind: "film"` and `film {id, title, episode, name?, poster?, durationMs?}` (an Internet Archive title, or with `kind: "file"` a fingerprint, as in `watch.start`) invites to watch it; its `text` says so for an app that doesn't know the kind. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
 
 ## Upkeep
 

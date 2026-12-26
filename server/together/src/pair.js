@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { push } from "./push.js";
+import { cleanMedia } from "./watch.js";
 
 /** The same rule as in a room (index.js). */
 const AVATAR_RE = /^1(\.\d{1,2}){8,20}$/;
@@ -205,7 +206,7 @@ export class CouplePair extends DurableObject {
       kind: quoted.kind,
       text: (quoted.text || (quoted.song ? JSON.parse(quoted.song).title : "")).slice(0, 140),
     };
-    return { reply, id: row.id, key: row.key, mine: row.side === member.hash, kind: row.kind, text: row.text, song: row.song ? JSON.parse(row.song) : null, photo: row.photo ?? null, voice: row.voice ?? null, length: row.length ?? null, reactions: Object.entries(JSON.parse(row.reactions ?? "{}")).map(([side, emoji]) => ({ emoji, mine: side === member.hash })), at: row.at };
+    return { reply, id: row.id, key: row.key, mine: row.side === member.hash, kind: row.kind, text: row.text, song: row.song && row.kind !== "film" ? JSON.parse(row.song) : null, ...(row.kind === "film" && { film: JSON.parse(row.song) }), photo: row.photo ?? null, voice: row.voice ?? null, length: row.length ?? null, reactions: Object.entries(JSON.parse(row.reactions ?? "{}")).map(([side, emoji]) => ({ emoji, mine: side === member.hash })), at: row.at };
   }
 
   async savePhoto(secret, bytes) {
@@ -294,7 +295,7 @@ export class CouplePair extends DurableObject {
       you: s.me.name,
       partner: s.partner?.name ?? null,
       avatar: s.partner?.avatar ?? null,
-      features: ["avatar", "scan", "got"],
+      features: ["avatar", "scan", "got", "film"],
       online: this.socketsOf(s.partner).length > 0,
       seen: s.partner?.seen ?? 0,
       got: Math.max(s.partner?.got ?? 0, s.partner?.seen ?? 0),
@@ -431,15 +432,17 @@ export class CouplePair extends DurableObject {
 
   async say(ws, me, partner, msg) {
     const key = text(msg.key, 40);
-    const song = cleanSong(msg.song);
+    // An invitation to watch it together; kept where a song would be.
+    const film = msg.kind === "film" ? cleanMedia({ ...msg.film, kind: msg.film?.kind === "file" ? "file" : "archive" }) : null;
+    const song = film ? null : cleanSong(msg.song);
     // Found by listening with the scanner, not picked from a list.
     if (song && msg.song.scan === true) song.scan = true;
     const photo = Number.isSafeInteger(msg.photo) ? msg.photo : null;
     const voice = !photo && Number.isSafeInteger(msg.voice) ? msg.voice : null;
     const length = voice ? Math.min(VOICE_MAX_MS, Math.max(0, Number(msg.length) || 0)) : null;
-    const kind = photo ? (msg.kind === "sticker" ? "sticker" : "photo") : voice ? "voice" : song ? "song" : KINDS.includes(msg.kind) && !["photo", "voice", "song"].includes(msg.kind) ? msg.kind : "text";
+    const kind = film ? "film" : photo ? (msg.kind === "sticker" ? "sticker" : "photo") : voice ? "voice" : song ? "song" : KINDS.includes(msg.kind) && !["photo", "voice", "song"].includes(msg.kind) ? msg.kind : "text";
     // Line breaks are part of a message; other control characters aren't.
-    const body = typeof msg.text === "string" ? msg.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim().slice(0, 1000) : "";
+    const body = typeof msg.text === "string" ? msg.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim().slice(0, 1000) || (film ? `🎬 ${film.title}` : "") : film ? `🎬 ${film.title}` : "";
     if (!key || ((kind === "text" || kind === "sticker") && !body && !photo)) return;
     const now = Date.now();
     const recent = (this.sent.get(me.hash) ?? []).filter((at) => now - at < 10_000);
@@ -455,7 +458,7 @@ export class CouplePair extends DurableObject {
     if (known) return known.side === me.hash ? ws.send(JSON.stringify({ t: "message", message: this.messageFor(known, me) })) : undefined;
     const reply = Number.isSafeInteger(msg.reply) && sql.exec("SELECT 1 FROM messages WHERE id = ?", msg.reply).toArray().length ? msg.reply : null;
     const row = sql
-      .exec("INSERT INTO messages (side, key, kind, text, song, at, reply, photo, voice, length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *", me.hash, key, kind, body, song ? JSON.stringify(song) : null, now, reply, photo, voice, length)
+      .exec("INSERT INTO messages (side, key, kind, text, song, at, reply, photo, voice, length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *", me.hash, key, kind, body, film || song ? JSON.stringify(film ?? song) : null, now, reply, photo, voice, length)
       .one();
     sql.exec("DELETE FROM messages WHERE id <= ?", row.id - KEEP_MESSAGES);
     this.tell(me, { t: "message", message: this.messageFor(row, me) });
