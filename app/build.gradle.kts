@@ -417,6 +417,7 @@ dependencies {
     implementation(project(":artwork-motion"))
     implementation(project(":recognition"))
     implementation(project(":artwork-artist"))
+    implementation(project(":cinema"))
     implementation(project(":artwork-apple"))
     implementation(project(":lyrics-paxsenix"))
     implementation(project(":lyrics-unison"))
