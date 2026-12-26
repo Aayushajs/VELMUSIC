@@ -250,7 +250,7 @@ internal const val PARTNER_ROUTE = "partner?id={id}&code={code}&listen={listen}"
 
 @Composable
 internal fun CouplePicture(partner: Partner) = Box(Modifier.size(52.dp)) {
-    Monogram(partner.name ?: "?", size = 52.dp, away = !partner.joined)
+    Monogram(partner.name ?: "?", size = 52.dp, away = !partner.joined, face = partner.avatar)
     Box(Modifier.align(Alignment.BottomEnd).size(22.dp).clip(CircleShape).background(Liquid.colors.background).padding(2.dp), contentAlignment = Alignment.Center) {
         Icon(Icons.Rounded.Favorite, null, tint = Color(0xFFFF375F), modifier = Modifier.size(16.dp))
     }

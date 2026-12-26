@@ -633,6 +633,8 @@ class MainActivity : ComponentActivity() {
 
         // Each time the app is come back to, not only when it starts: a music app can stay alive for days.
         LaunchedEffect(Unit) {
+            // The file of an update that is now installed would otherwise be offered again.
+            com.sanayu.music.extras.updater.InAppUpdate.tidy(context)
             this@MainActivity.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 if (!getAutoUpdateCheckSetting(context) || !com.sanayu.music.extras.updater.isUpdateCheckDue(context)) return@repeatOnLifecycle
                 delay(2000L)
@@ -1547,6 +1549,12 @@ class MainActivity : ComponentActivity() {
         if (uri.scheme == "sanayu" && uri.host.equals("partner", ignoreCase = true)) {
             intent.data = null
             navController.openPartner(uri.getQueryParameter("id"), uri.getQueryParameter("code")?.let(com.sanayu.music.together.TogetherSession::normalizeCode), listen = uri.getQueryParameter("listen") == "1")
+            return
+        }
+
+        if (uri.scheme == "sanayu" && uri.host.equals("cinema", ignoreCase = true)) {
+            intent.data = null
+            navController.navigate(if (uri.lastPathSegment == "downloads") "cinema/downloads" else "cinema") { launchSingleTop = true }
             return
         }
 

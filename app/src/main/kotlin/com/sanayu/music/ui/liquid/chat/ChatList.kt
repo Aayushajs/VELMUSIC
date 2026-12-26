@@ -149,6 +149,8 @@ data class ChatItem(
     val bare: Boolean = false,
     val deleted: Boolean = false,
     val canDelete: Boolean = false,
+    /** The author's drawn face, where authors are shown. */
+    val face: String? = null,
 ) {
     val answerable: Boolean get() = status != ChatStatus.Sending && !deleted
 }
@@ -175,6 +177,7 @@ fun ChatList(
     onOlder: () -> Unit = {},
     /** Who is writing right now. */
     typing: String? = null,
+    typingFace: String? = null,
     media: @Composable (ChatItem, Color) -> Unit,
     empty: @Composable () -> Unit,
 ) {
@@ -214,7 +217,7 @@ fun ChatList(
             return@Box
         }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), reverseLayout = true) {
-            if (typing != null) item(key = "typing", contentType = 3) { TypingBubble(typing, look, showAuthors) }
+            if (typing != null) item(key = "typing", contentType = 3) { TypingBubble(typing, typingFace, look, showAuthors) }
             itemsIndexed(messages, key = { _, m -> m.key }, contentType = { _, m -> if (m.media) 2 else if (m.sticker != null) 1 else 0 }) { index, message ->
                 val older = messages.getOrNull(index + 1)
                 val newer = messages.getOrNull(index - 1)
@@ -266,11 +269,11 @@ private fun Modifier.arrive(mine: Boolean): Modifier {
 
 /** Three dots in a bubble while [author] writes. */
 @Composable
-private fun TypingBubble(author: String, look: ChatLook, showAuthor: Boolean) {
+private fun TypingBubble(author: String, face: String?, look: ChatLook, showAuthor: Boolean) {
     val beat = rememberInfiniteTransition(label = "typing").animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "typingBeat")
     val words = stringResource(R.string.partner_typing, author)
     Row(Modifier.arrive(mine = false).padding(top = 10.dp).clearAndSetSemantics { contentDescription = words }, verticalAlignment = Alignment.Bottom) {
-        if (showAuthor) Box(Modifier.width(36.dp).padding(bottom = 2.dp)) { Monogram(author, size = 28.dp) }
+        if (showAuthor) Box(Modifier.width(36.dp).padding(bottom = 2.dp)) { Monogram(author, size = 28.dp, face = face) }
         Canvas(Modifier.clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 5.dp)).background(look.theirs).size(width = 64.dp, height = 38.dp)) {
             repeat(3) { dot ->
                 val lift = sin(((beat.value - dot * 0.16f) * 2f * PI).toFloat()).coerceAtLeast(0f)
@@ -343,7 +346,7 @@ private fun MessageRow(
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
-        if (showAuthors && !mine) Box(Modifier.width(36.dp).padding(bottom = 2.dp)) { if (endsRun) Monogram(message.author, size = 28.dp) }
+        if (showAuthors && !mine) Box(Modifier.width(36.dp).padding(bottom = 2.dp)) { if (endsRun) Monogram(message.author, size = 28.dp, face = message.face) }
         Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
             if (showAuthors && !mine && startsRun) {
                 Text(message.author, style = LiquidTypography.caption1.copy(fontWeight = FontWeight.SemiBold), color = Color.White.copy(alpha = 0.8f), maxLines = 1, modifier = Modifier.padding(start = 12.dp, bottom = 3.dp))

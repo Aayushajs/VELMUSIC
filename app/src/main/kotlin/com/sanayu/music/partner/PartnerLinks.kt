@@ -20,6 +20,8 @@ internal data class PartnerLink(
     val room: String? = null,
     val theme: String? = null,
     val weather: String? = null,
+    /** Their drawn face, as [com.sanayu.music.avatar.Avatar] reads it. */
+    val avatar: String? = null,
     val share: Boolean = true,
     val alerts: Boolean = true,
     val notes: Boolean = true,

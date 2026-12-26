@@ -63,6 +63,9 @@ class App : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var partnerRepository: dagger.Lazy<com.sanayu.music.partner.PartnerRepository>
 
+    @Inject
+    lateinit var cinemaDownloads: dagger.Lazy<com.sanayu.music.watch.CinemaDownloads>
+
     override fun startForegroundService(service: Intent): android.content.ComponentName? {
         return try {
             super.startForegroundService(service)
@@ -135,6 +138,8 @@ class App : Application(), SingletonImageLoader.Factory {
             delay(5_000L)
             runCatching { com.sanayu.music.extras.updater.UpdateCheckScheduler.sync(this@App) }
             runCatching { com.sanayu.music.intelligence.AudioAnalysisWorker.schedule(this@App) }
+            // A download the system stopped goes on.
+            runCatching { cinemaDownloads.get().startIfWaiting() }
         }
 
         // HTTP/3 for streams on the Play build; streams use OkHttp until (and unless) it is ready.

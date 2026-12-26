@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -322,6 +323,7 @@ private fun LazyListScope.allTab(
                 LibraryCapsLabel(stringResource(R.string.library_more))
                 Spacer(Modifier.height(10.dp))
                 val shortcuts = buildList {
+                    add(Shortcut(R.string.cinema, Icons.Rounded.Movie, "cinema"))
                     add(Shortcut(R.string.liquid_history, Icons.Rounded.History, "history"))
                     add(Shortcut(R.string.liquid_stats, Icons.Rounded.BarChart, "stats"))
                     if (together) add(Shortcut(R.string.listen_together, LiquidIcons.Waves, "together"))

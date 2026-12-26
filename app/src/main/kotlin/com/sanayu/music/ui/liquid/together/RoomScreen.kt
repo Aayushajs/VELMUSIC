@@ -2,6 +2,7 @@ package com.sanayu.music.ui.liquid.together
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -77,6 +80,7 @@ import com.sanayu.music.together.SavedRoom
 import com.sanayu.music.together.TogetherChatMessage
 import com.sanayu.music.together.TogetherPerson
 import com.sanayu.music.together.TogetherRequest
+import com.sanayu.music.together.RoomNight
 import com.sanayu.music.together.TogetherRoom
 import com.sanayu.music.together.TogetherRooms
 import com.sanayu.music.together.TogetherSession
@@ -130,6 +134,17 @@ import com.sanayu.music.ui.liquid.rememberArtworkTones
 import com.sanayu.music.ui.utils.resize
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.style.TextOverflow
+import com.sanayu.music.together.WatchMedia
+import com.sanayu.music.ui.liquid.Artwork
+import com.sanayu.music.ui.liquid.watch.Plans
+import com.sanayu.music.ui.liquid.watch.nightTime
+import com.sanayu.music.watch.CinemaPlayerActivity
+import com.sanayu.music.watch.Place
+import com.sanayu.music.watch.titleId
 
 @HiltViewModel
 class RoomViewModel @Inject constructor(val rooms: TogetherRooms, val visit: RoomVisit) : ViewModel()
@@ -250,6 +265,7 @@ private fun items(context: android.content.Context, room: TogetherRoom, unsent: 
     val manages = room.hostId == meId || room.ownerId == meId
     val keys = room.chat.associate { it.id to (it.key ?: it.id) }
     val arrived = room.chat.mapNotNullTo(HashSet()) { it.key }
+    val faces = room.members.associate { it.id to it.avatar }
     return (room.chat.filterNot { it.id in hidden } + unsent.filterNot { it.key in arrived }).map { message ->
         val mine = message.pending || message.from.id == meId
         ChatItem(
@@ -266,6 +282,7 @@ private fun items(context: android.content.Context, room: TogetherRoom, unsent: 
             media = message.track != null && !message.deleted,
             deleted = message.deleted,
             canDelete = mine || manages,
+            face = faces[message.from.id],
         )
     }
 }
@@ -295,7 +312,8 @@ private fun ColumnScope.Room(
     val unsent = rooms.pending.collectAsState().value[room.code].orEmpty()
     val hidden by remember(room.code) { rooms.hidden(room.code) }.collectAsState(emptySet())
     val you = stringResource(R.string.partner_you)
-    val messages = remember(room.chat, room.hostId, room.ownerId, unsent, hidden, meId) { items(context, room, unsent, hidden, meId, you) }
+    val faces = remember(room.members) { room.members.map { it.avatar } }
+    val messages = remember(room.chat, faces, room.hostId, room.ownerId, unsent, hidden, meId) { items(context, room, unsent, hidden, meId, you) }
     val myName = room.members.firstOrNull { it.id == meId }?.name ?: session.displayName
     val manages = room.hostId == meId || room.ownerId == meId
     val title = room.name ?: SavedRoom(room.code, "", people = room.members.filter { it.id != meId }.map { it.name }).title(context)
@@ -359,6 +377,16 @@ private fun ColumnScope.Room(
         onDismiss = { ending = false },
     )
 
+    fun plans() {
+        focus.clearFocus()
+        sheet.show {
+            Plans(currentRoom.films.orEmpty(), currentRoom.night, currentLine, Modifier.heightIn(max = 520.dp)) { film ->
+                sheet.dismiss()
+                context.startActivity(CinemaPlayerActivity.intent(context, film.titleId, film.episode, Place.Room(currentRoom.code)))
+            }
+        }
+    }
+
     val inside = room.members.count { it.connected }
     ConversationBar(
         title = title,
@@ -378,6 +406,7 @@ private fun ColumnScope.Room(
             GlassIconButton(icon = Icons.Rounded.MoreHoriz, onClick = { menu = true }, contentDescription = stringResource(R.string.more_options))
             LiquidPullDownMenu(expanded = menu, onDismiss = { menu = false }, entries = buildList {
                 add(MenuAction(stringResource(R.string.rooms_people_rules), Icons.Rounded.Group) { people() })
+                if (room.films != null) add(MenuAction(stringResource(R.string.cinema_our_films), Icons.Rounded.Movie) { plans() })
                 add(MenuAction(stringResource(R.string.room_name), Icons.Rounded.Edit) { naming = true })
                 add(MenuAction(stringResource(R.string.theme_title), Icons.Rounded.Palette) {
                     focus.clearFocus()
@@ -396,6 +425,12 @@ private fun ColumnScope.Room(
     }
 
     if (manages) room.requests.forEach { request -> Request(request, line) }
+
+    room.watch?.let { watch ->
+        FilmStrip(watch.media, room.watchPeople.size) { context.startActivity(CinemaPlayerActivity.intent(context, watch.media.titleId, watch.media.episode, Place.Room(room.code))) }
+    }
+
+    room.night?.takeIf { room.watch == null }?.let { night -> NightStrip(night, onOpen = ::plans) }
 
     val playback = room.playback
     val track = playback?.track
@@ -468,6 +503,7 @@ private fun ColumnScope.Room(
             modifier = Modifier.fillMaxSize(),
             showAuthors = true,
             typing = typing,
+            typingFace = typing?.let { name -> room.members.firstOrNull { it.name == name }?.avatar },
             media = { item, ink ->
                 (item.source as TogetherChatMessage).let { said -> said.track?.let { song -> SongInChat(song.title, song.artist, song.thumbnail, ink, song.id, item.author.takeIf { said.scan }) { playSong(song.toMediaMetadata()) } } }
             },
@@ -485,7 +521,7 @@ private fun ColumnScope.Room(
                 }
             },
         )
-        if (live) TogetherReactionsLayer(session, Modifier.matchParentSize())
+        if (live) TogetherReactionsLayer(session.reactions, Modifier.matchParentSize())
     }
     ChatComposer(
         state = composer,
@@ -498,6 +534,41 @@ private fun ColumnScope.Room(
         onType = { line.typing() },
         onSong = { pickSong(true) },
     )
+}
+
+/** The film the room has on, and the way to it. */
+@Composable
+private fun FilmStrip(film: WatchMedia, watching: Int, onWatch: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.16f)).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Artwork(film.poster, Modifier.size(44.dp), shape = RoundedCornerShape(12.dp), placeholder = Icons.Rounded.Movie, hairline = false)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(film.title, style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (watching > 0) pluralStringResource(R.plurals.cinema_watching_now, watching, watching) else stringResource(R.string.cinema_film_on),
+                style = LiquidTypography.caption1, color = Color.White.copy(alpha = 0.8f), maxLines = 1,
+            )
+        }
+        StripPill(stringResource(R.string.cinema_join), onClick = onWatch, icon = Icons.Rounded.PlayArrow, strong = true)
+    }
+}
+
+/** The evening the room has planned. */
+@Composable
+private fun NightStrip(night: RoomNight, onOpen: () -> Unit) {
+    val context = LocalContext.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.16f)).clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Movie, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(stringResource(R.string.cinema_night), style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
+            Text(listOfNotNull(nightTime(context, night.at), night.media?.title).joinToString(" · "), style = LiquidTypography.caption1, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 /** Someone at the door. */

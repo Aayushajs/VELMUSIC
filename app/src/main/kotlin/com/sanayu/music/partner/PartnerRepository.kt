@@ -54,6 +54,8 @@ data class Partner(
     val meet: LocalDate? = null,
     /** What the two call their room; null while it goes by their names. */
     val room: String? = null,
+    /** Their drawn face, if they made one. */
+    val avatar: String? = null,
     val unread: Int = 0,
     val last: String = "",
     val lastMine: Boolean = false,
@@ -76,6 +78,7 @@ private fun PartnerLink.asPartner() = Partner(
     since = since.asDay(),
     meet = meet.asDay(),
     room = room,
+    avatar = avatar,
     unread = unread,
     last = last,
     lastMine = lastMine,
@@ -162,6 +165,8 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
 
     /** Shown here at once; [PartnerChat.setLook] tells the other phone. */
     suspend fun keepLook(id: String, theme: String?, weather: String?) = change(id) { it.copy(theme = theme, weather = weather) }
+
+    suspend fun keepAvatar(id: String, avatar: String?) = change(id) { it.copy(avatar = avatar) }
 
     /** The newest message, for the list of rooms. [unread] adds one to those not looked at yet. */
     suspend fun keepLast(id: String, text: String, mine: Boolean, at: Long, unread: Boolean) = change(id) {

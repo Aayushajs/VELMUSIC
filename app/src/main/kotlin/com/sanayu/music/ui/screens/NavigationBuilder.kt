@@ -142,6 +142,25 @@ fun NavGraphBuilder.navigationBuilder(
         screen("reels/${kind.name}") { com.sanayu.music.reels.ReelsScreen(navController, kind) }
     }
 
+    screen("avatar") {
+        com.sanayu.music.avatar.AvatarScreen(navController)
+    }
+    screen("cinema") {
+        com.sanayu.music.ui.liquid.watch.CinemaScreen(navController)
+    }
+
+    screen("cinema/downloads") {
+        com.sanayu.music.ui.liquid.watch.CinemaDownloadsScreen(navController)
+    }
+
+    screen("cinema/shelf/{shelf}", listOf(navArgument("shelf") { type = NavType.StringType })) {
+        com.sanayu.music.ui.liquid.watch.CinemaShelfScreen(navController)
+    }
+
+    screen("cinema/title/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
+        com.sanayu.music.ui.liquid.watch.TitleScreen(navController)
+    }
+
     screen("studio") {
         com.sanayu.music.studio.StudioScreen(navController)
     }

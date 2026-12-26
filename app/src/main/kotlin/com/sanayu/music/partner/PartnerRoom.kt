@@ -113,6 +113,10 @@ import com.sanayu.music.ui.liquid.chat.rememberChatLook
 import com.sanayu.music.ui.liquid.chat.rememberComposerState
 import com.sanayu.music.ui.liquid.share.SongCardRequest
 import com.sanayu.music.ui.liquid.together.LocalTogether
+import com.sanayu.music.ui.liquid.watch.FilmInChat
+import com.sanayu.music.watch.CinemaPlayerActivity
+import com.sanayu.music.watch.Place
+import com.sanayu.music.watch.titleId
 import com.sanayu.music.ui.liquid.together.TogetherAddSongs
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -134,7 +138,7 @@ private fun items(context: Context, state: ChatState, hidden: Set<String>, name:
             key = message.key,
             mine = message.mine,
             author = if (message.mine) you else name,
-            text = if (deleted || drawn || gesture != null) "" else message.text,
+            text = if (deleted || drawn || gesture != null || message.film != null) "" else message.text,
             at = message.at,
             source = message,
             status = when {
@@ -151,7 +155,7 @@ private fun items(context: Context, state: ChatState, hidden: Set<String>, name:
                 drawn -> message.text
                 else -> null
             },
-            media = !deleted && (message.song != null || message.photo != null || message.voice != null),
+            media = !deleted && (message.song != null || message.film != null || message.photo != null || message.voice != null),
             bare = message.kind == ChatMessage.KIND_STICKER && message.photo != null,
             deleted = deleted,
             canDelete = message.mine,
@@ -379,6 +383,7 @@ internal fun ColumnScope.PartnerRoom(
                 if (item.bare) PairPhoto(source, photo, Modifier.size(150.dp), ContentScale.Fit, ground = Color.Transparent, label = R.string.chat_sticker)
                 else PairPhoto(source, photo, Modifier.padding(5.dp).size(width = 230.dp, height = 270.dp).clip(RoundedCornerShape(16.dp)).clickable { openPhoto = photo })
             }
+            message.film?.let { film -> FilmInChat(film, ink) { context.startActivity(CinemaPlayerActivity.intent(context, film.titleId, film.episode, Place.Pair(pair))) } }
             message.song?.let { song -> SongInChat(song.title, song.artist, song.thumbnail.ifEmpty { null }, ink, song.id, item.author.takeIf { song.scan }) { play(song) } }
         },
         empty = {

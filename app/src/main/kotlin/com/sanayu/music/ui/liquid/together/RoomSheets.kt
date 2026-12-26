@@ -304,7 +304,7 @@ private fun PersonRow(person: TogetherMember, isMe: Boolean, isHost: Boolean, ho
         Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = PageMargin, end = 10.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Monogram(person.name, size = 40.dp, away = !person.connected)
+        Monogram(person.name, size = 40.dp, away = !person.connected, face = person.avatar)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

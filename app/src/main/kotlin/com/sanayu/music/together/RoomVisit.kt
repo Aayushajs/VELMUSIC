@@ -92,6 +92,7 @@ class RoomVisit @Inject constructor(
                     put("t", "hello")
                     put("v", 1)
                     put("name", session.displayName)
+                    session.face?.let { put("avatar", it) }
                     put("device", context.dataStore.get(TogetherDeviceIdKey, ""))
                     put("mode", MODE_AWAY)
                     put("stay", true)
@@ -209,6 +210,10 @@ internal fun TogetherRoom.after(type: String, body: JsonObject): TogetherRoom? =
         val seen = (body["seen"] as? JsonPrimitive)?.longOrNull ?: 0
         copy(members = members.map { if (it.id == id) it.copy(got = got, seen = seen) else it })
     }
+    "watch" -> copy(watch = body.decode("watch", TogetherWatch.serializer()))
+    "films" -> body.decode("films", kotlinx.serialization.builtins.ListSerializer(RoomFilm.serializer()))?.let { copy(films = it) }
+    "night" -> copy(night = body.decode("night", RoomNight.serializer()))
+    "watch.people" -> body.decode("people", kotlinx.serialization.builtins.ListSerializer(TogetherWatcher.serializer()))?.let { copy(watchPeople = it) }
     "request" -> {
         val id = body.str("id")
         val name = body.str("name")
