@@ -46,6 +46,7 @@
     <string name="partner_send_heart">Send a heart</string>
     <string name="partner_sending">Sending…</string>
     <string name="partner_sent">Sent</string>
+    <string name="partner_delivered">Delivered</string>
     <string name="partner_seen">Seen</string>
     <string name="partner_today">Today</string>
     <string name="partner_yesterday">Yesterday</string>

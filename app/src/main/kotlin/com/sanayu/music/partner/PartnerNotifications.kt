@@ -51,6 +51,7 @@ class PartnerNotifications @Inject constructor(
                 val at = data["at"]?.toLongOrNull() ?: System.currentTimeMillis()
                 repository.keepLast(partner.id, text, mine = false, at = at, unread = true)
                 chats.showPair(partner.id, from, text, at, quiet = data["quiet"] == "1", heartbeat = data["kind"] == Gesture.Miss.kind)
+                data["id"]?.toLongOrNull()?.let { repository.got(partner.id, it) }
             }
             "partner_playing" -> {
                 val title = data["title"]?.takeIf { it.isNotBlank() } ?: return
@@ -78,6 +79,7 @@ class PartnerNotifications @Inject constructor(
         val text = if (type == "room_request") context.getString(R.string.together_request_text) else data["text"].orEmpty()
         if (type == "room_message") rooms.heardOf(code, from, text, at)
         chats.showRoom(code, room.title(context), from, text, at)
+        if (type == "room_message") rooms.gotByPush(room, at)
     }
 
     fun showDailyNote(title: String, text: String) = show(

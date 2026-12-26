@@ -2,6 +2,7 @@ package com.sanayu.music.partner
 
 import android.content.Context
 import com.sanayu.music.R
+import com.sanayu.music.network.pauseBeforeRetry
 import com.sanayu.music.together.ChatMemory
 import com.sanayu.music.together.TogetherJson
 import com.sanayu.music.together.TogetherServer
@@ -121,6 +122,7 @@ private data class Frame(
     val partner: String? = null,
     val online: Boolean = false,
     val seen: Long = 0,
+    val got: Long = 0,
     val id: Long = 0,
     val name: String? = null,
     val playing: PartnerSong? = null,
@@ -142,6 +144,8 @@ data class ChatState(
     val typing: Boolean = false,
     /** The last message of mine they have read. */
     val seenId: Long = 0,
+    /** The last message of mine that reached their phone. */
+    val gotId: Long = 0,
     val playing: PartnerSong? = null,
     /** Oldest first; the ones still being sent at the end. */
     val messages: List<ChatMessage> = emptyList(),
@@ -268,11 +272,12 @@ class PartnerChat @Inject constructor(
         add(ChatMessage(key = newKey(), mine = true, kind = if (sticker) ChatMessage.KIND_STICKER else ChatMessage.KIND_PHOTO, photo = photo, at = System.currentTimeMillis()))
     }
 
-    /** Puts a picture and a song into [pair]'s conversation, open or not; they go out when it next is. */
-    suspend fun leave(pair: String, photo: Long?, song: PartnerSong?) {
+    /** Puts a picture, some words or a song into [pair]'s conversation, open or not; they go out when it next is. */
+    suspend fun leave(pair: String, photo: Long?, song: PartnerSong?, words: String = "") {
         val now = System.currentTimeMillis()
         val messages = listOfNotNull(
             photo?.let { ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_PHOTO, photo = it, at = now) },
+            words.takeIf { it.isNotBlank() }?.let { ChatMessage(key = newKey(), mine = true, text = it, at = now) },
             song?.let { ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_SONG, song = it, at = now) },
         )
         if (_state.value.pair == pair) messages.forEach(::add)
@@ -302,6 +307,11 @@ class PartnerChat @Inject constructor(
 
     fun seen(id: Long) {
         if (id > 0) send("seen") { put("id", id) }
+    }
+
+    /** Their phone shows a second tick from here on, whether or not this has been read. */
+    private fun got(messages: List<ChatMessage>) {
+        messages.lastOrNull { !it.mine }?.let { last -> send("got") { put("id", last.id) } }
     }
 
     fun loadOlder() {
@@ -405,7 +415,7 @@ class PartnerChat @Inject constructor(
         val wait = min(20_000L, 700L shl min(attempts++, 5))
         job?.cancel()
         job = scope.launch {
-            delay(wait)
+            context.pauseBeforeRetry(wait)
             if (wanted) connect()
         }
     }
@@ -421,6 +431,7 @@ class PartnerChat @Inject constructor(
                         name = frame.partner,
                         online = frame.online,
                         seenId = frame.seen,
+                        gotId = frame.got,
                         playing = frame.playing,
                         messages = merge(it.messages, frame.messages),
                         hasOlder = it.hasOlder || frame.messages.size >= PAGE,
@@ -431,13 +442,14 @@ class PartnerChat @Inject constructor(
                 frame.dates?.let { repository.keepDates(_state.value.pair, SharedDates.of(it)) }
                 keepPending()
                 keepLast()
+                got(frame.messages)
                 // What was written while away, or never answered. The key keeps it from arriving twice.
                 postPending()
                 repository.myName()?.takeIf { it != frame.you }?.let { name -> send("name") { put("name", name) } }
             }
             "message" -> frame.message?.let { message ->
                 _state.update { it.copy(messages = merge(it.messages, listOf(message)), typing = it.typing && message.mine) }
-                if (message.mine) keepPending()
+                if (message.mine) keepPending() else got(listOf(message))
                 keepLast()
             }
             // Too many at once: the rest goes when the server will take it.
@@ -459,6 +471,7 @@ class PartnerChat @Inject constructor(
                     _state.update { it.copy(typing = false) }
                 }
             }
+            "got" -> _state.update { it.copy(gotId = maxOf(it.gotId, frame.id)) }
             "seen" -> _state.update { it.copy(seenId = maxOf(it.seenId, frame.id)) }
             "online" -> _state.update { it.copy(online = frame.online, typing = it.typing && frame.online) }
             "playing" -> _state.update { it.copy(playing = frame.song) }

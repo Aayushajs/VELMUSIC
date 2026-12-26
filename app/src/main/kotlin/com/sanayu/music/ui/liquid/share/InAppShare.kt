@@ -71,6 +71,12 @@ class InAppShareViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val groups = rooms.rooms.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** A song goes as itself; one nobody else could play goes as [words]. */
+    suspend fun toPartner(partner: Partner, words: String, song: MediaMetadata?, scanned: Boolean) {
+        val sent = song?.asPartnerSong()?.copy(scan = scanned)
+        chat.leave(partner.id, null, sent, if (sent == null) words else "")
+    }
+
     /** False when the picture didn't reach the server. */
     suspend fun toPartner(context: Context, partner: Partner, picture: File, song: MediaMetadata?): Boolean {
         val bytes = shrinkPhoto(context.applicationContext, Uri.fromFile(picture)) ?: return false
@@ -80,20 +86,23 @@ class InAppShareViewModel @Inject constructor(
     }
 
     /** The server keeps no pictures for groups, so theirs is the words and the song. */
-    fun toGroup(room: SavedRoom, words: String, song: MediaMetadata?) {
+    fun toGroup(room: SavedRoom, words: String, song: MediaMetadata?, scanned: Boolean = false) {
         val live = session.state.value.let { it.isLive && it.code == room.code }
         val me = TogetherPerson(room.meId.orEmpty(), session.displayName)
         val line = if (live) session else NoLine
         if (words.isNotBlank()) rooms.say(room.code, me, line, words)
         if (song != null && TogetherSession.isShareable(song.id)) {
-            rooms.say(room.code, me, line, "", TogetherChatMessage.KIND_SONG, song.toTogetherTrack())
+            rooms.say(room.code, me, line, "", TogetherChatMessage.KIND_SONG, song.toTogetherTrack(), scan = scanned)
         }
     }
 }
 
-/** Whom in the app to send a card to. What was sent is shown by opening that conversation. */
+/**
+ * Whom in the app to send a card, or a song without one, to. What was sent is shown by opening that conversation.
+ * [scanned] says the song was found by listening.
+ */
 @Composable
-internal fun InAppShareSheet(viewModel: InAppShareViewModel, navController: NavController, picture: File, words: String, song: MediaMetadata?, onDismiss: () -> Unit) {
+internal fun InAppShareSheet(viewModel: InAppShareViewModel, navController: NavController, picture: File?, words: String, song: MediaMetadata?, scanned: Boolean = false, onDismiss: () -> Unit) {
     val colors = Liquid.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -115,12 +124,16 @@ internal fun InAppShareSheet(viewModel: InAppShareViewModel, navController: NavC
             else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp)) {
                 items(partners, key = { it.id }) { partner ->
                     RoomRow(
-                        title = partner.room ?: partner.name.orEmpty(), line = stringResource(R.string.share_in_app_picture),
+                        title = partner.room ?: partner.name.orEmpty(), line = picture?.let { stringResource(R.string.share_in_app_picture) }.orEmpty(),
                         at = 0, unread = 0, playing = false, picture = { CouplePicture(partner) },
                         onClick = {
                             sending = true
                             scope.launch {
-                                if (viewModel.toPartner(context, partner, picture, song)) {
+                                val sent = if (picture != null) viewModel.toPartner(context, partner, picture, song) else {
+                                    viewModel.toPartner(partner, words, song, scanned)
+                                    true
+                                }
+                                if (sent) {
                                     onDismiss()
                                     navController.openPartner(partner.id)
                                 } else {
@@ -133,10 +146,11 @@ internal fun InAppShareSheet(viewModel: InAppShareViewModel, navController: NavC
                 }
                 items(shown, key = { "room_${it.code}" }) { room ->
                     RoomRow(
-                        title = room.title(context), line = stringResource(R.string.share_in_app_words),
+                        title = room.title(context), line = picture?.let { stringResource(R.string.share_in_app_words) }.orEmpty(),
                         at = 0, unread = 0, playing = false, picture = { GroupPicture(room) },
                         onClick = {
-                            viewModel.toGroup(room, words, song)
+                            // A song on its own needs no words beside it.
+                            viewModel.toGroup(room, if (picture == null && song != null) "" else words, song, scanned)
                             onDismiss()
                             navController.openRoom(room.code)
                         },

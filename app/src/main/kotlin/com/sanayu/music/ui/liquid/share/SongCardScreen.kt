@@ -152,7 +152,7 @@ fun SongCardScreen(navController: NavController, inApp: InAppShareViewModel = hi
         scope.launch {
             try {
                 val file = saveCard(context, page.toImageBitmap())
-                if (place == null) sheet.show { InAppShareSheet(inApp, navController, file, words, song, sheet::dismiss) }
+                if (place == null) sheet.show { InAppShareSheet(inApp, navController, file, words, song, onDismiss = sheet::dismiss) }
                 else sendCard(context, file, "${song.title} · ${song.artists.joinToString { it.name }}\n${songLink(song.id)}", place)
             } catch (e: CancellationException) {
                 throw e

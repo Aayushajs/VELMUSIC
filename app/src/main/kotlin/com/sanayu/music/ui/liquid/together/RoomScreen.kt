@@ -84,7 +84,9 @@ import com.sanayu.music.together.deleteForAll
 import com.sanayu.music.together.endRoom
 import com.sanayu.music.together.letIn
 import com.sanayu.music.together.nameRoom
+import com.sanayu.music.together.progress
 import com.sanayu.music.together.reactTo
+import com.sanayu.music.together.seen
 import com.sanayu.music.together.summary
 import com.sanayu.music.together.themeRoom
 import com.sanayu.music.together.title
@@ -185,6 +187,12 @@ fun RoomScreen(navController: NavController, code: String, viewModel: RoomViewMo
         if (here) viewModel.visit.close(page) else viewModel.visit.open(code, page)
     }
 
+    val connected = if (live) !state.reconnecting else visit.connected
+    val newest = now?.chat?.lastOrNull { it.from.id != meId }?.at ?: 0L
+    LaunchedEffect(newest, connected, started, live) {
+        if (newest > 0 && connected && started) line.seen(newest)
+    }
+
     val tones = RoomTheme.of(room?.theme)?.tones ?: rememberArtworkTones(room?.playback?.track?.thumbnail?.resize(120, 120), NoSong)
     val look = rememberChatLook(tones)
     val savedRoom = saved?.firstOrNull { it.code == code }
@@ -198,7 +206,7 @@ fun RoomScreen(navController: NavController, code: String, viewModel: RoomViewMo
                     StripPill(stringResource(R.string.rooms_all), onClick = { navController.popBackStack() }, strong = true)
                 }
                 room == null || meId == null -> Arriving(navController, session, state.takeIf { here }, savedRoom)
-                else -> Room(navController, viewModel, session, state, room, meId, line, live, here, connected = if (live) !state.reconnecting else visit.connected, typing = if (live) state.typing else visit.typing)
+                else -> Room(navController, viewModel, session, state, room, meId, line, live, here, connected = connected, typing = if (live) state.typing else visit.typing)
             }
         }
     }
@@ -251,7 +259,7 @@ private fun items(context: android.content.Context, room: TogetherRoom, unsent: 
             text = if (message.kind == TogetherChatMessage.KIND_STICKER) "" else message.text,
             at = message.at,
             source = message,
-            status = if (message.pending) ChatStatus.Sending else ChatStatus.Sent,
+            status = if (mine) message.progress(room.members) else ChatStatus.Sent,
             quote = message.replyTo?.let { ChatQuote(keys[it.id] ?: it.id, it.name, it.text) },
             reactions = message.reactions.entries.groupBy { it.value }.map { (emoji, by) -> ChatReaction(emoji, by.size, by.any { it.key == meId }) }.sortedByDescending { it.count },
             sticker = message.text.takeIf { message.kind == TogetherChatMessage.KIND_STICKER && !message.deleted },
@@ -459,8 +467,9 @@ private fun ColumnScope.Room(
             ),
             modifier = Modifier.fillMaxSize(),
             showAuthors = true,
+            typing = typing,
             media = { item, ink ->
-                (item.source as TogetherChatMessage).track?.let { song -> SongInChat(song.title, song.artist, song.thumbnail, ink) { playSong(song.toMediaMetadata()) } }
+                (item.source as TogetherChatMessage).let { said -> said.track?.let { song -> SongInChat(song.title, song.artist, song.thumbnail, ink, song.id, item.author.takeIf { said.scan }) { playSong(song.toMediaMetadata()) } } }
             },
             empty = {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -20,6 +20,7 @@ import com.sanayu.music.extensions.getQueueWindows
 import com.sanayu.music.extensions.metadata
 import com.sanayu.music.extensions.toMediaItem
 import com.sanayu.music.models.MediaMetadata
+import com.sanayu.music.network.pauseBeforeRetry
 import com.sanayu.music.playback.PlaybackGate
 import com.sanayu.music.playback.PlayerConnection
 import com.sanayu.music.playback.TransportAction
@@ -138,7 +139,7 @@ class TogetherSession @Inject constructor(
     private val http = TogetherSocket.httpClient()
     private val api = TogetherApi(http)
     val clock = TogetherClock()
-    private val socket = TogetherSocket(http, scope, clock)
+    private val socket = TogetherSocket(http, scope, clock) { context.pauseBeforeRetry(it) }
 
     private val _state = MutableStateFlow(State(mode = MODE_PHONE))
     val state: StateFlow<State> = _state.asStateFlow()
@@ -702,8 +703,10 @@ class TogetherSession @Inject constructor(
                 if (type == "chat") {
                     _state.update { it.copy(typing = null) }
                     if (!_state.value.pair) _state.value.code?.let { rooms.heard(it, message, _state.value.meId) }
+                    if (!_state.value.pair) _state.value.room?.let { received(it, _state.value.meId) }
                 }
             }
+            "chat.mark" -> updateRoom { it.after(type, body) ?: it }
             "chat.refused" -> if (retryJob?.isActive != true) retryJob = scope.launch {
                 delay(RETRY_MS)
                 _state.value.code?.let { rooms.resend(it, this@TogetherSession) }
@@ -783,6 +786,7 @@ class TogetherSession @Inject constructor(
         if (!_state.value.pair) {
             saveResume()
             rooms.arrived(room, meId, token, base.orEmpty(), this)
+            received(room, meId)
         }
         val st = _state.value
         if (st.isHost) becomeHost(announce = !firstWelcome && !wasHost)

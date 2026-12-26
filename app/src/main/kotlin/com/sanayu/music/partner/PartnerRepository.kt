@@ -25,7 +25,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Serializable
-data class PartnerSong(val id: String, val title: String, val artist: String = "", val thumbnail: String = "")
+data class PartnerSong(
+    val id: String,
+    val title: String,
+    val artist: String = "",
+    val thumbnail: String = "",
+    /** Found by listening with the scanner. */
+    val scan: Boolean = false,
+)
 
 /** Another phone this one is linked to, as last heard from the server. One phone may have several. */
 data class Partner(
@@ -221,6 +228,11 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
 
     suspend fun heard(id: String, song: PartnerSong) {
         credential(id)?.let { credential -> quietly("heard") { api.heard(credential, song) } }
+    }
+
+    /** Tells the one who wrote it that message [message] is on this phone. */
+    suspend fun got(id: String, message: Long) {
+        credential(id)?.let { credential -> quietly("got") { api.got(credential, message) } }
     }
 
     private suspend fun <T> orNull(what: String, block: suspend () -> T): T? = try {

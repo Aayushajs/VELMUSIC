@@ -140,6 +140,7 @@ private fun items(context: Context, state: ChatState, hidden: Set<String>, name:
             status = when {
                 message.pending -> ChatStatus.Sending
                 message.id <= state.seenId -> ChatStatus.Seen
+                message.id <= state.gotId -> ChatStatus.Delivered
                 else -> ChatStatus.Sent
             },
             quote = message.reply?.let { ChatQuote(keys[it.id] ?: "#${it.id}", if (it.mine) you else name, summaryOf(context, it.kind, it.text)) },
@@ -370,6 +371,7 @@ internal fun ColumnScope.PartnerRoom(
         modifier = Modifier.weight(1f).fillMaxWidth(),
         hasOlder = state.hasOlder,
         onOlder = chat::loadOlder,
+        typing = name.takeIf { state.typing },
         media = { item, ink ->
             val message = item.source as ChatMessage
             message.voice?.let { VoiceBubble(it, message.length ?: 0, voices, ink) }
@@ -377,7 +379,7 @@ internal fun ColumnScope.PartnerRoom(
                 if (item.bare) PairPhoto(source, photo, Modifier.size(150.dp), ContentScale.Fit, ground = Color.Transparent, label = R.string.chat_sticker)
                 else PairPhoto(source, photo, Modifier.padding(5.dp).size(width = 230.dp, height = 270.dp).clip(RoundedCornerShape(16.dp)).clickable { openPhoto = photo })
             }
-            message.song?.let { song -> SongInChat(song.title, song.artist, song.thumbnail.ifEmpty { null }, ink) { play(song) } }
+            message.song?.let { song -> SongInChat(song.title, song.artist, song.thumbnail.ifEmpty { null }, ink, song.id, item.author.takeIf { song.scan }) { play(song) } }
         },
         empty = {
             if (state.connected) Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {

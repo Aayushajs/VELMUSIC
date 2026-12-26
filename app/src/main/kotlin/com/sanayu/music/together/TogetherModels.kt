@@ -32,6 +32,9 @@ data class TogetherMember(
     val mode: String = MODE_PHONE,
     val connected: Boolean = true,
     val joinedAt: Long = 0,
+    /** The time of the last message that reached their phone, and of the last they read. */
+    val got: Long = 0,
+    val seen: Long = 0,
 )
 
 @Serializable
@@ -84,6 +87,8 @@ data class TogetherChatMessage(
     val key: String? = null,
     val kind: String = KIND_TEXT,
     val track: TogetherTrack? = null,
+    /** [track] was found by listening with the scanner. */
+    val scan: Boolean = false,
     /** Who reacted, and how: member id to emoji. */
     val reactions: Map<String, String> = emptyMap(),
     val deleted: Boolean = false,
