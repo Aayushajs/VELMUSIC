@@ -87,7 +87,7 @@ guestsCanControl?, votesReorder?}` (opening the door lets everyone waiting in), 
 stamped with its own clock, so nobody's phone has to conduct. `seq` grows with every change.
 
 `media` is `{kind, id, title, episode?, name?, poster?, durationMs}`. `kind` is `archive` (an Internet Archive item, with
-the episode's key), `youtube` (`episode` is a video's id, `id` the same or that of the playlist it is an episode in) or `file` (a file every phone has its own copy of; `id` is a SHA-256 over its length as eight big-endian bytes and the 2 MB at its beginning, middle and end). An address is never accepted.
+the episode's key), `wikimedia` (a film on Wikimedia Commons; `id` is its Wikidata number, as in `Q151895`), `blender` (an open movie on video.blender.org; `id` is PeerTube's short one), `youtube` (`episode` is a video's id, `id` the same or that of the playlist it is an episode in) or `file` (a file every phone has its own copy of; `id` is a SHA-256 over its length as eight big-endian bytes and the 2 MB at its beginning, middle and end). An address is never accepted.
 
 | Client → server | Effect |
 |---|---|
@@ -134,13 +134,11 @@ for the look the two share,
 A host who drops is given 45 s to come back before the room is handed on. Members away 10 min are forgotten. An empty
 room is deleted after 15 min; an ended one after 1 min. Members with `stay`, and a room that has one, are kept 30 days.
 
-## New releases
+## Whole playlists
 
-`GET /v1/films?list=cinemas|streaming|series&lang=hi&region=IN` answers `{"films": [{kind, id, title, released, language, about, rating, poster, backdrop}]}`;
-`lang` is `hi`, `ta`, `te`, `ml`, `kn`, `en` or left out. `GET /v1/films/movie/{id}` and `/v1/films/tv/{id}` answer `{"film"}`
-with also `minutes`, `genres`, `cast`, `trailer` (a YouTube id), `where [{name, logo, how}]` and `link`. `how` is `free`, `ads`,
-`flatrate`, `rent` or `buy`. The facts are TMDB's and JustWatch's and both have to be named beside them; no film is
-served. Without the secret `TMDB_TOKEN` the answer is 503 `not_configured`.
+`GET /v1/playlists/{id}` answers `{"videos": [{id, title, channel, by, published, description}]}`: every video of a series on
+YouTube, where the playlist's public feed names fifteen. `id` is one of the app's own series; any other is a 404. The answer
+is kept for six hours. Without the secret `YOUTUBE_API_KEY` it is 503 `not_configured`, and the app uses the feed.
 
 ## Lines for the status maker
 

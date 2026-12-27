@@ -43,6 +43,9 @@ val WatchMedia.titleId: String
         WatchMedia.FILE -> OWN + id
         // A film is its only episode; a series has its playlist's name.
         WatchMedia.YOUTUBE -> (if (id == episode) "yt:" else "yts:") + id
+        WatchMedia.WIKIMEDIA -> "wm:$id"
+        WatchMedia.BLENDER -> "bl:$id"
+        "moviebox" -> "mb:$id"
         else -> id
     }
 
@@ -54,6 +57,9 @@ fun TitleDetails.media(episode: Episode): WatchMedia {
             null -> WatchMedia.FILE
             Source.Archive -> WatchMedia.ARCHIVE
             Source.YouTube, Source.YouTubeSeries -> WatchMedia.YOUTUBE
+            Source.Wikimedia -> WatchMedia.WIKIMEDIA
+            Source.Blender -> WatchMedia.BLENDER
+            Source.MovieBox -> "moviebox"
         },
         id = title.id.substringAfter(':'), title = title.name, episode = episode.key,
         name = episode.name.takeIf { it != title.name }, poster = title.poster.takeUnless { own }, durationMs = episode.durationMs,
@@ -117,8 +123,8 @@ class LocalVideos @Inject constructor(@ApplicationContext private val context: C
         false
     }
 
-    /** Takes in a film the person picked. Null when it can't be read. */
-    suspend fun add(uri: Uri): LocalVideo? = withContext(Dispatchers.IO) {
+    /** Takes in a film the person picked, called [name] or as its file is. Null when it can't be read. */
+    suspend fun add(uri: Uri, name: String? = null): LocalVideo? = withContext(Dispatchers.IO) {
         try {
             if (uri.scheme == "content") try {
                 // So that it still opens next week.
@@ -128,7 +134,7 @@ class LocalVideos @Inject constructor(@ApplicationContext private val context: C
             }
             var size = 0L
             val print = context.contentResolver.openFileDescriptor(uri, "r")?.use { FileInputStream(it.fileDescriptor).channel.let { channel -> size = channel.size(); fingerprint(channel) } } ?: return@withContext null
-            val video = LocalVideo(print, nameOf(uri), uri.toString(), size, lengthOf(uri))
+            val video = LocalVideo(print, name?.trim()?.take(120)?.ifEmpty { null } ?: nameOf(uri), uri.toString(), size, lengthOf(uri))
             context.dataStore.edit { prefs -> prefs[key] = TogetherJson.encodeToString(serializer, (listOf(video) + read(prefs[key]).filterNot { it.print == print }).take(KEEP)) }
             video
         } catch (e: IOException) {

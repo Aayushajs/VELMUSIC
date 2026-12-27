@@ -17,7 +17,7 @@ internal const val ArchiveHost = "https://archive.org"
  * makes it likely. Needs no key. [fetch] gets the text behind an address and throws when it can't.
  */
 class ArchiveCatalogue(private val fetch: suspend (String) -> String) : FilmSource {
-    override suspend fun shelf(shelf: Shelf, page: Int): List<Title> = shelf.query?.let { find(it, page) }.orEmpty()
+    override suspend fun shelf(shelf: Shelf, page: Int): List<Title> = shelf.query?.let { find(it, page, if (shelf.ranking == Ranking.Now) "week" else "downloads") }.orEmpty()
 
     override suspend fun search(words: String, page: Int): List<Title> {
         val terms = terms(words)
@@ -39,18 +39,19 @@ class ArchiveCatalogue(private val fetch: suspend (String) -> String) : FilmSour
         return readDetails(id, fetch("$ArchiveHost/metadata/$id"))
     }
 
-    private suspend fun find(query: String, page: Int): List<Title> {
+    /** [by] is what the Archive counts: `downloads` of all time, or of the last `week`. */
+    private suspend fun find(query: String, page: Int, by: String = "downloads"): List<Title> {
         val makers = OpenMakers.joinToString(" OR ") { "\"$it\"" }
         val full = "mediatype:movies AND licenseurl:*creativecommons.org* AND ($query) AND (year:[1870 TO $LastFreeYear] OR creator:($makers)) AND NOT subject:($UnwantedSubjects)"
         val address = "$ArchiveHost/advancedsearch.php?q=${encode(full)}&fl=identifier,title,year,licenseurl,subject,creator,language" +
-            "&sort=${encode("downloads desc")}&rows=$PageSize&page=$page&output=json"
+            "&sort=${encode("$by desc")}&rows=$PageSize&page=$page&output=json"
         return readTitles(fetch(address))
     }
 
     companion object {
         const val PageSize = 30
         private const val UnwantedSubjects = "adult OR erotic OR erotica OR porn OR pornography OR sexploitation OR nudity OR nude OR sex OR BBC OR ITV"
-        private val UnwantedName = Regex("""\b(sex|sexy|nude|nudist|naked|porn\w*|erotic\w*|xxx|stag film)\b""", RegexOption.IGNORE_CASE)
+        internal val UnwantedName = Regex("""\b(sex|sexy|nude|nudist|naked|porn\w*|erotic\w*|xxx|stag film)\b""", RegexOption.IGNORE_CASE)
         val IdPattern = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 
         private fun terms(words: String) = Regex("[\\p{L}\\p{N}]+").findAll(words).map { it.value }
@@ -74,10 +75,10 @@ class ArchiveCatalogue(private val fetch: suspend (String) -> String) : FilmSour
         }
 
         /** In the United States a film from before 1978 was only protected if it said so, and later was renewed. */
-        private const val LastFreeYear = 1977
+        internal const val LastFreeYear = 1977
 
         /** India protects a film for sixty years. */
-        private const val LastFreeYearInIndia = 1965
+        internal const val LastFreeYearInIndia = 1965
         private val OpenMakers = listOf("Blender Foundation", "Nina Paley")
         private val India = Regex("""\b(india|indian|hindi|hin|bollywood|tamil|tam|telugu|tel|malayalam|mal|kannada|kan|bengali|bangla|ben|marathi|mar|punjabi|pan|gujarati|guj|urdu|urd)\b""", RegexOption.IGNORE_CASE)
 

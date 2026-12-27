@@ -125,6 +125,10 @@ data class WatchMedia(
         const val ARCHIVE = "archive"
         const val FILE = "file"
         const val YOUTUBE = "youtube"
+        /** A film on Wikimedia Commons, by its number on Wikidata. */
+        const val WIKIMEDIA = "wikimedia"
+        /** One of Blender's open movies, by its short id on their PeerTube server. */
+        const val BLENDER = "blender"
     }
 }
 

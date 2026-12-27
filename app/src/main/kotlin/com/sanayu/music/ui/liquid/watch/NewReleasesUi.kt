@@ -3,6 +3,7 @@ package com.sanayu.music.ui.liquid.watch
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,15 +12,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sanayu.music.R
+import com.sanayu.music.cinema.Release
 import com.sanayu.music.ui.component.LocalMenuState
 import com.sanayu.music.ui.liquid.ActivityIndicator
 import com.sanayu.music.ui.liquid.Artwork
@@ -37,19 +42,29 @@ import com.sanayu.music.ui.liquid.Liquid
 import com.sanayu.music.ui.liquid.LiquidButton
 import com.sanayu.music.ui.liquid.LiquidTypography
 import com.sanayu.music.ui.liquid.PageMargin
+import com.sanayu.music.ui.liquid.ScopeCapsule
 import com.sanayu.music.ui.liquid.SectionHeader
 import com.sanayu.music.ui.liquid.Spacing
 import com.sanayu.music.watch.NewReleases
-import com.sanayu.music.watch.Release
-import com.sanayu.music.watch.YouTubePlayer
 
 internal val NewReleases.Row.label: Int
     get() = when (this) {
-        NewReleases.Row.CinemasHindi -> R.string.cinema_in_cinemas
-        NewReleases.Row.StreamingHindi -> R.string.cinema_streaming_hindi
-        NewReleases.Row.StreamingEnglish -> R.string.cinema_streaming_english
+        NewReleases.Row.TopFilms -> R.string.cinema_top_films
+        NewReleases.Row.TopHindi -> R.string.cinema_top_hindi
         NewReleases.Row.SeriesHindi -> R.string.cinema_series_hindi
         NewReleases.Row.SeriesEnglish -> R.string.cinema_series_english
+    }
+
+private val Release.Facts.credit: Int
+    get() = when (this) {
+        Release.Facts.Apple -> R.string.cinema_apple
+        Release.Facts.TvMaze -> R.string.cinema_tvmaze
+    }
+
+private val Release.Facts.open: Int
+    get() = when (this) {
+        Release.Facts.Apple -> R.string.cinema_open_apple
+        Release.Facts.TvMaze -> R.string.cinema_open_tvmaze
     }
 
 /** Films that are out now but not played here; a press says where they can be watched. */
@@ -87,7 +102,6 @@ private fun ReleaseSheet(release: Release, details: suspend (Release) -> Release
             }
         }
         if (all.about.isNotBlank()) Text(all.about, style = LiquidTypography.subheadline, color = colors.label.copy(alpha = 0.86f), maxLines = 6, overflow = TextOverflow.Ellipsis)
-        all.trailer?.let { LiquidButton(stringResource(R.string.cinema_trailer), icon = Icons.Rounded.PlayArrow, modifier = Modifier.fillMaxWidth(), onClick = { open(YouTubePlayer.watchPage(it)) }) }
         Text(stringResource(R.string.cinema_where), style = LiquidTypography.headline, color = colors.label)
         when {
             found is Load.Busy -> ActivityIndicator()
@@ -98,14 +112,34 @@ private fun ReleaseSheet(release: Release, details: suspend (Release) -> Release
                         Artwork(service.logo, Modifier.size(34.dp), shape = RoundedCornerShape(8.dp), placeholder = Icons.Rounded.Movie)
                         Text(service.name, style = LiquidTypography.body, color = colors.label, modifier = Modifier.weight(1f).padding(start = 12.dp))
                         Text(
-                            stringResource(when (service.how) { "free", "ads" -> R.string.cinema_how_free; "rent" -> R.string.cinema_how_rent; "buy" -> R.string.cinema_how_buy; else -> R.string.cinema_how_subscription }),
+                            stringResource(when (service.how) { "rent" -> R.string.cinema_how_rent; "buy" -> R.string.cinema_how_buy; else -> R.string.cinema_how_unknown }),
                             style = LiquidTypography.footnote, color = colors.secondaryLabel,
                         )
                     }
                 }
-                all.link?.let { LiquidButton(stringResource(R.string.cinema_go_there), icon = Icons.Rounded.OpenInNew, tone = ButtonTone.Filled, modifier = Modifier.fillMaxWidth(), onClick = { open(Uri.parse(it)) }) }
             }
         }
-        Text(stringResource(R.string.cinema_tmdb), style = LiquidTypography.caption1, color = colors.secondaryLabel)
+        // Who has it may be unknown while its page is not.
+        all.link?.takeIf { found !is Load.Busy }?.let { LiquidButton(stringResource(all.facts.open), icon = Icons.Rounded.OpenInNew, tone = ButtonTone.Filled, modifier = Modifier.fillMaxWidth(), onClick = { open(Uri.parse(it)) }) }
+        if (all.episodes.isNotEmpty()) Airings(all)
+        Text(stringResource(all.facts.credit), style = LiquidTypography.caption1, color = colors.secondaryLabel)
+    }
+}
+
+/** Every episode there is of a series, one season at a time, the newest first. */
+@Composable
+private fun Airings(release: Release) {
+    val colors = Liquid.colors
+    val seasons = release.seasons
+    var season by remember(release.id) { mutableStateOf(seasons.last()) }
+    Text(stringResource(R.string.cinema_episodes_title), style = LiquidTypography.headline, color = colors.label)
+    if (seasons.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        seasons.asReversed().forEach { one -> ScopeCapsule(stringResource(R.string.cinema_season, one), selected = one == season, onClick = { season = one }) }
+    }
+    release.episodes.filter { it.season == season }.forEach { one ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(listOfNotNull(one.number?.toString(), one.name.ifEmpty { null }).joinToString(" · "), style = LiquidTypography.subheadline, color = colors.label, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(one.date.orEmpty(), style = LiquidTypography.caption1, color = colors.secondaryLabel, modifier = Modifier.padding(start = 12.dp))
+        }
     }
 }

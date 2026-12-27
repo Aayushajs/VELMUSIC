@@ -7,6 +7,10 @@ const ARCHIVE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 // A video, or a playlist whose videos are the episodes.
 const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11,64}$/;
 const YOUTUBE_VIDEO_RE = /^[A-Za-z0-9_-]{11}$/;
+// A film on Wikimedia Commons, by its number on Wikidata.
+const WIKIDATA_ID_RE = /^Q[1-9][0-9]{0,11}$/;
+// An open movie on Blender's PeerTube server.
+const PEERTUBE_ID_RE = /^[1-9A-HJ-NP-Za-km-z]{22}$/;
 const FINGERPRINT_RE = /^[0-9a-f]{64}$/;
 const IMAGE_RE = /^https:\/\/[^\s"'<>]{1,500}$/;
 const MAX_MS = 24 * 3600_000;
@@ -15,7 +19,7 @@ const words = (value, max) => (typeof value === "string" ? value.replace(/[\u000
 const ms = (value) => Math.min(MAX_MS, Math.max(0, Number.isFinite(Number(value)) ? Number(value) : 0));
 
 /**
- * What can be watched: an episode of an Internet Archive title or a YouTube video, named so that every phone finds it itself,
+ * What can be watched: an episode of an Internet Archive title, a YouTube video, a film on Wikimedia Commons or one of Blender's, named so that every phone finds it itself,
  * or a file each phone has its own copy of, told by its SHA-256. Never an address: nobody can make the
  * others' phones open one.
  */
@@ -30,6 +34,12 @@ export function cleanMedia(raw) {
   } else if (raw.kind === "youtube") {
     media.episode = String(raw.episode ?? "");
     if (!YOUTUBE_ID_RE.test(media.id) || !YOUTUBE_VIDEO_RE.test(media.episode)) return null;
+  } else if (raw.kind === "wikimedia") {
+    if (!WIKIDATA_ID_RE.test(media.id)) return null;
+    media.episode = media.id;
+  } else if (raw.kind === "blender") {
+    if (!PEERTUBE_ID_RE.test(media.id)) return null;
+    media.episode = media.id;
   } else if (raw.kind === "file") {
     if (!FINGERPRINT_RE.test(media.id)) return null;
   } else return null;

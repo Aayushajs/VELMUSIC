@@ -2,7 +2,10 @@ package com.sanayu.music.ui.liquid.watch
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,13 +22,20 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,26 +77,35 @@ import com.sanayu.music.ui.liquid.ShelfGap
 import com.sanayu.music.ui.liquid.SkeletonBlock
 import com.sanayu.music.ui.liquid.Spacing
 import com.sanayu.music.ui.liquid.rememberListState
+import com.sanayu.music.ui.liquid.screens.RefreshIndicator
 import com.sanayu.music.ui.theme.pressScale
 import com.sanayu.music.watch.CinemaPlayerActivity
-import com.sanayu.music.watch.NewReleases
 import com.sanayu.music.watch.Watched
 
 internal val PosterShape = RoundedCornerShape(12.dp)
 private val PosterWidth = 124.dp
 private val WideWidth = 208.dp
 
-internal fun NavController.openTitle(id: String) = navigate("cinema/title/$id")
+internal fun NavController.openTitle(id: String) = navigate("cinema/title/${android.net.Uri.encode(id)}")
 
 /** Films and series that are free to share, the ones being watched first. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CinemaScreen(navController: NavController, viewModel: CinemaViewModel = hiltViewModel()) {
     val state = rememberListState(viewModel.scroll)
+    val pullState = rememberPullToRefreshState()
     val context = LocalContext.current
     val watching by viewModel.watching.collectAsStateWithLifecycle()
+    val recentlyWatched by viewModel.recentlyWatched.collectAsStateWithLifecycle()
     val watchlist by viewModel.watchlist.collectAsStateWithLifecycle()
+    val favorites by viewModel.favorites.collectAsStateWithLifecycle()
+    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     var forgetting by remember { mutableStateOf<Watched?>(null) }
     val searching = viewModel.query.isNotBlank()
+    val suggestions by remember(viewModel.query, searchHistory) {
+        derivedStateOf { viewModel.suggestions(searchHistory, viewModel.shelves.values.toList()) }
+    }
+    val finishedRecent = remember(recentlyWatched) { recentlyWatched.filter { it.finished }.map { it.details.title }.distinctBy { it.id } }
 
     forgetting?.let { one ->
         LiquidAlert(
@@ -99,82 +118,143 @@ fun CinemaScreen(navController: NavController, viewModel: CinemaViewModel = hilt
         )
     }
 
-    LargeTitlePage(
-        title = stringResource(R.string.cinema),
-        state = state,
-        scrollToTopSignal = navController,
-        navigationButton = { LiquidBackButton(onClick = { navController.popBackStack() }) },
-        actions = {
-            GlassIconButton(Icons.Rounded.Download, onClick = { navController.navigate("cinema/downloads") }, contentDescription = stringResource(R.string.cinema_downloads))
-        },
+    PullToRefreshBox(
+        isRefreshing = viewModel.refreshing,
+        onRefresh = viewModel::refresh,
+        state = pullState,
+        indicator = { RefreshIndicator(pullState, viewModel.refreshing) },
     ) {
-        item(key = "search", contentType = "search") {
-            LiquidSearchField(
-                value = viewModel.query,
-                onValueChange = viewModel::search,
-                placeholder = stringResource(R.string.cinema_search),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = PageMargin, vertical = Spacing.Tight),
-            )
-        }
-        if (searching) {
-            when (val found = viewModel.found) {
-                null, Load.Busy -> skeletonGrid()
-                Load.Failed -> item(key = "search_failed") { Failure { viewModel.search(viewModel.query) } }
-                is Load.Ready -> if (found.value.isEmpty()) item(key = "search_none") {
-                    EmptyState(Icons.Rounded.Search, stringResource(R.string.cinema_nothing), stringResource(R.string.cinema_nothing_hint))
-                } else {
-                    posterGrid(found.value, navController)
-                    if (viewModel.searchingMore) item(key = "more") { MoreComing() }
-                }
+        LargeTitlePage(
+            title = stringResource(R.string.cinema),
+            state = state,
+            scrollToTopSignal = navController,
+            navigationButton = { LiquidBackButton(onClick = { navController.popBackStack() }) },
+            actions = {
+                GlassIconButton(Icons.Rounded.Download, onClick = { navController.navigate("cinema/downloads") }, contentDescription = stringResource(R.string.cinema_downloads))
+            },
+        ) {
+            item(key = "search", contentType = "search") {
+                LiquidSearchField(
+                    value = viewModel.query,
+                    onValueChange = viewModel::search,
+                    onSearch = { viewModel.search(it, recordHistory = true) },
+                    placeholder = stringResource(R.string.cinema_search),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = PageMargin, vertical = Spacing.Tight),
+                )
             }
-            return@LargeTitlePage
-        }
-
-        if (watching.isNotEmpty()) item(key = "watching", contentType = "watching") {
-            Column {
-                SectionHeader(stringResource(R.string.cinema_continue), top = 18.dp)
-                com.sanayu.music.ui.liquid.Shelf(watching, key = { it.details.title.id }) { one ->
-                    WatchingCard(one, onClick = { context.startActivity(CinemaPlayerActivity.intent(context, one.details.title.id, one.episode.key)) }, onLongClick = { forgetting = one })
-                }
-            }
-        }
-        if (watchlist.isNotEmpty()) item(key = "watchlist", contentType = "shelf") {
-            PosterShelf(stringResource(R.string.cinema_watchlist), watchlist, navController)
-        }
-        item(key = "kinds", contentType = "kinds") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = Spacing.Page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ScopeCapsule(stringResource(R.string.cinema_films), selected = !viewModel.series, onClick = { viewModel.series = false })
-                ScopeCapsule(stringResource(R.string.cinema_shows), selected = viewModel.series, onClick = { viewModel.series = true })
-            }
-        }
-        NewReleases.Row.entries.filter { it.series == viewModel.series }.forEach { row ->
-            val new = viewModel.fresh[row] ?: return@forEach
-            item(key = row.name, contentType = "releases") { ReleaseShelf(stringResource(row.label), new, viewModel::whereToWatch) }
-        }
-        Shelf.entries.filter { it.series == viewModel.series }.forEach { shelf ->
-            item(key = shelf.name, contentType = "shelf") {
-                LaunchedEffect(shelf) { viewModel.need(shelf) }
-                when (val titles = viewModel.shelves[shelf]) {
-                    null, Load.Busy -> SkeletonPosters()
-                    Load.Failed -> Column {
-                        SectionHeader(stringResource(shelf.label))
-                        Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.cinema_unreachable), style = LiquidTypography.subheadline, color = Liquid.colors.secondaryLabel, modifier = Modifier.weight(1f))
-                            LiquidButton(stringResource(R.string.retry_button), onClick = { viewModel.need(shelf) }, height = 38.dp)
+            if (searching) {
+                if (suggestions.isNotEmpty()) {
+                    item(key = "suggestions", contentType = "history") {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = PageMargin, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            suggestions.forEach { hint ->
+                                ScopeCapsule(hint, selected = false, onClick = { viewModel.search(hint, recordHistory = true) })
+                            }
                         }
                     }
-                    is Load.Ready -> if (titles.value.isNotEmpty()) PosterShelf(stringResource(shelf.label), titles.value, navController, wide = shelf.source != Source.Archive, onAll = { navController.navigate("cinema/shelf/${shelf.name}") })
+                }
+                when (val found = viewModel.found) {
+                    null, Load.Busy -> skeletonGrid()
+                    Load.Failed -> item(key = "search_failed") { Failure { viewModel.search(viewModel.query, recordHistory = true) } }
+                    is Load.Ready -> if (found.value.isEmpty()) item(key = "search_none") {
+                        EmptyState(Icons.Rounded.Search, stringResource(R.string.cinema_nothing), stringResource(R.string.cinema_nothing_hint))
+                    } else {
+                        posterGrid(found.value, navController, onOpen = { viewModel.commitSearch() })
+                        if (viewModel.searchingMore) item(key = "more") { MoreComing() }
+                    }
+                }
+                return@LargeTitlePage
+            }
+
+            if (searchHistory.isNotEmpty()) item(key = "search_history", contentType = "history") {
+                Column {
+                    SectionHeader(
+                        stringResource(R.string.cinema_recent_searches),
+                        top = 12.dp,
+                        trailing = {
+                            Text(
+                                stringResource(R.string.cinema_clear_history),
+                                style = LiquidTypography.footnote.copy(fontWeight = FontWeight.SemiBold),
+                                color = Liquid.colors.accent,
+                                modifier = Modifier.clickable { viewModel.clearSearchHistory() }.padding(horizontal = 4.dp, vertical = 6.dp),
+                            )
+                        },
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = PageMargin),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        searchHistory.forEach { entry ->
+                            Row(
+                                Modifier.clip(RoundedCornerShape(50)).background(Liquid.colors.tertiaryFill)
+                                    .clickable { viewModel.search(entry, recordHistory = true) }
+                                    .padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Rounded.History, null, tint = Liquid.colors.secondaryLabel, modifier = Modifier.size(15.dp))
+                                Text(entry, style = LiquidTypography.footnote, color = Liquid.colors.label, maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp))
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.cinema_forget),
+                                    tint = Liquid.colors.secondaryLabel,
+                                    modifier = Modifier.size(16.dp).clickable { viewModel.removeSearch(entry) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
-        }
-        item(key = "own", contentType = "own") { OwnFilms(viewModel) }
-        item(key = "source") {
-            Text(
-                stringResource(R.string.cinema_source),
-                style = LiquidTypography.footnote,
-                color = Liquid.colors.secondaryLabel,
-                modifier = Modifier.padding(horizontal = PageMargin, vertical = Spacing.Section),
-            )
+
+            if (watching.isNotEmpty()) item(key = "watching", contentType = "watching") {
+                Column {
+                    SectionHeader(stringResource(R.string.cinema_continue), top = 18.dp)
+                    com.sanayu.music.ui.liquid.Shelf(watching, key = { it.details.title.id }) { one ->
+                        WatchingCard(one, onClick = { context.startActivity(CinemaPlayerActivity.intent(context, one.details.title.id, one.episode.key)) }, onLongClick = { forgetting = one })
+                    }
+                }
+            }
+            if (favorites.isNotEmpty()) item(key = "favorites", contentType = "shelf") {
+                PosterShelf(stringResource(R.string.cinema_favorites), favorites, navController)
+            }
+            if (watchlist.isNotEmpty()) item(key = "watchlist", contentType = "shelf") {
+                PosterShelf(stringResource(R.string.cinema_watchlist), watchlist, navController)
+            }
+            if (finishedRecent.isNotEmpty()) item(key = "recently_watched", contentType = "shelf") {
+                PosterShelf(stringResource(R.string.cinema_recently_watched), finishedRecent, navController)
+            }
+            item(key = "kinds", contentType = "kinds") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = Spacing.Page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ScopeCapsule(stringResource(R.string.cinema_films), selected = !viewModel.series, onClick = { viewModel.series = false })
+                    ScopeCapsule(stringResource(R.string.cinema_shows), selected = viewModel.series, onClick = { viewModel.series = true })
+                }
+            }
+            Shelf.entries.filter { it.series == viewModel.series }.forEach { shelf ->
+                item(key = shelf.name, contentType = "shelf") {
+                    LaunchedEffect(shelf) { viewModel.need(shelf) }
+                    when (val titles = viewModel.shelves[shelf]) {
+                        null, Load.Busy -> SkeletonPosters()
+                        Load.Failed -> Column {
+                            SectionHeader(stringResource(shelf.label))
+                            Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin), verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.cinema_unreachable), style = LiquidTypography.subheadline, color = Liquid.colors.secondaryLabel, modifier = Modifier.weight(1f))
+                                LiquidButton(stringResource(R.string.retry_button), onClick = { viewModel.need(shelf) }, height = 38.dp)
+                            }
+                        }
+                        is Load.Ready -> if (titles.value.isNotEmpty()) PosterShelf(stringResource(shelf.label), titles.value, navController, wide = shelf.source in WideSources, ranked = shelf.ranking != null, onAll = { navController.navigate("cinema/shelf/${shelf.name}") })
+                    }
+                }
+            }
+            item(key = "own", contentType = "own") { OwnFilms(viewModel) }
+            item(key = "source") {
+                Text(
+                    stringResource(R.string.cinema_source),
+                    style = LiquidTypography.footnote,
+                    color = Liquid.colors.secondaryLabel,
+                    modifier = Modifier.padding(horizontal = PageMargin, vertical = Spacing.Section),
+                )
+            }
         }
     }
     if (searching) NearEnd(state) { viewModel.searchMore() }
@@ -193,7 +273,7 @@ fun CinemaShelfScreen(navController: NavController, viewModel: CinemaShelfViewMo
             Load.Busy -> skeletonGrid()
             Load.Failed -> item(key = "failed") { Failure(viewModel::next) }
             is Load.Ready -> {
-                posterGrid(titles.value, navController)
+                posterGrid(titles.value, navController, ranked = viewModel.shelf?.ranking != null)
                 if (viewModel.more) item(key = "more") { MoreComing() }
             }
         }
@@ -210,8 +290,15 @@ private fun NearEnd(state: LazyListState, onNear: () -> Unit) {
     }
 }
 
+/** Their pictures are stills, not posters. */
+private val WideSources = setOf(Source.YouTube, Source.YouTubeSeries, Source.Blender)
+
 internal val Shelf.label: Int
     get() = when (this) {
+        Shelf.Trending -> R.string.cinema_trending
+        Shelf.TrendingShows -> R.string.cinema_trending_shows
+        Shelf.MostWatched -> R.string.cinema_most_watched
+        Shelf.ClassicsNow -> R.string.cinema_classics_now
         Shelf.NewSouth -> R.string.cinema_new_south
         Shelf.NewHindi -> R.string.cinema_new_hindi
         Shelf.Shows -> R.string.cinema_shows
@@ -224,6 +311,8 @@ internal val Shelf.label: Int
         Shelf.Horror -> R.string.cinema_horror
         Shelf.Critics -> R.string.cinema_critics
         Shelf.HindiClassics -> R.string.cinema_hindi_classics
+        Shelf.IndianClassics -> R.string.cinema_indian_classics
+        Shelf.Landmarks -> R.string.cinema_landmarks
         Shelf.Animation -> R.string.cinema_animation
         Shelf.OpenMovies -> R.string.cinema_open_movies
         Shelf.Popular -> R.string.cinema_popular
@@ -236,20 +325,20 @@ internal val Shelf.label: Int
     }
 
 @Composable
-internal fun PosterShelf(name: String, titles: List<Title>, navController: NavController, wide: Boolean = false, onAll: (() -> Unit)? = null) {
+internal fun PosterShelf(name: String, titles: List<Title>, navController: NavController, wide: Boolean = false, ranked: Boolean = false, onAll: (() -> Unit)? = null) {
     Column {
         SectionHeader(name, onClick = onAll, top = 22.dp)
-        com.sanayu.music.ui.liquid.Shelf(titles, key = { it.id }) { title -> Poster(title, Modifier.width(if (wide) WideWidth else PosterWidth), wide) { navController.openTitle(title.id) } }
+        com.sanayu.music.ui.liquid.Shelf(titles.withIndex().toList(), key = { it.value.id }) { (at, title) -> Poster(title, Modifier.width(if (wide) WideWidth else PosterWidth), wide, place = if (ranked) at + 1 else null) { navController.openTitle(title.id) } }
     }
 }
 
 private const val Columns = 3
 
-private fun LazyListScope.posterGrid(titles: List<Title>, navController: NavController) {
-    titles.chunked(Columns).forEach { row ->
-        item(key = row.first().id, contentType = "posters") {
+private fun LazyListScope.posterGrid(titles: List<Title>, navController: NavController, ranked: Boolean = false, onOpen: (() -> Unit)? = null) {
+    titles.withIndex().chunked(Columns).forEach { row ->
+        item(key = row.first().value.id, contentType = "posters") {
             Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(ShelfGap)) {
-                row.forEach { title -> Poster(title, Modifier.weight(1f)) { navController.openTitle(title.id) } }
+                row.forEach { (at, title) -> Poster(title, Modifier.weight(1f), place = if (ranked) at + 1 else null) { onOpen?.invoke(); navController.openTitle(title.id) } }
                 repeat(Columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -297,14 +386,20 @@ internal fun Failure(onRetry: () -> Unit) = EmptyState(
     onAction = onRetry,
 )
 
-/** The Archive's stills are seldom upright, so the name is always written under them. */
+/** The Archive's stills are seldom upright, so the name is always written under them. [place] is where it stands in a ranking. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun Poster(title: Title, modifier: Modifier = Modifier, wide: Boolean = false, onClick: () -> Unit) {
+internal fun Poster(title: Title, modifier: Modifier = Modifier, wide: Boolean = false, place: Int? = null, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val colors = Liquid.colors
     Column(modifier.pressScale(interaction, 0.96f).combinedClickable(interactionSource = interaction, indication = null, onClick = onClick)) {
-        Artwork(title.poster, Modifier.fillMaxWidth().aspectRatio(if (wide) 16f / 9f else 2f / 3f), shape = PosterShape, placeholder = Icons.Rounded.Movie, contentDescription = null)
+        Box {
+            Artwork(title.poster, Modifier.fillMaxWidth().aspectRatio(if (wide) 16f / 9f else 2f / 3f), shape = PosterShape, placeholder = Icons.Rounded.Movie, contentDescription = null)
+            if (place != null) Text(
+                "$place", style = LiquidTypography.footnote.copy(fontWeight = FontWeight.Bold), color = Color.White,
+                modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.72f)).padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
         Text(title.name, style = LiquidTypography.footnote.copy(fontWeight = FontWeight.Medium), color = colors.label, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         Text(listOfNotNull(title.year?.toString(), title.by.ifEmpty { null }).joinToString(" · "), style = LiquidTypography.caption1, color = colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

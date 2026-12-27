@@ -1,9 +1,18 @@
 package com.sanayu.music.cinema
 
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
+import java.time.DateTimeException
+import java.time.Duration
+import java.time.Instant
+import java.time.OffsetDateTime
 
 private const val Site = "https://www.youtube.com"
 
@@ -54,17 +63,26 @@ internal enum class Show(val title: String, val playlist: String, val season: In
 }
 
 /** One video of a playlist's feed. */
-internal data class FeedVideo(val id: String, val title: String, val channel: Channel, val by: String, val published: String, val description: String)
+internal data class FeedVideo(val id: String, val title: String, val channel: Channel, val by: String, val published: String, val description: String, val views: Long = 0)
 
 /**
  * Films and series that their rights holders show for nothing on YouTube. The lists are YouTube's public feeds,
- * which need no key and name the last fifteen videos of a playlist. The video itself is only ever played by
+ * which need no key, name the last fifteen videos of a playlist and tell how often each was watched; [playlists] knows
+ * all of a series where a server has a key. The video itself is only ever played by
  * YouTube's own embedded player, and never kept.
  */
-class YouTubeFilms(private val fetch: Fetch) : FilmSource {
+class YouTubeFilms(
+    private val fetch: Fetch,
+    private val playlists: WholePlaylists = WholePlaylists { null },
+    private val now: () -> Instant = Instant::now,
+) : FilmSource {
     override suspend fun shelf(shelf: Shelf, page: Int): List<Title> {
         if (page > 1) return emptyList()
-        if (shelf.series) return shows(Show.entries)
+        if (shelf.series) return if (shelf.ranking == null) shows(Show.entries) else ranked(shelf.ranking)
+        if (shelf.ranking != null) {
+            val films = feeds(allFilms).flatten().filter(::isWholeFilm).distinctBy { it.id }
+            return films.sortedByDescending { score(it, shelf.ranking) }.map(::title).distinctBy { it.name.lowercase() }.take(RankedFilms)
+        }
         val lists = feeds(shelf.playlists)
         val films = if (shelf.newest) lists.flatten().sortedByDescending { it.published } else alternate(lists)
         return films.filter(::isWholeFilm).distinctBy { it.id }.map(::title).distinctBy { it.name.lowercase() }
@@ -74,7 +92,7 @@ class YouTubeFilms(private val fetch: Fetch) : FilmSource {
         val terms = Regex("[\\p{L}\\p{M}\\p{N}]+").findAll(words.lowercase()).map { it.value }.toList()
         if (page > 1 || terms.isEmpty()) return emptyList()
         val shows = Show.entries.filter { show -> terms.all { it in show.title.lowercase() } }
-        val films = feeds(Shelf.entries.flatMap { it.playlists }.distinct()).flatten().filter(::isWholeFilm).distinctBy { it.id }
+        val films = feeds(allFilms).flatten().filter(::isWholeFilm).distinctBy { it.id }
         // The words of a description also name films that are only advertised there, so only its title counts.
         val found = films.filter { film -> film.title.lowercase().let { title -> terms.all { it in title } } }
         return (if (shows.isEmpty()) emptyList() else shows(shows)) + found.map(::title)
@@ -108,30 +126,55 @@ class YouTubeFilms(private val fetch: Fetch) : FilmSource {
     }
 
     private suspend fun known(video: String): FeedVideo? =
-        fetch.all(Shelf.entries.flatMap { it.playlists }.distinct().map(::feed)).filterNotNull().firstNotNullOfOrNull { xml -> readFeed(xml).firstOrNull { it.id == video } }
+        fetch.all(allFilms.map(::feed)).filterNotNull().firstNotNullOfOrNull { xml -> readFeed(xml).firstOrNull { it.id == video } }
 
     private suspend fun series(playlist: String): TitleDetails? {
         val show = Show.entries.firstOrNull { it.playlist == playlist } ?: return null
-        val videos = readFeed(fetch.one(feed(playlist)))
+        val newest = fetch.all(listOf(feed(playlist))).single()?.let(::readFeed)
+        val whole = playlists.of(playlist)?.let(::readWhole)
+        if (newest == null && whole == null) throw IOException("YouTube can't be reached")
+        // The server's list can be some hours old.
+        val videos = (whole.orEmpty() + newest.orEmpty()).distinctBy { it.id }
         val episodes = episodes(show, videos)
         if (episodes.isEmpty()) return null
         return TitleDetails(title(show, videos), videos.firstOrNull { !Advert.containsMatchIn(it.title) }?.description.orEmpty(), videos.first().by, episodes)
     }
 
-    private suspend fun shows(which: List<Show>): List<Title> =
+    private suspend fun shows(which: List<Show>): List<Title> = showFeeds(which).map { (show, videos) -> title(show, videos) }
+
+    /** By what one of its newest episodes draws, so that a long series isn't ahead only for being long. */
+    private suspend fun ranked(by: Ranking): List<Title> = showFeeds(Show.entries)
+        .sortedByDescending { (_, videos) -> videos.map { score(it, by) }.average() }.map { (show, videos) -> title(show, videos) }
+
+    private suspend fun showFeeds(which: List<Show>): List<Pair<Show, List<FeedVideo>>> =
         fetch.all(which.map { feed(it.playlist) }).also(::someAnswered).zip(which).mapNotNull { (xml, show) ->
-            xml?.let(::readFeed)?.takeIf { it.isNotEmpty() }?.let { title(show, it) }
+            xml?.let(::readFeed)?.takeIf { it.isNotEmpty() }?.let { show to it }
         }
+
+    /** What YouTube counts, for one put up yesterday as for one from years ago. */
+    private fun score(video: FeedVideo, by: Ranking): Double = when (by) {
+        Ranking.Ever -> video.views.toDouble()
+        Ranking.Now -> {
+            val since = try { OffsetDateTime.parse(video.published).toInstant() } catch (e: DateTimeException) { null }
+            if (since == null) 0.0 else video.views / (Duration.between(since, now()).toHours() / 24.0).coerceAtLeast(1.0)
+        }
+    }
 
     private suspend fun feeds(playlists: List<String>): List<List<FeedVideo>> =
         fetch.all(playlists.map(::feed)).also(::someAnswered).map { it?.let(::readFeed).orEmpty() }
 
     private fun someAnswered(answers: List<String?>) {
-        if (answers.isNotEmpty() && answers.all { it == null }) throw java.io.IOException("YouTube can't be reached")
+        if (answers.isNotEmpty() && answers.all { it == null }) throw IOException("YouTube can't be reached")
     }
 
     internal companion object {
         val VideoId = Regex("[A-Za-z0-9_-]{11}")
+
+        private const val RankedFilms = 30
+        private val allFilms = Shelf.entries.flatMap { it.playlists }.distinct()
+
+        /** Every playlist whose whole contents a server may be asked for. */
+        val Series: List<String> = Show.entries.map { it.playlist }
 
         fun feed(playlist: String) = "$Site/feeds/videos.xml?playlist_id=$playlist"
 
@@ -148,8 +191,23 @@ class YouTubeFilms(private val fetch: Fetch) : FilmSource {
                 by = text("name").orEmpty(),
                 published = text("published").orEmpty(),
                 description = text("media:description").orEmpty(),
+                views = Regex("""<media:statistics\s+views="(\d+)"""").find(entry)?.groupValues?.get(1)?.toLongOrNull() ?: 0,
             )
         }.toList()
+
+        /** What [WholePlaylists] answers, by the same rules as a feed; null for something else. */
+        fun readWhole(json: String): List<FeedVideo>? {
+            val videos = try { Json.parseToJsonElement(json) } catch (e: SerializationException) { null }.let { it as? JsonObject }?.get("videos") as? JsonArray ?: return null
+            return videos.mapNotNull { one ->
+                fun text(key: String) = ((one as? JsonObject)?.get(key) as? JsonPrimitive)?.contentOrNull?.trim()
+                FeedVideo(
+                    id = text("id")?.takeIf(VideoId::matches) ?: return@mapNotNull null,
+                    title = text("title")?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null,
+                    channel = text("channel")?.let(Channel::of) ?: return@mapNotNull null,
+                    by = text("by").orEmpty(), published = text("published").orEmpty(), description = text("description").orEmpty(),
+                )
+            }.takeIf { it.isNotEmpty() }
+        }
 
         private fun unescape(text: String) = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&")
 

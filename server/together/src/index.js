@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { assetLinks, invitePage, homePage, partnerPage, songPage } from "./pages.js";
 import { push } from "./push.js";
-import { filmsRoute } from "./films.js";
+import { playlistRoute } from "./playlists.js";
 import { linesRoute } from "./lines.js";
 import { pairPhoto, pairRoute, pairSocket } from "./pair.js";
 import { cleanMedia, controlWatch, sameMedia, startWatch, watchPosition } from "./watch.js";
@@ -87,8 +87,8 @@ async function route(request, env) {
     const [status, body] = await linesRoute(url, env);
     return json(body, status);
   }
-  if (path.startsWith("/v1/films") && method === "GET") {
-    const [status, body] = await filmsRoute(url, env, path);
+  if (path.startsWith("/v1/playlists/") && method === "GET") {
+    const [status, body] = await playlistRoute(env, path);
     return json(body, status);
   }
   if (path === "/v1/rooms" && method === "POST") return createRoom(url, env);

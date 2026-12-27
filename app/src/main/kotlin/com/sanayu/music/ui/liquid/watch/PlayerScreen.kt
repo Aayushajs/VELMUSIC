@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -323,8 +324,9 @@ private fun BoxScope.Controls(
                     if (wide) {
                         Key(Icons.Rounded.LockOpen, stringResource(R.string.cinema_lock)) { locked = true; shown = true }
                         TextKey(stringResource(if (filled) R.string.cinema_fit else R.string.cinema_fill)) { press { onFill(!filled) } }
-                        if (cinema.next != null) Key(Icons.Rounded.SkipNext, stringResource(R.string.cinema_next_episode)) { press { cinema.next?.let { if (!cinema.play(it)) refused() } } }
                     }
+                    if (cinema.previous != null) Key(Icons.Rounded.SkipPrevious, stringResource(R.string.cinema_previous_episode)) { press { cinema.previous?.let { if (!cinema.play(it)) refused() } } }
+                    if (cinema.next != null) Key(Icons.Rounded.SkipNext, stringResource(R.string.cinema_next_episode)) { press { cinema.next?.let { if (!cinema.play(it)) refused() } } }
                     Key(if (wide) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, stringResource(R.string.cinema_fullscreen), onTurn)
                 }
                 Scrubber(cinema, scrubbing, onScrub = { scrubbing = it }, onDone = { share -> scrubbing = null; if (!cinema.seekTo((share * cinema.durationMs).toLong())) refused() })
@@ -368,6 +370,9 @@ private fun BoxScope.Trouble(cinema: CinemaPlayer) = Column(Modifier.align(Align
         stringResource(
             when (cinema.problem) {
                 CinemaPlayer.Problem.Format -> if (cinema.web != null) R.string.cinema_video_gone else R.string.cinema_cant_play
+                CinemaPlayer.Problem.InvalidMedia -> R.string.cinema_invalid_media
+                CinemaPlayer.Problem.DurationMismatch -> R.string.cinema_duration_mismatch
+                CinemaPlayer.Problem.WrongContent -> R.string.cinema_wrong_content
                 CinemaPlayer.Problem.Elsewhere -> R.string.cinema_only_youtube
                 CinemaPlayer.Problem.NoTitle -> if (cinema.own) R.string.cinema_own_missing else R.string.cinema_unreachable
                 CinemaPlayer.Problem.Network -> if (cinema.own) R.string.cinema_direct_lost else if (cinema.loading) R.string.cinema_reconnecting else R.string.cinema_no_network
@@ -450,6 +455,7 @@ private fun About(cinema: CinemaPlayer, modifier: Modifier) {
                 val facts = listOfNotNull(details.title.year?.toString(), if (cinema.own) stringResource(R.string.cinema_own) else if (cinema.offline) stringResource(R.string.cinema_on_phone) else cinema.file?.quality?.label?.takeIf { cinema.web == null }, details.title.licence.ifEmpty { details.title.by.ifEmpty { null } })
                 Text(facts.joinToString(" · "), style = LiquidTypography.footnote, color = colors.secondaryLabel, modifier = Modifier.padding(top = 3.dp))
                 if (!details.isSeries && details.description.isNotBlank()) Text(details.description, style = LiquidTypography.subheadline, color = colors.label.copy(alpha = 0.86f), modifier = Modifier.padding(top = 12.dp))
+                else if (details.isSeries && !cinema.episode?.description.isNullOrBlank()) Text(cinema.episode!!.description, style = LiquidTypography.subheadline, color = colors.label.copy(alpha = 0.86f), modifier = Modifier.padding(top = 12.dp))
             }
         }
         if (details.isSeries) {

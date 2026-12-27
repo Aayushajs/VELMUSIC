@@ -31,11 +31,14 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +65,7 @@ import androidx.navigation.NavController
 import com.sanayu.music.R
 import com.sanayu.music.cinema.Episode
 import com.sanayu.music.cinema.Quality
+import com.sanayu.music.cinema.Source
 import com.sanayu.music.cinema.TitleDetails
 import com.sanayu.music.cinema.VideoFile
 import com.sanayu.music.cinema.pick
@@ -122,6 +126,7 @@ private fun TitlePage(details: TitleDetails, viewModel: TitleViewModel, navContr
     val context = LocalContext.current
     val sheet = LocalMenuState.current
     val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val favorite by viewModel.favorite.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val kept by viewModel.kept.collectAsStateWithLifecycle()
     val connection by context.connectionShared().collectAsStateWithLifecycle()
@@ -129,7 +134,9 @@ private fun TitlePage(details: TitleDetails, viewModel: TitleViewModel, navContr
     val backdrop = rememberLiquidBackdrop(colors.background)
     val scrolled by remember { derivedStateOf { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / 500f).coerceIn(0f, 1f) } }
     val title = details.title
-    val keeps = title.source?.keeps == true
+    val keeps = title.keeps
+    // Only what YouTube shows is a page there; everything else is a file with a licence, kept or not.
+    val onYouTube = title.source == Source.YouTube || title.source == Source.YouTubeSeries
     val seasons = remember(details) { details.episodes.mapNotNull { it.season }.distinct().sorted() }
     // The episode to go on with: the one left in the middle, else the one after the last that was seen.
     val next = remember(details, progress) { nextOf(details, progress) }
@@ -164,15 +171,16 @@ private fun TitlePage(details: TitleDetails, viewModel: TitleViewModel, navContr
         LazyColumn(state = state, modifier = Modifier.fillMaxSize().layerBackdrop(backdrop), contentPadding = PaddingValues(bottom = liquidBottomPadding())) {
             item(key = "head") {
                 Box(Modifier.fillMaxWidth().aspectRatio(4f / 3.2f)) {
-                    Artwork(title.poster, Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), placeholder = Icons.Rounded.Movie, hairline = false)
+                    Artwork(title.backdrop ?: title.poster, Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), placeholder = Icons.Rounded.Movie, hairline = false)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.25f), 0.5f to Color.Transparent, 1f to colors.background)))
                     Column(Modifier.align(Alignment.BottomStart).padding(horizontal = PageMargin)) {
                         Text(title.name, style = LiquidTypography.title1, color = colors.label, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         val facts = listOfNotNull(
                             title.year?.toString(),
+                            title.rating?.takeIf { it > 0.0 }?.let { stringResource(R.string.cinema_rating, it) },
                             if (details.isSeries) pluralStringResource(R.plurals.cinema_episodes, details.episodes.size, details.episodes.size)
                             else details.episodes.firstOrNull()?.durationMs?.takeIf { it > 0 }?.let { stringResource(R.string.cinema_minutes, (it / 60_000).toInt().coerceAtLeast(1)) },
-                            details.episodes.maxOfOrNull { e -> e.files.maxOfOrNull { it.quality } ?: Quality.Low }?.label?.takeIf { keeps },
+                            details.episodes.maxOfOrNull { e -> e.files.maxOfOrNull { it.quality } ?: Quality.Low }?.label?.takeIf { !onYouTube },
                             stringResource(R.string.cinema_has_subtitles).takeIf { details.episodes.any { it.subtitles.isNotEmpty() } },
                         )
                         Text(facts.joinToString(" · "), style = LiquidTypography.subheadline, color = colors.secondaryLabel, modifier = Modifier.padding(top = 4.dp))
@@ -230,19 +238,37 @@ private fun TitlePage(details: TitleDetails, viewModel: TitleViewModel, navContr
                     }
                 }
                 items(episodes, key = { "e" + it.key }, contentType = { "episode" }) { episode ->
-                    EpisodeRow(episode, progress[episode.key], kept[episode.key], onPlay = { play(episode) }, onKeep = if (keeps) ({ keep(episode) }) else null)
+                    EpisodeRow(
+                        episode = episode,
+                        progress = progress[episode.key],
+                        download = kept[episode.key],
+                        onPlay = { play(episode) },
+                        onToggleWatched = { viewModel.toggleEpisodeWatched(episode) },
+                        onKeep = if (keeps) ({ keep(episode) }) else null,
+                    )
                 }
             }
             if (viewModel.similar.isNotEmpty()) item(key = "similar") { PosterShelf(stringResource(R.string.cinema_similar), viewModel.similar, navController) }
             item(key = "licence") {
                 Column(Modifier.fillMaxWidth().clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(title.page))) }.padding(horizontal = PageMargin, vertical = Spacing.Section)) {
-                    if (keeps && details.creator.isNotBlank()) Text(stringResource(R.string.cinema_by, details.creator), style = LiquidTypography.footnote, color = colors.secondaryLabel)
-                    Text(if (keeps) stringResource(R.string.cinema_licence, title.licence) else stringResource(R.string.cinema_shown_by, title.by), style = LiquidTypography.footnote, color = colors.secondaryLabel)
-                    Text(stringResource(if (keeps) R.string.cinema_open_source else R.string.cinema_open_youtube), style = LiquidTypography.footnote.copy(fontWeight = FontWeight.SemiBold), color = colors.accent, modifier = Modifier.padding(top = 4.dp))
+                    if (!onYouTube && details.creator.isNotBlank()) Text(stringResource(R.string.cinema_by, details.creator), style = LiquidTypography.footnote, color = colors.secondaryLabel)
+                    if (onYouTube || title.licence.isNotBlank()) Text(if (onYouTube) stringResource(R.string.cinema_shown_by, title.by) else stringResource(R.string.cinema_licence, title.licence), style = LiquidTypography.footnote, color = colors.secondaryLabel)
+                    Text(stringResource(
+                        when (title.source) {
+                            Source.Wikimedia -> R.string.cinema_open_wikimedia
+                            Source.Blender -> R.string.cinema_open_blender
+                            Source.YouTube, Source.YouTubeSeries -> R.string.cinema_open_youtube
+                            else -> R.string.cinema_open_source
+                        },
+                    ), style = LiquidTypography.footnote.copy(fontWeight = FontWeight.SemiBold), color = colors.accent, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
         DetailTopBar(backdrop, title.name, onBack = { navController.popBackStack() }, titleAlpha = { scrolled }, edgeBackdrop = backdrop) {
+            GlassIconButton(
+                if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, onClick = viewModel::toggleFavorite,
+                contentDescription = stringResource(if (favorite) R.string.cinema_unfavorite else R.string.cinema_favorite),
+            )
             GlassIconButton(
                 if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, onClick = viewModel::toggleSaved,
                 contentDescription = stringResource(if (saved) R.string.cinema_unsave else R.string.cinema_save),
@@ -281,7 +307,14 @@ private fun CinemaDownload?.icon() = when (this?.state) {
 }
 
 @Composable
-private fun EpisodeRow(episode: Episode, progress: CinemaProgress?, download: CinemaDownload?, onPlay: () -> Unit, onKeep: (() -> Unit)?) {
+private fun EpisodeRow(
+    episode: Episode,
+    progress: CinemaProgress?,
+    download: CinemaDownload?,
+    onPlay: () -> Unit,
+    onToggleWatched: () -> Unit,
+    onKeep: (() -> Unit)?,
+) {
     val colors = Liquid.colors
     val seen = progress?.finished == true
     Row(
@@ -289,8 +322,21 @@ private fun EpisodeRow(episode: Episode, progress: CinemaProgress?, download: Ci
             .padding(start = PageMargin, end = 6.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (!episode.thumbnail.isNullOrBlank()) {
+            Artwork(
+                episode.thumbnail!!,
+                Modifier.width(96.dp).aspectRatio(16f / 9f),
+                shape = RoundedCornerShape(8.dp),
+                placeholder = Icons.Rounded.Movie,
+                contentDescription = null,
+            )
+            Spacer(Modifier.width(10.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(episode.label(), style = LiquidTypography.body, color = if (seen) colors.secondaryLabel else colors.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (episode.description.isNotBlank()) {
+                Text(episode.description, style = LiquidTypography.caption1, color = colors.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
             val facts = listOfNotNull(
                 episode.durationMs.takeIf { it > 0 }?.let { stringResource(R.string.cinema_minutes, (it / 60_000).toInt().coerceAtLeast(1)) },
                 stringResource(R.string.cinema_seen).takeIf { seen },
@@ -299,8 +345,16 @@ private fun EpisodeRow(episode: Episode, progress: CinemaProgress?, download: Ci
             if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = LiquidTypography.footnote, color = colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (progress != null && !seen) ProgressLine(progress.positionMs, progress.durationMs, Modifier.padding(top = 6.dp).width(140.dp))
         }
-        if (onKeep != null) Box(Modifier.size(48.dp).clip(RoundedCornerShape(50)).clickable(onClick = onKeep), contentAlignment = Alignment.Center) {
-            Icon(download.icon(), stringResource(R.string.cinema_download), tint = if (download?.state == CinemaDownload.DONE) colors.accent else colors.secondaryLabel, modifier = Modifier.size(23.dp))
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).clickable(onClick = onToggleWatched), contentAlignment = Alignment.Center) {
+            Icon(
+                if (seen) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = stringResource(if (seen) R.string.cinema_mark_unwatched else R.string.cinema_mark_watched),
+                tint = if (seen) colors.accent else colors.secondaryLabel,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+        if (onKeep != null) Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).clickable(onClick = onKeep), contentAlignment = Alignment.Center) {
+            Icon(download.icon(), stringResource(R.string.cinema_download), tint = if (download?.state == CinemaDownload.DONE) colors.accent else colors.secondaryLabel, modifier = Modifier.size(22.dp))
         }
     }
 }

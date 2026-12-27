@@ -139,6 +139,8 @@ class WatchParty(
     private var token: String? = null
     private var base = ""
     private var typingJob: Job? = null
+    private var listenJob: Job? = null
+    private var connectJob: Job? = null
     private var here = false
 
     /** What another phone here says to this one alone: who, their name, and what. */
@@ -169,7 +171,7 @@ class WatchParty(
         // The same room's music and its film would both want the loudspeaker.
         val music = session.state.value
         if (music.active && (music.code == (place as? Place.Room)?.code || music.pairId == (place as? Place.Pair)?.id)) session.park(bringBackOwn = false)
-        scope.launch {
+        listenJob = scope.launch {
             socket.events.collect { event ->
                 when (event) {
                     is TogetherSocket.Event.Message -> runCatching { onMessage(event.type, event.body) }.onFailure { Timber.tag(TAG).w(it, "bad ${event.type}") }
@@ -181,7 +183,7 @@ class WatchParty(
                 }
             }
         }
-        scope.launch { connect() }
+        connectJob = scope.launch { connect() }
         if (place is Place.Pair) chat.open(place.id, this)
     }
 
@@ -228,13 +230,19 @@ class WatchParty(
     /** Tries again after a [Problem]. */
     fun again() {
         _state.update { it.copy(problem = null) }
-        scope.launch { connect() }
+        connectJob?.cancel()
+        connectJob = scope.launch { connect() }
     }
 
     private fun fail(why: Problem) = _state.update { it.copy(connected = false, problem = why) }
 
     fun close() {
         if (current === this) current = null
+        // Leaving while it still looks for the room must not end in joining it.
+        connectJob?.cancel()
+        listenJob?.cancel()
+        typingJob?.cancel()
+        bring = null
         send("watch.here") { put("on", false) }
         socket.close()
         socket.hello = null

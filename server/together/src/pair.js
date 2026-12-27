@@ -433,7 +433,7 @@ export class CouplePair extends DurableObject {
   async say(ws, me, partner, msg) {
     const key = text(msg.key, 40);
     // An invitation to watch it together; kept where a song would be.
-    const film = msg.kind === "film" ? cleanMedia({ ...msg.film, kind: ["file", "youtube"].includes(msg.film?.kind) ? msg.film.kind : "archive" }) : null;
+    const film = msg.kind === "film" ? cleanMedia({ ...msg.film, kind: ["file", "youtube", "wikimedia", "blender"].includes(msg.film?.kind) ? msg.film.kind : "archive" }) : null;
     const song = film ? null : cleanSong(msg.song);
     // Found by listening with the scanner, not picked from a list.
     if (song && msg.song.scan === true) song.scan = true;

@@ -159,6 +159,17 @@ left.send({ t: "send", key: "f4", kind: "film", film: { kind: "youtube", id: "Jt
 const tube = (await right.next("message")).message;
 check(tube.film.kind === "youtube" && tube.film.episode === "JtRBRHIiDdg", "and so can a video on YouTube");
 await left.next("message");
+left.send({ t: "send", key: "f6", kind: "film", film: { kind: "wikimedia", id: "Q858681", episode: "x", title: "Awaara" } });
+const awaara = (await right.next("message")).message;
+check(awaara.film.kind === "wikimedia" && awaara.film.id === "Q858681" && awaara.film.episode === "Q858681", "and a film on Wikimedia Commons, by its number");
+await left.next("message");
+left.send({ t: "send", key: "f7", kind: "film", text: "no", film: { kind: "wikimedia", id: "File:Awaara.webm", title: "x" } });
+check((await right.next("message")).message.kind === "text", "only by its number");
+await left.next("message");
+left.send({ t: "send", key: "f8", kind: "film", film: { kind: "blender", id: "2PcJe5aZqozRvH7MJ8BTmC", title: "Sintel" } });
+const sintel = (await right.next("message")).message;
+check(sintel.film?.kind === "blender" && sintel.film.episode === "2PcJe5aZqozRvH7MJ8BTmC", "and one of Blender's open movies");
+await left.next("message");
 left.send({ t: "send", key: "f5", kind: "film", text: "no", film: { kind: "youtube", id: "https://x.example/a", episode: "JtRBRHIiDdg", title: "x" } });
 check((await right.next("message")).message.kind === "text", "but never an address");
 await left.next("message");

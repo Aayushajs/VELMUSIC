@@ -62,7 +62,7 @@ class CinemaDownloads @Inject constructor(
 
     suspend fun add(details: TitleDetails, episode: Episode, file: VideoFile) {
         // Not every source lets its films be kept.
-        if (details.title.source?.keeps != true) return
+        if (!details.title.keeps) return
         val known = dao.download(details.title.id, episode.key)
         if (known?.state == CinemaDownload.DONE || known?.state == CinemaDownload.RUNNING) return
         repository.keep(details)
@@ -124,7 +124,8 @@ class CinemaDownloads @Inject constructor(
         internal fun pathOf(titleId: String, episode: Episode, file: VideoFile): String {
             val name = MessageDigest.getInstance("SHA-1").digest((episode.key + "\n" + file.name).toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
             val ending = file.name.substringAfterLast('.', "mp4").lowercase().takeIf { it.length in 1..5 && it.all(Char::isLetterOrDigit) } ?: "mp4"
-            return "$titleId/$name.$ending"
+            // Shared storage doesn't take a colon in a name.
+            return "${titleId.replace(':', '_')}/$name.$ending"
         }
 
         /** Beside the film, so that it can be read without internet too. */

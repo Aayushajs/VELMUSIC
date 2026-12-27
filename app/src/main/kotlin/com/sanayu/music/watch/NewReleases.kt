@@ -1,82 +1,67 @@
 package com.sanayu.music.watch
 
-import android.content.Context
-import com.music.innertube.SharedHttp
-import com.sanayu.music.together.TogetherJson
-import com.sanayu.music.together.TogetherServer
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.sanayu.music.cinema.PublicReleases
+import com.sanayu.music.cinema.Release
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
-import okhttp3.Request
 import timber.log.Timber
+import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** A film or series that is out now. It isn't played here: [where] says who has it. */
-@Serializable
-data class Release(
-    val kind: String,
-    val id: Long,
-    val title: String,
-    val released: String? = null,
-    val about: String = "",
-    val rating: Double? = null,
-    val poster: String? = null,
-    val backdrop: String? = null,
-    val minutes: Int? = null,
-    val genres: List<String> = emptyList(),
-    val cast: List<String> = emptyList(),
-    val trailer: String? = null,
-    val where: List<Service> = emptyList(),
-    val link: String? = null,
-) {
-    @Serializable
-    data class Service(val name: String, val logo: String? = null, val how: String = "")
-}
-
 /**
- * What is new in cinemas and on streaming services, from the Together server, which keeps the key to TMDB.
- * A server without one has nothing to say, and the rows stay away.
+ * Direct, credential-free release and streaming-schedule discovery powered by Apple's public RSS chart
+ * and TVmaze's public API (CC BY-SA). Uses no TMDB API, token, or TMDB-based metadata fallback.
  */
 @Singleton
-class NewReleases @Inject constructor(@ApplicationContext private val context: Context) {
-    enum class Row(internal val list: String, internal val language: String, val series: Boolean = false) {
-        CinemasHindi("cinemas", "hi"),
-        StreamingHindi("streaming", "hi"),
-        StreamingEnglish("streaming", "en"),
-        SeriesHindi("series", "hi", series = true),
-        SeriesEnglish("series", "en", series = true),
+class NewReleases @Inject constructor(private val cinema: CinemaRepository) {
+    enum class Row(val series: Boolean = false) {
+        /** What people rent and buy most, from Apple's public chart. */
+        TopFilms(series = false),
+        /** The same of films from Bollywood alone. */
+        TopHindi(series = false),
+        SeriesHindi(series = true),
+        SeriesEnglish(series = true),
     }
 
-    @Serializable
-    private data class Listed(val films: List<Release> = emptyList())
-
-    @Serializable
-    private data class One(val film: Release)
-
-    private val http by lazy { SharedHttp.client.newBuilder().callTimeout(20, TimeUnit.SECONDS).build() }
     private val kept = ConcurrentHashMap<Row, List<Release>>()
 
-    suspend fun row(row: Row): List<Release> = kept[row]
-        ?: ask("/v1/films?list=${row.list}&lang=${row.language}")?.let { TogetherJson.decodeFromString(Listed.serializer(), it).films }?.also { kept[row] = it }.orEmpty()
+    /** [forceRefresh] asks again; what was there before stays when that fails. */
+    suspend fun row(row: Row, forceRefresh: Boolean = false): List<Release> = kept[row]?.takeUnless { forceRefresh }
+        ?: public(row, forceRefresh)?.takeIf { it.isNotEmpty() }?.also { kept[row] = it }
+        ?: kept[row].orEmpty()
 
-    /** With where it can be watched; null when that can't be asked now. */
+    private suspend fun public(row: Row, forceRefresh: Boolean): List<Release>? = quietly {
+        val places = PublicReleases(cinema.fetcher(forceRefresh))
+        when (row) {
+            Row.TopFilms -> places.films(COUNTRY)
+            Row.TopHindi -> places.films(COUNTRY, PublicReleases.Bollywood)
+            Row.SeriesHindi -> places.series("Hindi", LocalDate.now())
+            Row.SeriesEnglish -> places.series("English", LocalDate.now())
+        }
+    }
+
+    /** Loads full cast/details directly from the owning public provider (no TMDB). */
     suspend fun details(release: Release): Release? =
-        ask("/v1/films/${release.kind}/${release.id}")?.let { TogetherJson.decodeFromString(One.serializer(), it).film }
+        quietly { PublicReleases(cinema.fetcher(false)).details(release) } ?: release
 
-    private suspend fun ask(path: String): String? = withContext(Dispatchers.IO) {
+    /** Series by name that aren't played here, with who has them and what there is of them. Empty when it can't be asked. */
+    suspend fun search(words: String): List<Release> = quietly { PublicReleases(cinema.fetcher(false)).search(words) }.orEmpty()
+
+    private suspend fun <T> quietly(block: suspend () -> T?): T? = withContext(Dispatchers.IO) {
         try {
-            val base = TogetherServer.base(context) ?: return@withContext null
-            http.newCall(Request.Builder().url(base.trimEnd('/') + path).build()).execute().use { if (it.isSuccessful) it.body?.string() else null }
+            block()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.tag("Cinema").d(e, "no new releases")
+            Timber.tag("Cinema").d(e, "no public releases for row")
             null
         }
+    }
+
+    private companion object {
+        const val COUNTRY = "in"
     }
 }

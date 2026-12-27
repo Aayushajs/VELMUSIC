@@ -12,13 +12,13 @@ State of the `evolution` branch. A feature counts as tested only for the checks 
 | In-app update no longer installs a left-over older file | The left-over 1.1.1 file was deleted on start on an Android 16 emulator; before the fix the update page installed it and the version stayed 1.1.1 |
 | Second tick when a message arrives | Server tests |
 | Rooms' server side: watch party, film list, movie night, avatars | Server tests |
-| New releases, server side | Tests against a stand-in for TMDB, never against TMDB itself |
+| Whole YouTube playlists, server side | Tests against a stand-in for the YouTube Data API, never against YouTube itself |
 
 ## Implemented, needs configuration
 
 | Feature | Needs |
 |---|---|
-| New releases and where to watch them | `TMDB_TOKEN` as a secret of the Together server, and that server deployed |
+| Every episode of a series on YouTube | `YOUTUBE_API_KEY` as a secret of the Together server, and that server deployed |
 | Watch party, avatars for others, film list, movie night | This branch's Together server deployed |
 
 ## Implemented, not yet checked on a device

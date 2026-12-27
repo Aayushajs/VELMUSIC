@@ -47,7 +47,9 @@ Cinema asks for its lists and pictures only when you open it. They come from:
 
 - **YouTube**, for films their rights holders show there. The film plays in YouTube's own player, inside a web page, so YouTube sees your IP address and what you watch, may show ads, and may set cookies, as on its website. [YouTube's terms](https://www.youtube.com/t/terms) and [Google's privacy policy](https://policies.google.com/privacy) apply.
 - **The Internet Archive**, which sees your IP address and what you open, as with any visit to [archive.org](https://archive.org).
-- **The Together server**, for new releases and where to watch them. It asks TMDB for everyone together and passes on nothing about you. The pictures come from TMDB, which sees your IP address.
+- **Wikimedia Commons and Wikidata**, for free films, their pictures and subtitles. They see your IP address, that Sanayu asks, and what you open. [Wikimedia's privacy policy](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy) applies.
+- **Blender's video server** (video.blender.org), for its open movies, their pictures and subtitles. It sees your IP address and what you open.
+- **The Together server**, for the full list of a series' episodes on YouTube. It asks YouTube for everyone together and passes on nothing about you.
 
  What you watched and how far stays on your phone.
 

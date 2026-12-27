@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** A film or series this person saved, started or downloaded. [details] is all that is known about it, to show it offline. */
+/** A film or series this person saved, favorited, started or downloaded. [details] is all that is known about it, to show it offline. */
 @Entity(tableName = "cinema_title")
 data class CinemaTitle(
     @PrimaryKey val id: String,
@@ -12,6 +12,15 @@ data class CinemaTitle(
     val details: String,
     /** When it went onto the watchlist; null while it isn't there. */
     val savedAt: Long? = null,
+    /** When it was marked as a favorite; null while it isn't favorited. */
+    val favoriteAt: Long? = null,
+)
+
+/** A cinema search query persisted for search history and suggestions. */
+@Entity(tableName = "cinema_search_history", indices = [Index("searchedAt")])
+data class CinemaSearchEntry(
+    @PrimaryKey val query: String,
+    val searchedAt: Long,
 )
 
 /** How far one episode has been watched. */

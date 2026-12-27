@@ -7,3 +7,53 @@
 # sdk.dir=C\:\\Users\\username\\AppData\\Local\\Android\\sdk
 
 sdk.dir=YOUR_ANDROID_SDK_PATH
+
+# Optional opt-in MovieBox provider configuration (disabled by default).
+# Only set these when backed by an owner-authorized integration and endpoint contract.
+# MOVIEBOX_ENABLED=false
+# MOVIEBOX_H5_BASE_URL=https://h5-api.aoneroom.com/wefeed-h5api-bff
+# MOVIEBOX_PRIMARY_API_BASE_URL=https://api.aoneroom.com
+# MOVIEBOX_ENV=PRODUCTION
+# Optional self-hosted REST backend (matching solo12345689/moviebox-internal-api README contract):
+# MOVIEBOX_BACKEND_URL=https://your-backend.example.com
+# MOVIEBOX_BACKEND_ALLOW_LOOPBACK_HTTP=false
+
+# -----------------------------------------------------------------------------
+# Authorized Gateway Authentication Configuration (supply provider-issued values)
+# NEVER commit real secrets or reuse third-party APK signing credentials.
+# -----------------------------------------------------------------------------
+GATEWAY_SECRET=YOUR_AUTHORIZED_GATEWAY_SECRET
+GATEWAY_APP_ID=YOUR_AUTHORIZED_GATEWAY_APP_ID
+GATEWAY_BASE_URL=https://your-authorized-gateway.example.com
+GATEWAY_REGION=YOUR_AUTHORIZED_REGION
+GATEWAY_KEY_ID=primary
+GATEWAY_SIGNING_ENABLED=false
+
+# Authorized Guest Authentication Endpoints (relative to GATEWAY_BASE_URL)
+GUEST_AUTH_LOGIN_PATH=
+GUEST_AUTH_REFRESH_PATH=
+GUEST_AUTH_LOGOUT_PATH=
+
+# Optional Authorized GSLB / Server Discovery Configuration
+# Comma-separated HTTPS URLs
+GSLB_DISCOVERY_URLS=
+GSLB_FALLBACK_DOMAINS=
+GSLB_LANGUAGE=en
+GSLB_HEALTH_CHECK_PATH=
+
+# Optional Authorized Media API Endpoint Paths (relative to discovered/gateway base URL)
+MEDIA_API_HOME_PATH=
+MEDIA_API_MOVIE_CATEGORIES_PATH=
+MEDIA_API_SERIES_CATEGORIES_PATH=
+MEDIA_API_CATEGORY_ITEMS_PATH=
+MEDIA_API_SEARCH_PATH=
+MEDIA_API_MOVIE_DETAIL_PATH=
+MEDIA_API_SERIES_DETAIL_PATH=
+MEDIA_API_SEASONS_PATH=
+MEDIA_API_EPISODES_PATH=
+MEDIA_API_PLAYBACK_PATH=
+MEDIA_API_SUBTITLES_PATH=
+MEDIA_API_WATCH_HISTORY_PATH=
+MEDIA_API_WATCH_PROGRESS_PATH=
+MEDIA_API_WATCHLIST_PATH=
+MEDIA_API_CONTINUE_WATCHING_PATH=

@@ -42,8 +42,8 @@ class CinemaPlayerActivity : ComponentActivity() {
             window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         }
         turned(resources.configuration)
-        // After the system ended the app the page comes back with the intent it had.
-        open(intent)
+        // After the system ended the app the page comes back with the intent it had; what was on by then may be another episode.
+        if (savedInstanceState?.getString(TITLE) != null) open(savedInstanceState) else open(intent)
         setContent {
             SanayuTheme(darkTheme = true, pureBlack = dataStore.get(PureBlackKey, false)) {
                 LaunchedEffect(cinema.wantsToPlay, cinema.ratio, cinema.web) {
@@ -70,9 +70,18 @@ class CinemaPlayerActivity : ComponentActivity() {
         open(intent)
     }
 
-    private fun open(intent: Intent) {
-        val id = intent.getStringExtra(TITLE) ?: return finish()
-        cinema.open(id, intent.getStringExtra(EPISODE), Place.of(intent.getStringExtra(WITH)))
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(TITLE, cinema.titleId ?: return)
+        outState.putString(EPISODE, cinema.episode?.key)
+        outState.putString(WITH, cinema.party?.place?.key)
+    }
+
+    private fun open(intent: Intent) = open(intent.extras ?: Bundle.EMPTY)
+
+    private fun open(what: Bundle) {
+        val id = what.getString(TITLE) ?: return finish()
+        cinema.open(id, what.getString(EPISODE), Place.of(what.getString(WITH)))
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

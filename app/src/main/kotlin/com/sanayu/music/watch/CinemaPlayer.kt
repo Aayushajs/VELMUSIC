@@ -16,6 +16,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
@@ -27,9 +28,13 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
 import com.music.innertube.SharedHttp
 import com.sanayu.music.cinema.Episode
+import com.sanayu.music.cinema.MediaCandidate
+import com.sanayu.music.cinema.MediaValidator
 import com.sanayu.music.cinema.Quality
 import com.sanayu.music.cinema.Source
 import com.sanayu.music.cinema.TitleDetails
+import com.sanayu.music.cinema.ValidationResult
+import com.sanayu.music.cinema.ValidationStatus
 import com.sanayu.music.cinema.VideoFile
 import com.sanayu.music.cinema.pick
 import com.sanayu.music.network.connectionShared
@@ -75,10 +80,18 @@ class CinemaPlayer @Inject constructor(
 ) : ViewModel() {
     enum class Problem {
         NoTitle, Network, Format,
+        InvalidMedia, DurationMismatch, WrongContent,
 
         /** Its owner lets it play only on YouTube itself. */
         Elsewhere,
     }
+
+    /** By the rules of the source the title is from. */
+    private var validator = MediaValidator.forSource(null)
+    private var activeCandidate: MediaCandidate? = null
+
+    var validationResult by mutableStateOf<ValidationResult?>(null)
+        private set
 
     private val http by lazy { SharedHttp.client.newBuilder().readTimeout(25, TimeUnit.SECONDS).build() }
     private val film: ExoPlayer = ExoPlayer.Builder(context)
@@ -134,7 +147,8 @@ class CinemaPlayer @Inject constructor(
         private set
     var party by mutableStateOf<WatchParty?>(null)
         private set
-    private var titleId by mutableStateOf<String?>(null)
+    var titleId by mutableStateOf<String?>(null)
+        private set
 
     /** A film from somebody's phone, not from the Archive. */
     val own: Boolean get() = titleId?.startsWith(OWN) == true
@@ -199,6 +213,8 @@ class CinemaPlayer @Inject constructor(
         nextIn = null
         problem = null
         loading = true
+        activeCandidate = null
+        validationResult = null
         titleId = id
         if (details?.title?.id != id) {
             details = null
@@ -287,24 +303,64 @@ class CinemaPlayer @Inject constructor(
         use(film)
         val kept = downloads.fileOf(title.title.id, now.key)?.takeIf { it.path !in unplayable }
         offline = kept != null || (own && direct == null)
+        validator = MediaValidator.forSource(title.title.source)
         val line = context.connectionShared().value
         val able = now.copy(files = now.files.filter { it.url !in unplayable })
         val most = listOfNotNull(ceiling, Quality.Small.takeIf { line.isWeak }, Quality.High.takeIf { line.metered }).minOrNull()
-        val chosen = if (own) able.files.firstOrNull() else able.pick(quality ?: most, if (quality == null) line.downKbps else 0)
+        val chosen = if (own) able.files.firstOrNull() else selectValidatedFile(title, now, able, quality ?: most, if (quality == null) line.downKbps else 0, kept != null)
         file = if (kept != null) null else chosen
         val uri = kept?.let(Uri::fromFile) ?: chosen?.let { Uri.parse(it.url) }
         if (uri == null) {
             loading = false
-            problem = Problem.Format
+            problem = when (validationResult?.status) {
+                ValidationStatus.DURATION_MISMATCH -> Problem.DurationMismatch
+                ValidationStatus.WRONG_CONTENT -> Problem.WrongContent
+                ValidationStatus.INVALID_MEDIA -> Problem.InvalidMedia
+                else -> Problem.Format
+            }
             return
         }
+        val resolvedMime = if (kept != null) null else chosen?.resolvedMimeType()
+        activeCandidate = MediaCandidate(
+            url = uri.toString(),
+            mediaId = chosen?.expectedMediaId ?: title.title.id,
+            episodeKey = chosen?.expectedEpisodeKey ?: now.key,
+            mimeType = resolvedMime,
+            streamType = chosen?.resolvedStreamType() ?: com.sanayu.music.cinema.MediaStreamType.UNKNOWN,
+            expectedDurationMs = now.durationMs,
+            expectedDurationTrusted = MediaValidator.trustsDurationOf(title.title.source),
+            mediaKind = title.title.mediaKind,
+            expiresAtEpochMs = chosen?.expiresAtEpochMs,
+        )
         val item = MediaItem.Builder()
+            .setMediaId(activeCandidate!!.episodeKey)
             .setUri(uri)
+            .apply { if (!resolvedMime.isNullOrBlank()) setMimeType(resolvedMime) }
             .setMediaMetadata(about(title, now))
             .setSubtitleConfigurations(if (withoutSubtitles) emptyList() else subtitles(title, now, kept))
             .build()
-        if (own && direct != null) film.setMediaSource(ProgressiveMediaSource.Factory(DirectSource.Factory { direct }).createMediaSource(item), atMs)
-        else player.setMediaItem(item, atMs)
+        val scopedHeaders = if (kept != null || own) emptyMap() else chosen?.requestHeaders.orEmpty()
+        if (own && direct != null) {
+            film.setMediaSource(ProgressiveMediaSource.Factory(DirectSource.Factory { direct }).createMediaSource(item), atMs)
+        } else if (scopedHeaders.isNotEmpty()) {
+            val expectedHost = uri.host?.lowercase()
+            val headerClient = http.newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .addInterceptor { chain ->
+                    val req = chain.request()
+                    val builder = req.newBuilder()
+                    if (req.url.host.equals(expectedHost, ignoreCase = true)) {
+                        scopedHeaders.forEach { (k, v) -> builder.header(k, v) }
+                    }
+                    chain.proceed(builder.build())
+                }
+                .build()
+            val sourceFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory(headerClient)))
+            film.setMediaSource(sourceFactory.createMediaSource(item), atMs)
+        } else {
+            player.setMediaItem(item, atMs)
+        }
         player.prepare()
         player.playWhenReady = play
         party?.here(loading = true)
@@ -327,13 +383,23 @@ class CinemaPlayer @Inject constructor(
     /** False when somebody else leads the film: the press then only counts on this phone. */
     fun playPause(): Boolean {
         val group = party
-        val on = !player.playWhenReady
+        val over = player.playbackState == Player.STATE_ENDED
+        // One that is over still means to play: pressing it then is asking for it again.
+        val on = over || !player.playWhenReady
         if (group == null || group.state.value.watch == null) {
-            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+            if (over) {
+                cancelNext()
+                jump(0)
+            }
             if (problem != null) retry() else player.playWhenReady = on
             return true
         }
         if (group.state.value.canDrive && !apart) {
+            if (over) {
+                cancelNext()
+                group.control("seek", 0)
+                jump(0)
+            }
             group.control(if (on) "play" else "pause", player.currentPosition)
             player.playWhenReady = on
             return true
@@ -417,8 +483,14 @@ class CinemaPlayer @Inject constructor(
         if (details == null || episode == null) load(id, null, null, true) else {
             loading = true
             unplayable.clear()
-            reload()
-            player.playWhenReady = true
+            if (player.playbackState == Player.STATE_IDLE) {
+                val ep = episode!!
+                loadJob?.cancel()
+                loadJob = viewModelScope.launch { start(cinema.resumeAt(id, ep.key), true) }
+            } else {
+                reload()
+                player.playWhenReady = true
+            }
         }
     }
 
@@ -442,6 +514,64 @@ class CinemaPlayer @Inject constructor(
     }
 
     val next: Episode? get() = episode?.let { details?.after(it) }?.takeIf { it.files.isNotEmpty() }
+    val previous: Episode? get() = episode?.let { details?.previous(it) }?.takeIf { it.files.isNotEmpty() }
+
+    /**
+     * Validates candidate files independently in preference order so an invalid candidate is never
+     * promoted as an unverified fallback.
+     */
+    private fun selectValidatedFile(
+        title: TitleDetails,
+        now: Episode,
+        able: Episode,
+        wanted: Quality?,
+        downKbps: Int,
+        hasLocalCopy: Boolean,
+    ): VideoFile? {
+        if (hasLocalCopy) {
+            validationResult = null
+            return null
+        }
+        val remaining = able.files.toMutableList()
+        var lastRejected: ValidationResult? = null
+        while (remaining.isNotEmpty()) {
+            val preferred = Episode(
+                key = able.key,
+                name = able.name,
+                season = able.season,
+                number = able.number,
+                durationMs = able.durationMs,
+                files = remaining,
+            ).pick(wanted, downKbps) ?: break
+            val candidate = MediaCandidate(
+                url = preferred.url,
+                mediaId = preferred.expectedMediaId ?: title.title.id,
+                episodeKey = preferred.expectedEpisodeKey ?: now.key,
+                mimeType = preferred.mimeType,
+                streamType = preferred.resolvedStreamType(),
+                expectedDurationMs = now.durationMs,
+                mediaKind = title.title.mediaKind,
+                expiresAtEpochMs = preferred.expiresAtEpochMs,
+            )
+            val result = validator.validatePrePlayback(candidate)
+            if (!result.isRejected) {
+                validationResult = result
+                return preferred
+            }
+            Timber.tag("Cinema").w("Rejected media candidate from %s: %s (%s)", Uri.parse(preferred.url).host, result.status, result.reason)
+            lastRejected = result
+            unplayable.add(preferred.url)
+            remaining.remove(preferred)
+        }
+        validationResult = lastRejected
+        return null
+    }
+
+    fun previousNow() {
+        val one = previous ?: return
+        cancelNext()
+        play(one)
+    }
 
     fun cancelNext() {
         nextJob?.cancel()
@@ -564,6 +694,7 @@ class CinemaPlayer @Inject constructor(
         override fun onPlaybackStateChanged(state: Int) {
             loading = state == Player.STATE_BUFFERING
             if (state == Player.STATE_READY) {
+                if (refused()) return
                 problem = null
                 retries = 0
                 durationMs = player.duration.takeIf { it > 0 } ?: episode?.durationMs ?: 0
@@ -577,6 +708,11 @@ class CinemaPlayer @Inject constructor(
                 if (player.playWhenReady && System.currentTimeMillis() - seekedAt > 5_000 && player.currentPosition > 2_000) stalled()
             } else party?.here(loading = false)
             if (state == Player.STATE_ENDED) ended()
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            // Some files only say how long they are once they run.
+            if (reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE && player.playbackState == Player.STATE_READY) refused()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -599,6 +735,29 @@ class CinemaPlayer @Inject constructor(
         }
 
         override fun onPlayerError(error: PlaybackException) = failed(error)
+    }
+
+    /** Whether the file turned out not to be what was asked for; another is then tried, or the page says why there is none. */
+    private fun refused(): Boolean {
+        val candidate = activeCandidate ?: return false
+        // Said of the one before this.
+        if (web != null || own || player.currentMediaItem?.localConfiguration?.uri?.toString() != candidate.url) return false
+        val growing = player.isCurrentMediaItemDynamic || player.isCurrentMediaItemLive
+        val check = validator.validatePlaybackTimeline(candidate, if (growing) 0 else player.duration.coerceAtLeast(0))
+        validationResult = check
+        if (!check.isRejected) return false
+        Timber.tag("Cinema").w("Not the file that was meant: %s (%s)", check.status, check.reason)
+        val bad = file?.url ?: player.currentMediaItem?.localConfiguration?.uri?.path
+        player.stop()
+        if (bad != null && unplayable.add(bad)) reload() else {
+            loading = false
+            problem = when (check.status) {
+                ValidationStatus.DURATION_MISMATCH -> Problem.DurationMismatch
+                ValidationStatus.WRONG_CONTENT -> Problem.WrongContent
+                else -> Problem.InvalidMedia
+            }
+        }
+        return true
     }
 
     /** It keeps stopping to load: a smaller picture is better than that. */

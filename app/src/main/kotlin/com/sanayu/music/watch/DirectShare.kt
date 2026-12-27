@@ -207,7 +207,7 @@ class DirectShare(private val context: Context, private val scope: CoroutineScop
             throw IOException("Not the film that was meant")
         }
         if (!part.renameTo(target)) throw IOException("Couldn't keep it")
-        val video = videos.add(Uri.fromFile(target))?.copy(name = offer.name) ?: throw IOException("Can't be read")
+        val video = videos.add(Uri.fromFile(target), offer.name) ?: throw IOException("Can't be read")
         withContext(Dispatchers.Main) {
             _state.update { it.copy(getting = null) }
             onCopied?.invoke(video)

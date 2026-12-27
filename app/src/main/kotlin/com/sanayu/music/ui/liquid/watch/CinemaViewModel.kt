@@ -19,10 +19,9 @@ import com.sanayu.music.watch.CinemaDownloads
 import com.sanayu.music.watch.CinemaRepository
 import com.sanayu.music.watch.LocalVideo
 import com.sanayu.music.watch.LocalVideos
-import com.sanayu.music.watch.NewReleases
-import com.sanayu.music.watch.Release
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
@@ -40,14 +39,21 @@ sealed interface Load<out T> {
 private fun <T> Result<T>.asLoad(): Load<T> = fold({ Load.Ready(it) }, { Load.Failed })
 
 @HiltViewModel
-class CinemaViewModel @Inject constructor(private val cinema: CinemaRepository, private val videos: LocalVideos, private val releases: NewReleases) : ViewModel() {
+class CinemaViewModel @Inject constructor(private val cinema: CinemaRepository, private val videos: LocalVideos) : ViewModel() {
     val scroll = ListScroll()
 
     /** Shows the series instead of the films. */
     var series by mutableStateOf(false)
+    var refreshing by mutableStateOf(false)
+        private set
     val shelves = mutableStateMapOf<Shelf, Load<List<Title>>>()
     val watching = cinema.continueWatching.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val recentlyWatched = cinema.recentlyWatched.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val watchlist = cinema.watchlist.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val favorites = cinema.favorites.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val searchHistory = cinema.searchHistory
+        .map { rows -> rows.map { it.query } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Films from this phone's own files. */
     val own = videos.all.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -79,14 +85,41 @@ class CinemaViewModel @Inject constructor(private val cinema: CinemaRepository, 
     private var searchEnded = false
     private var searchJob: Job? = null
 
-    /** Only rows that have something: not every server knows of new releases. */
-    val fresh = mutableStateMapOf<NewReleases.Row, List<Release>>()
-
-    init {
-        NewReleases.Row.entries.forEach { row -> viewModelScope.launch { releases.row(row).takeIf { it.isNotEmpty() }?.let { fresh[row] = it } } }
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        val visibleShelves = shelves.keys.filter { it.series == series }.ifEmpty {
+            Shelf.entries.filter { it.series == series }.take(3)
+        }
+        viewModelScope.launch {
+            try {
+                coroutineScope {
+                    visibleShelves.forEach { shelf ->
+                        launch {
+                            val fresh = cinema.shelf(shelf, forceRefresh = true)
+                            if (fresh.isSuccess || shelves[shelf] !is Load.Ready) shelves[shelf] = fresh.asLoad()
+                        }
+                    }
+                }
+            } finally {
+                refreshing = false
+            }
+        }
     }
 
-    suspend fun whereToWatch(release: Release): Release? = releases.details(release)
+    fun suggestions(history: List<String> = searchHistory.value, shelfValues: List<Load<List<Title>>> = shelves.values.toList()): List<String> {
+        val knownTitles = shelfValues
+            .filterIsInstance<Load.Ready<List<Title>>>()
+            .flatMap { it.value }
+            .map { it.name }
+        return CinemaRepository.suggest(query, history, knownTitles)
+    }
+
+    /** Persists the current non-blank query when explicitly submitted or when opening a search result. */
+    fun commitSearch() {
+        val current = query.trim()
+        if (current.length >= 2) viewModelScope.launch { cinema.recordSearch(current) }
+    }
 
     /** A row asks for its titles when it is first scrolled to. */
     fun need(shelf: Shelf) {
@@ -95,7 +128,7 @@ class CinemaViewModel @Inject constructor(private val cinema: CinemaRepository, 
         viewModelScope.launch { shelves[shelf] = cinema.shelf(shelf).asLoad() }
     }
 
-    fun search(words: String) {
+    fun search(words: String, recordHistory: Boolean = false) {
         query = words
         searchJob?.cancel()
         searchingMore = false
@@ -105,11 +138,23 @@ class CinemaViewModel @Inject constructor(private val cinema: CinemaRepository, 
         }
         found = Load.Busy
         searchJob = viewModelScope.launch {
-            delay(SEARCH_PAUSE_MS)
+            if (!recordHistory) delay(SEARCH_PAUSE_MS)
             searchPage = 1
             searchEnded = false
-            found = cinema.search(words).asLoad()
+            val result = cinema.search(words)
+            found = result.asLoad()
+            if (result.isSuccess && recordHistory) {
+                cinema.recordSearch(words)
+            }
         }
+    }
+
+    fun removeSearch(entry: String) {
+        viewModelScope.launch { cinema.deleteSearch(entry) }
+    }
+
+    fun clearSearchHistory() {
+        viewModelScope.launch { cinema.clearSearchHistory() }
     }
 
     fun searchMore() {
@@ -184,6 +229,7 @@ class TitleViewModel @Inject constructor(
     var similar by mutableStateOf<List<Title>>(emptyList())
         private set
     val saved = cinema.isSaved(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val favorite = cinema.isFavorite(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val progress = cinema.progress(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     val kept = downloads.all.map { all -> all.filter { it.titleId == id }.associateBy { it.episodeKey } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
@@ -202,7 +248,18 @@ class TitleViewModel @Inject constructor(
 
     fun toggleSaved() {
         val now = (details as? Load.Ready)?.value ?: return
-        viewModelScope.launch { cinema.save(now, !saved.value) }
+        viewModelScope.launch { cinema.toggleSaved(now) }
+    }
+
+    fun toggleFavorite() {
+        val now = (details as? Load.Ready)?.value ?: return
+        viewModelScope.launch { cinema.toggleFavorite(now) }
+    }
+
+    fun toggleEpisodeWatched(episode: Episode) {
+        val now = (details as? Load.Ready)?.value ?: return
+        val currentlyWatched = progress.value[episode.key]?.finished == true
+        viewModelScope.launch { cinema.setEpisodeWatched(now, episode, !currentlyWatched) }
     }
 
     fun download(episode: Episode, file: VideoFile) {

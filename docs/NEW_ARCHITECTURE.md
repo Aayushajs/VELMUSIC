@@ -6,7 +6,7 @@ What the evolution adds to [ARCHITECTURE.md](ARCHITECTURE.md). The wire format i
 
 | Part | Where | What it does |
 | :-- | :-- | :-- |
-| Film catalogue | `:cinema` (`Films`, `FilmSource`, `YouTubeFilms`, `ArchiveCatalogue`) | Every source behind one interface. An id's prefix names its source; `Source.keeps` says whether its films may be downloaded. No Android code. |
+| Film catalogue | `:cinema` (`Films`, `FilmSource`, `YouTubeFilms`, `ArchiveCatalogue`, `WikimediaFilms`, `PublicReleases`) | Every source behind one interface. An id's prefix names its source; `Source.keeps` says whether its films may be downloaded. No Android code. Who is asked, and what they need: [FILM_PROVIDERS.md](FILM_PROVIDERS.md). |
 | Films on the phone | `watch/CinemaRepository`, `watch/CinemaDownloads`, `CinemaDao` | Details kept for offline use, watchlist, progress, download queue. |
 | Player | `watch/CinemaPlayer`, `watch/CinemaPlayerActivity`, `ui/liquid/watch/` | Its own ExoPlayer for files, YouTube's embedded player (`YouTubePlayer`, a Media3 `SimpleBasePlayer`) for what is only shown there, and its own activity. The music service is never touched; audio focus decides who is heard. |
 | Watch party | `watch/WatchParty`, `watch/WatchSync`, `server/together/src/watch.js` | The room's side of a film, and how a player keeps up with it. |
