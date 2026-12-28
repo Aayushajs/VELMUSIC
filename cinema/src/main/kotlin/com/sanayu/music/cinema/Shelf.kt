@@ -24,6 +24,9 @@ enum class Shelf(
     /** The first is the most watched, by what the source itself counts. */
     val ranking: Ranking? = null,
 ) {
+    MovieBoxTrending(Source.MovieBox),
+    MovieBoxMovies(Source.MovieBox),
+    MovieBoxSeries(Source.MovieBox, series = true),
     Trending(Source.YouTube, ranking = Ranking.Now),
     TrendingShows(Source.YouTubeSeries, series = true, ranking = Ranking.Now),
     NewSouth(Source.YouTube, playlists = listOf("PLM04gKlQ45gg", "PLvdrEOxqEIXw-BUJuBjv9PhTYpEJ-7bey", "PLZsbk0pNMByU", "PLaEL1LTyEXg1JWkyrmTZwwdKpS-Y40nAA"), newest = true),

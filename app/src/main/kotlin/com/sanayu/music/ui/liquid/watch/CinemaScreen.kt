@@ -295,6 +295,9 @@ private val WideSources = setOf(Source.YouTube, Source.YouTubeSeries, Source.Ble
 
 internal val Shelf.label: Int
     get() = when (this) {
+        Shelf.MovieBoxTrending -> R.string.cinema_moviebox_trending
+        Shelf.MovieBoxMovies -> R.string.cinema_moviebox_movies
+        Shelf.MovieBoxSeries -> R.string.cinema_moviebox_series
         Shelf.Trending -> R.string.cinema_trending
         Shelf.TrendingShows -> R.string.cinema_trending_shows
         Shelf.MostWatched -> R.string.cinema_most_watched

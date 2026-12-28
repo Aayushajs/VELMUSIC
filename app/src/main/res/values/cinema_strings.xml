@@ -25,6 +25,9 @@
     <string name="cinema_rating">IMDb %1$.1f</string>
     <string name="cinema_films">Movies</string>
     <string name="cinema_shows">Series</string>
+    <string name="cinema_moviebox_trending">Everyone\'s Watching</string>
+    <string name="cinema_moviebox_movies">MovieBox Movies</string>
+    <string name="cinema_moviebox_series">MovieBox Series</string>
     <string name="cinema_trending">Trending Now</string>
     <string name="cinema_trending_shows">Trending Series</string>
     <string name="cinema_most_watched">Most Watched of All</string>

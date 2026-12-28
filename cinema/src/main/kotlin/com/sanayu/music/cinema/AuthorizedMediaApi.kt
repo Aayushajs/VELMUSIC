@@ -219,10 +219,35 @@ class AuthorizedMediaApiClient(
 
     private val readCache = ConcurrentHashMap<String, CacheEntry>()
 
-    suspend fun homeFeed(forceRefresh: Boolean = false): MovieBoxResult<MediaHomeFeed> =
-        cachedGet("home", endpoints.homeFeedPath, requireAuth = true, forceRefresh = forceRefresh) { body ->
-            parseHomeFeed(body)
+    suspend fun homeFeed(forceRefresh: Boolean = false): MovieBoxResult<MediaHomeFeed> {
+        val trending = genreTop("trending", forceRefresh = forceRefresh)
+        if (trending is MovieBoxResult.Success) {
+            return MovieBoxResult.Success(MediaHomeFeed(listOf(MediaSectionDto(id = "trending", title = "Trending", items = trending.value.items))))
         }
+        return when (trending) {
+            is MovieBoxResult.Blocked -> trending
+            is MovieBoxResult.HttpFailure -> trending
+            is MovieBoxResult.Error -> trending
+            is MovieBoxResult.Success -> MovieBoxResult.Success(MediaHomeFeed(emptyList()))
+        }
+    }
+
+    /** MovieBox genre-top feed (POST). Types: trending, movie, tv, ugc, sports. perPage is capped at 20. */
+    suspend fun genreTop(
+        type: String,
+        page: Int = 1,
+        forceRefresh: Boolean = false,
+    ): MovieBoxResult<MediaPage<MediaItemDto>> {
+        val p = page.coerceAtLeast(1)
+        val payload = buildJsonObject {
+            put("type", type)
+            put("page", p)
+            put("perPage", 20)
+        }.toString()
+        return cachedPost("genre:$type:$p", endpoints.homeFeedPath, payload, requireAuth = true, forceRefresh = forceRefresh) { body ->
+            parseGenreTop(body, p, 20)
+        }
+    }
 
     suspend fun movieCategories(forceRefresh: Boolean = false): MovieBoxResult<List<MediaCategory>> =
         cachedGet("cat:movie", endpoints.movieCategoriesPath, requireAuth = true, forceRefresh = forceRefresh) { body ->
@@ -256,21 +281,31 @@ class AuthorizedMediaApiClient(
     ): MovieBoxResult<MediaPage<MediaItemDto>> {
         val trimmed = keyword.trim()
         if (trimmed.isEmpty()) return MovieBoxResult.Success(MediaPage(emptyList(), page.coerceAtLeast(1), pageSize))
-        val params = buildMap {
-            put("q", trimmed)
-            put("page", page.coerceAtLeast(1).toString())
-            put("pageSize", pageSize.coerceIn(1, 100).toString())
-            mediaKind?.takeIf { it != MediaKind.UNKNOWN }?.let { put("type", it.name.lowercase()) }
+        val per = pageSize.coerceIn(1, 20)
+        val p = page.coerceAtLeast(1)
+        val subjectType = when (mediaKind) {
+            MediaKind.MOVIE -> 1
+            MediaKind.SERIES -> 2
+            else -> 0
         }
-        return get(endpoints.searchPath, query(params), requireAuth = true) { body ->
-            parseItemPage(body, page.coerceAtLeast(1), pageSize.coerceIn(1, 100))
+        val payload = buildJsonObject {
+            put("keyword", trimmed)
+            put("q", trimmed)
+            put("page", p)
+            put("perPage", per)
+            put("pageSize", per)
+            put("subjectType", subjectType)
+            put("type", subjectType)
+        }.toString()
+        return send("POST", endpoints.searchPath, "", payload, requireAuth = true) { body ->
+            parseSearchResults(body, p, per)
         }
     }
 
     suspend fun movieDetails(movieId: String, forceRefresh: Boolean = false): MovieBoxResult<MediaDetailDto> {
         if (movieId.isBlank()) return invalid("movieId must not be blank")
         val path = interpolate(endpoints.movieDetailPath, mapOf("id" to movieId, "subjectId" to movieId))
-        val qs = if (path == endpoints.movieDetailPath) query(mapOf("id" to movieId)) else ""
+        val qs = if (path == endpoints.movieDetailPath) query(mapOf("subjectId" to movieId)) else ""
         return cachedGet("movie:$movieId", path, qs, requireAuth = true, forceRefresh = forceRefresh) { body ->
             parseDetail(body, defaultKind = MediaKind.MOVIE)
         }
@@ -279,7 +314,7 @@ class AuthorizedMediaApiClient(
     suspend fun seriesDetails(seriesId: String, forceRefresh: Boolean = false): MovieBoxResult<MediaDetailDto> {
         if (seriesId.isBlank()) return invalid("seriesId must not be blank")
         val path = interpolate(endpoints.seriesDetailPath, mapOf("id" to seriesId, "seriesId" to seriesId, "subjectId" to seriesId))
-        val qs = if (path == endpoints.seriesDetailPath) query(mapOf("id" to seriesId)) else ""
+        val qs = if (path == endpoints.seriesDetailPath) query(mapOf("subjectId" to seriesId)) else ""
         return cachedGet("series:$seriesId", path, qs, requireAuth = true, forceRefresh = forceRefresh) { body ->
             parseDetail(body, defaultKind = MediaKind.SERIES)
         }
@@ -288,7 +323,7 @@ class AuthorizedMediaApiClient(
     suspend fun seasons(seriesId: String, forceRefresh: Boolean = false): MovieBoxResult<List<MediaSeasonDto>> {
         if (seriesId.isBlank()) return invalid("seriesId must not be blank")
         val path = interpolate(endpoints.seasonsPath, mapOf("id" to seriesId, "seriesId" to seriesId, "subjectId" to seriesId))
-        val qs = if (path == endpoints.seasonsPath) query(mapOf("seriesId" to seriesId)) else ""
+        val qs = if (path == endpoints.seasonsPath) query(mapOf("subjectId" to seriesId)) else ""
         return cachedGet("seasons:$seriesId", path, qs, requireAuth = true, forceRefresh = forceRefresh) { body ->
             parseSeasons(body)
         }
@@ -310,8 +345,8 @@ class AuthorizedMediaApiClient(
             },
         )
         val params = buildMap {
-            if ("{" !in endpoints.episodesPath) put("seriesId", seriesId)
-            if (seasonNumber != null) put("season", seasonNumber.toString())
+            if ("{" !in endpoints.episodesPath) put("subjectId", seriesId)
+            if (seasonNumber != null) put("se", seasonNumber.toString())
         }
         return cachedGet("episodes:$seriesId:$seasonNumber", path, query(params), requireAuth = true, forceRefresh = forceRefresh) { body ->
             parseEpisodes(body, seasonNumber ?: 1)
@@ -328,9 +363,20 @@ class AuthorizedMediaApiClient(
         val path = interpolate(endpoints.playbackPath, mapOf("id" to subjectId, "subjectId" to subjectId))
         val params = buildMap {
             if ("{" !in endpoints.playbackPath) put("subjectId", subjectId)
-            if (seasonNumber != null) put("season", seasonNumber.toString())
-            if (episodeNumber != null) put("episode", episodeNumber.toString())
-            if (!quality.isNullOrBlank()) put("quality", quality)
+            put("page", "1")
+            put("perPage", "20")
+            put("all", "0")
+            put("startPosition", "1")
+            put("endPosition", "1")
+            put("pagerMode", "2")
+            put("resolution", "0")
+            put("isVip", "true")
+            if (seasonNumber != null) {
+                put("se", seasonNumber.toString())
+                val ep = (episodeNumber ?: seasonNumber).toString()
+                put("epFrom", ep)
+                put("epTo", ep)
+            }
         }
         return get(path, query(params), requireAuth = true) { body ->
             parsePlayback(body, subjectId, seasonNumber, episodeNumber)
@@ -442,6 +488,28 @@ class AuthorizedMediaApiClient(
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T : Any> cachedPost(
+        cacheKey: String,
+        path: String,
+        body: String,
+        requireAuth: Boolean,
+        forceRefresh: Boolean,
+        parse: (String) -> MovieBoxResult<T>,
+    ): MovieBoxResult<T> {
+        val now = clockEpochMs()
+        if (!forceRefresh) {
+            readCache[cacheKey]?.takeIf { now < it.expiresAtEpochMs }?.let {
+                return MovieBoxResult.Success(it.value as T)
+            }
+        }
+        return send("POST", path, "", body, requireAuth, parse).also { result ->
+            if (result is MovieBoxResult.Success) {
+                readCache[cacheKey] = CacheEntry(result.value, now + cacheTtlMs)
+            }
+        }
+    }
+
     private suspend fun <T> get(
         path: String,
         queryString: String,
@@ -469,7 +537,9 @@ class AuthorizedMediaApiClient(
         val url = "${baseUrl.trimEnd('/')}$normalizedPath$queryString"
         val headers = buildMap {
             put("Accept", "application/json")
-            if (body != null) put("Content-Type", "application/json")
+            // The signing canonical always includes this Content-Type; the server matches the
+            // actual header against it, so send it on every request (GET included).
+            put("Content-Type", "application/json;charset=UTF-8")
         }
         return when (val res = gatewayClient.execute(MovieBoxRequest(method, url, headers, body), requireAuth)) {
             is MovieBoxResult.Success -> {
@@ -559,6 +629,34 @@ class AuthorizedMediaApiClient(
             val items = extractArray(root, "items", "list", "results", "subjects").mapNotNull(::parseItemDto).distinctBy { it.id }
             val pager = (data["pager"] as? JsonObject) ?: (data["pagination"] as? JsonObject) ?: data
             val total = pager.int("total") ?: pager.int("totalCount")
+            val hasMore = pager.bool("hasMore") ?: (total != null && page * pageSize < total)
+            return MovieBoxResult.Success(MediaPage(items = items, page = page, pageSize = pageSize, total = total, hasMore = hasMore))
+        }
+
+        /** genre-top / daily-movie-rec: items live in data.list[].info or data.items[]. */
+        internal fun parseGenreTop(body: String, page: Int, pageSize: Int): MovieBoxResult<MediaPage<MediaItemDto>> {
+            val root = parseRoot(body) ?: return MovieBoxResult.Error(MovieBoxError.InvalidResponse("Invalid genre-top JSON"))
+            val data = (root["data"] as? JsonObject) ?: root
+            val arr = (data["list"] as? JsonArray) ?: (data["items"] as? JsonArray) ?: JsonArray(emptyList())
+            val items = arr.mapNotNull(::parseItemDto).distinctBy { it.id }
+            val pager = (data["pager"] as? JsonObject) ?: data
+            val total = pager.int("totalCount") ?: pager.int("total")
+            val hasMore = pager.bool("hasMore") ?: (total != null && page * pageSize < total)
+            return MovieBoxResult.Success(MediaPage(items = items, page = page, pageSize = pageSize, total = total, hasMore = hasMore))
+        }
+
+        /** search/v2: results is an array of topic groups, each with a "subjects" array. */
+        internal fun parseSearchResults(body: String, page: Int, pageSize: Int): MovieBoxResult<MediaPage<MediaItemDto>> {
+            val root = parseRoot(body) ?: return MovieBoxResult.Error(MovieBoxError.InvalidResponse("Invalid search JSON"))
+            val data = (root["data"] as? JsonObject) ?: root
+            val results = (data["results"] as? JsonArray) ?: JsonArray(emptyList())
+            val fromGroups = results.flatMap { grp ->
+                ((grp as? JsonObject)?.get("subjects") as? JsonArray).orEmpty()
+            }.mapNotNull(::parseItemDto)
+            val flat = (data["items"] as? JsonArray ?: data["list"] as? JsonArray).orEmpty().mapNotNull(::parseItemDto)
+            val items = (fromGroups + flat).distinctBy { it.id }
+            val pager = (data["pager"] as? JsonObject) ?: data
+            val total = pager.int("totalCount") ?: pager.int("total")
             val hasMore = pager.bool("hasMore") ?: (total != null && page * pageSize < total)
             return MovieBoxResult.Success(MediaPage(items = items, page = page, pageSize = pageSize, total = total, hasMore = hasMore))
         }
@@ -711,7 +809,9 @@ class AuthorizedMediaApiClient(
         }
 
         private fun parseItemDto(el: JsonElement, defaultKind: MediaKind = MediaKind.UNKNOWN): MediaItemDto? {
-            val obj = el as? JsonObject ?: return null
+            val outer = el as? JsonObject ?: return null
+            // MovieBox list rows wrap the subject in an "info" object; unwrap when present.
+            val obj = (outer["info"] as? JsonObject)?.takeIf { it.containsKey("subjectId") || it.containsKey("title") } ?: outer
             val id = obj.str("subjectId") ?: obj.str("id") ?: return null
             val title = obj.str("title") ?: obj.str("name") ?: return null
             val poster = extractUrl(obj["poster"]) ?: extractUrl(obj["cover"])
@@ -842,9 +942,14 @@ class AuthorizedMediaApiClient(
 class AuthorizedMediaCatalogue(
     private val client: AuthorizedMediaApiClient,
 ) : FilmSource {
-    override suspend fun shelf(shelf: Shelf, page: Int): List<Title> = when (shelf) {
-        Shelf.Popular -> client.homeFeed().unwrap().sections.flatMap { it.items }.distinctBy { it.id }.map(::toTitle)
-        else -> emptyList()
+    override suspend fun shelf(shelf: Shelf, page: Int): List<Title> {
+        val type = when (shelf) {
+            Shelf.MovieBoxTrending -> "trending"
+            Shelf.MovieBoxMovies -> "movie"
+            Shelf.MovieBoxSeries -> "tv"
+            else -> return emptyList()
+        }
+        return client.genreTop(type, page).unwrap().items.map(::toTitle)
     }
 
     override suspend fun search(words: String, page: Int): List<Title> {

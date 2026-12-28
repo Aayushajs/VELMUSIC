@@ -163,17 +163,38 @@ class CinemaRepository @Inject constructor(@ApplicationContext private val conte
                 val ts = System.currentTimeMillis()
                 val deviceId = clientIdentityProvider.deviceInfo().deviceId
                 val isAuthenticated = request.headers.containsKey("Authorization")
+                val signedUrl = OneRoomAuth.withHostParam(request.url)
+                val sig = OneRoomAuth.generateTrSignature(request.method, signedUrl, request.body ?: "", secret, ts)
+                if (BuildConfig.DEBUG) {
+                    val canon = OneRoomAuth.buildCanonical(request.method, signedUrl, request.body ?: "", ts).replace("\n", "\\n")
+                    Timber.tag("OneRoomSig").d("url=%s body=%s", signedUrl, request.body ?: "")
+                    Timber.tag("OneRoomSig").d("canon=%s", canon)
+                    Timber.tag("OneRoomSig").d("sig=%s auth=%s", sig, isAuthenticated)
+                }
                 val enriched = request.copy(
+                    url = signedUrl,
                     headers = request.headers + mapOf(
-                        "Tr-Signature" to OneRoomAuth.generateTrSignature(request.method, request.url, request.body ?: "", secret, ts),
+                        "x-tr-signature" to sig,
+                        "X-Sign-Version" to "2",
                         "X-Client-Build" to OneRoomAuth.generateXClientBuild(ts),
                         "X-Client-Token" to OneRoomAuth.generateClientToken(ts),
                         "X-Client-Status" to if (isAuthenticated) "0" else "1",
                         "X-Client-Info" to OneRoomAuth.clientInfoJson(deviceId),
-                        "X-Sign-Version" to "2",
+                        "appid" to OneRoomAuth.APP_ID,
+                        "region" to "IN",
+                        "lang" to "en",
+                        "os" to "android",
+                        "User-Agent" to "okhttp/4.9.3",
                     ),
                 )
-                return base.execute(enriched)
+                return try {
+                    base.execute(enriched).also {
+                        if (BuildConfig.DEBUG) Timber.tag("OneRoomSig").d("resp status=%d body=%s", it.status, it.body.take(200))
+                    }
+                } catch (e: Exception) {
+                    if (BuildConfig.DEBUG) Timber.tag("OneRoomSig").w("transport error: %s", e.message)
+                    throw e
+                }
             }
         }
     }

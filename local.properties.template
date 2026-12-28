@@ -42,16 +42,16 @@ GSLB_LANGUAGE=en
 GSLB_HEALTH_CHECK_PATH=
 
 # Authorized Media API Endpoint Paths (relative to GATEWAY_BASE_URL / discovered base URL)
-MEDIA_API_HOME_PATH=/subject-api/top-rec
-MEDIA_API_MOVIE_CATEGORIES_PATH=/subject-api/filter
-MEDIA_API_SERIES_CATEGORIES_PATH=/subject-api/filter
-MEDIA_API_CATEGORY_ITEMS_PATH=/subject-api/filter
-MEDIA_API_SEARCH_PATH=/subject-api/search/v2
+MEDIA_API_HOME_PATH=/wefeed-mobile-bff/subject-api/genre-top
+MEDIA_API_MOVIE_CATEGORIES_PATH=/wefeed-mobile-bff/subject-api/filter-items
+MEDIA_API_SERIES_CATEGORIES_PATH=/wefeed-mobile-bff/subject-api/filter-items
+MEDIA_API_CATEGORY_ITEMS_PATH=/wefeed-mobile-bff/subject-api/filter-items
+MEDIA_API_SEARCH_PATH=/wefeed-mobile-bff/subject-api/search/v2
 MEDIA_API_MOVIE_DETAIL_PATH=/subject-api/get
 MEDIA_API_SERIES_DETAIL_PATH=/subject-api/get
 MEDIA_API_SEASONS_PATH=/subject-api/season-info
 MEDIA_API_EPISODES_PATH=/subject-api/season-info
-MEDIA_API_PLAYBACK_PATH=/subject-api/resource/v2
+MEDIA_API_PLAYBACK_PATH=/wefeed-mobile-bff/subject-api/resource/v2
 MEDIA_API_SUBTITLES_PATH=/subject-api/get-ext-captions
 MEDIA_API_WATCH_HISTORY_PATH=/ugc/collection/download-list
 MEDIA_API_WATCH_PROGRESS_PATH=/ugc/video/download

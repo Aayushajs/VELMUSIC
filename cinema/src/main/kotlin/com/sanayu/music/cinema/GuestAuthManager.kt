@@ -306,9 +306,8 @@ class GuestAuthManager(
 
     private suspend fun requestGuestLogin(): MovieBoxResult<GuestSession> {
         val url = config.normalizedBaseUrl + normalizePath(config.guestLoginPath)
-        val deviceId = identityProvider?.deviceInfo()?.deviceId
-        val body = if (!deviceId.isNullOrBlank()) """{"deviceId":"${escapeJson(deviceId)}"}""" else "{}"
-        val req = prepareControlRequest("POST", url, body, session = null)
+        // The provider's visitor-login expects an empty JSON body.
+        val req = prepareControlRequest("POST", url, "{}", session = null)
         return parseSessionResult(executeRaw(req))
     }
 
@@ -328,7 +327,7 @@ class GuestAuthManager(
         val headers = buildMap {
             identityProvider?.standardHeaders()?.let(::putAll)
             put("Accept", "application/json")
-            if (body != null) put("Content-Type", "application/json")
+            if (body != null) put("Content-Type", "application/json;charset=UTF-8")
             if (session != null) {
                 put("Authorization", session.authorizationHeader())
                 put("X-User-Id", session.userId)

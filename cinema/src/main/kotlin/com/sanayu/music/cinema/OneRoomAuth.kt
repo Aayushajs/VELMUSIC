@@ -17,6 +17,9 @@ object OneRoomAuth {
     const val BUILD_TAG_SALT = "oneroom"
     const val SIGNATURE_BODY_MAX_BYTES = 102_400
 
+    /** The provider's fixed application id sent as the `appid` request header. */
+    const val APP_ID = "4U01pxRu278GqCZKY9"
+
     const val DEFAULT_GUEST_TOKEN =
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" +
             ".eyJ1aWQiOjcwNjU5NDg0MTAyMTM4MTYyMzIsInV0cCI6MSwiZXhwIjoxNzkxNzMyMjMzLCJpYXQiOjE3ODM5NTU5MzN9" +
@@ -33,9 +36,10 @@ object OneRoomAuth {
         )
 
     /**
-     * Tr-Signature header: "{timestampMs}|2|{HMAC-MD5-Base64}".
-     * Canonical: METHOD\nAccept\nContent-Type\nContent-Length\ntimestampMs\nMD5(body)\npath+sorted_query
-     * Secret is base64-decoded before use as the HMAC key.
+     * x-tr-signature header: "{timestampMs}|2|{HMAC-MD5-Base64}".
+     * Canonical (newline-joined, values only — no header-name prefixes):
+     *   METHOD\n"application/json"\n"application/json;charset=UTF-8"\nContentLength\ntimestampMs\nMD5(body)\npath?sorted_query
+     * Secret is base64-decoded before use as the HMAC-MD5 key.
      */
     fun generateTrSignature(
         method: String,
@@ -45,24 +49,39 @@ object OneRoomAuth {
         timestamp: Long = System.currentTimeMillis(),
     ): String {
         val ts = if (timestamp > 9_999_999_999L) timestamp else timestamp * 1_000L // ensure ms
-        val body = if (bodyData.toByteArray(StandardCharsets.UTF_8).size > SIGNATURE_BODY_MAX_BYTES)
-            bodyData.substring(0, SIGNATURE_BODY_MAX_BYTES) else bodyData
-        val contentLength = if (body.isNotEmpty()) body.toByteArray(StandardCharsets.UTF_8).size.toString() else ""
-        val bodyMd5 = if (body.isNotEmpty()) md5Hex(body) else ""
-        val pathWithQuery = extractPathWithSortedQuery(url)
-        val canonical = listOf(
-            method.uppercase(),
-            "Accept: application/json",
-            "Content-Type: application/json;charset=UTF-8",
-            contentLength,
-            ts.toString(),
-            bodyMd5,
-            pathWithQuery,
-        ).joinToString("\n")
+        val canonical = buildCanonical(method, url, bodyData, ts)
         val keyBytes = runCatching { Base64.getDecoder().decode(secret) }
             .getOrDefault(secret.toByteArray(StandardCharsets.UTF_8))
         return "$ts|2|${hmacMd5Base64(canonical, keyBytes)}"
     }
+
+    /** The newline-joined canonical string that [generateTrSignature] signs (exposed for diagnostics). */
+    fun buildCanonical(method: String, url: String, bodyData: String, timestampMs: Long): String {
+        val ts = if (timestampMs > 9_999_999_999L) timestampMs else timestampMs * 1_000L
+        val bodyBytes = bodyData.toByteArray(StandardCharsets.UTF_8)
+        val truncated = if (bodyBytes.size > SIGNATURE_BODY_MAX_BYTES) bodyBytes.copyOf(SIGNATURE_BODY_MAX_BYTES) else bodyBytes
+        val contentLength = if (bodyBytes.isNotEmpty()) bodyBytes.size.toString() else ""
+        val bodyMd5 = if (bodyBytes.isNotEmpty()) md5HexBytes(truncated) else ""
+        return listOf(
+            method.uppercase(),
+            "application/json",
+            "application/json;charset=UTF-8",
+            contentLength,
+            ts.toString(),
+            bodyMd5,
+            extractPathWithSortedQuery(url),
+        ).joinToString("\n")
+    }
+
+    /** Appends `host=<netloc>` to the URL's query (if not already present); signed and sent on every request. */
+    fun withHostParam(url: String): String = runCatching {
+        val uri = URI(url)
+        val netloc = uri.authority ?: return url
+        val query = uri.rawQuery
+        if (query != null && query.split('&').any { it == "host=$netloc" || it.startsWith("host=") }) return url
+        val sep = if (query.isNullOrEmpty()) "?" else "&"
+        "$url$sep" + "host=$netloc"
+    }.getOrDefault(url)
 
     /**
      * X-Client-Build header: "{stamp}.{md5}".
@@ -104,9 +123,11 @@ object OneRoomAuth {
         "model" to "SM-S918B",
     )
 
-    fun md5Hex(input: String): String =
+    fun md5Hex(input: String): String = md5HexBytes(input.toByteArray(StandardCharsets.UTF_8))
+
+    fun md5HexBytes(input: ByteArray): String =
         MessageDigest.getInstance("MD5")
-            .digest(input.toByteArray(StandardCharsets.UTF_8))
+            .digest(input)
             .joinToString("") { "%02x".format(it) }
 
     fun sha256Hex(input: String): String =
