@@ -86,7 +86,7 @@ object OneRoomAuth {
 
     /** X-Client-Info header value: compact JSON with app + device metadata. */
     fun clientInfoJson(deviceId: String = "0".repeat(32)): String =
-        """{"package_name":"$PACKAGE_NAME","version_name":"$VERSION_NAME","version_code":$CLIENT_INFO_VERSION_CODE,"os":"android","install_ch":"ps","install_store":"ps","system_language":"en","region":"US","sp_code":"40401","X-Play-Mode":"2","device_id":"${deviceId.take(32)}"}"""
+        """{"package_name":"$PACKAGE_NAME","version_name":"$VERSION_NAME","version_code":$CLIENT_INFO_VERSION_CODE,"os":"android","install_ch":"ps","install_store":"ps","system_language":"en","region":"US","sp_code":"40401","X-Play-Mode":"2","device_id":"${deviceId.replace("-", "").take(32)}"}"""
 
     /** X-Gslb-Sign header: HMAC-SHA256-hex of "{packageName}\n{sha256(deviceId)}". */
     fun generateGslbSign(packageName: String, deviceId: String, secret: String): String =
