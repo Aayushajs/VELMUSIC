@@ -285,7 +285,9 @@ class CinemaRepository @Inject constructor(@ApplicationContext private val conte
     }
 
     private val authorizedMediaCatalogue: AuthorizedMediaCatalogue? by lazy {
-        authorizedMediaApiClient?.let(::AuthorizedMediaCatalogue)
+        val client = authorizedMediaApiClient ?: return@lazy null
+        val h5 = if (serviceConfig.movieBoxEnabled) MovieBoxH5Client(serviceConfig.h5ApiBaseUrl, okHttpTransport) else null
+        AuthorizedMediaCatalogue(client, h5)
     }
 
     private val movieBackendCatalogue: MovieBackendCatalogue? by lazy {

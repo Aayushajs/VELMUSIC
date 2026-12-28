@@ -882,6 +882,24 @@ class AuthorizedMediaApiClient(
             )
         }
 
+        /**
+         * Returns true when the URL is a known deprecation/upgrade-notice placeholder clip
+         * that the provider returns instead of a real stream — not actual media content.
+         */
+        fun isDeprecationNoticeUrl(url: String): Boolean {
+            if (url.isBlank()) return false
+            val path = url.substringBefore('?').lowercase()
+            return DEPRECATION_CLIP_FILENAMES.any { path.endsWith(it) } ||
+                DEPRECATION_CLIP_HOSTS.any { url.contains(it, ignoreCase = true) }
+        }
+
+        private val DEPRECATION_CLIP_FILENAMES = setOf(
+            "80da52722ee7de7a4303290af6783424.mp4",
+        )
+        private val DEPRECATION_CLIP_HOSTS = setOf(
+            "movieboxdownload.com",
+        )
+
         private fun parsePlaybackSource(el: JsonElement): PlaybackSourceDto? {
             val obj = el as? JsonObject ?: return null
             // play-info/v2 uses "url"; resource/v2 list uses "resourceLink".
@@ -907,7 +925,7 @@ class AuthorizedMediaApiClient(
                 durationSec = obj.int("duration") ?: obj.int("durationSec") ?: 0,
                 expiresAtEpochMs = normalizedExpires,
                 headers = headers,
-                restricted = (obj.bool("vipLocked") ?: false) || (obj.bool("restricted") ?: false),
+                restricted = (obj.bool("vipLocked") ?: false) || (obj.bool("restricted") ?: false) || isDeprecationNoticeUrl(url),
                 isTrailer = obj.bool("isTrailer") ?: false,
             )
         }
@@ -952,9 +970,13 @@ class AuthorizedMediaApiClient(
 /**
  * [FilmSource] adapter exposing [AuthorizedMediaApiClient] to Sanayu's existing Cinema pipeline
  * without altering the existing UI or other providers.
+ *
+ * When [h5] is provided, it is used as a fallback for playback resolution when the authorized
+ * mobile API returns no playable sources (e.g. guest-tier restriction returns a deprecation clip).
  */
 class AuthorizedMediaCatalogue(
     private val client: AuthorizedMediaApiClient,
+    private val h5: MovieBoxH5Client? = null,
 ) : FilmSource {
     override suspend fun shelf(shelf: Shelf, page: Int): List<Title> {
         val type = when (shelf) {
@@ -999,11 +1021,11 @@ class AuthorizedMediaCatalogue(
                     (client.episodes(subjectId, season.seasonNumber) as? MovieBoxResult.Success)?.value.orEmpty()
                 }
                 eps.map { ep ->
-                    resolveEpisode(subjectId, season.seasonNumber, ep.episodeNumber, ep.title, ep.description, ep.thumbnailUrl, ep.durationSec)
+                    resolveEpisode(subjectId, season.seasonNumber, ep.episodeNumber, ep.title, ep.description, ep.thumbnailUrl, ep.durationSec, detail.item.detailPath)
                 }
             }
         } else {
-            listOf(resolveEpisode(subjectId, null, null, detail.item.title, detail.item.description, detail.item.backdropUrl ?: detail.item.posterUrl, detail.item.durationSec))
+            listOf(resolveEpisode(subjectId, null, null, detail.item.title, detail.item.description, detail.item.backdropUrl ?: detail.item.posterUrl, detail.item.durationSec, detail.item.detailPath))
         }
         return TitleDetails(
             title = toTitle(detail.item),
@@ -1021,6 +1043,7 @@ class AuthorizedMediaCatalogue(
         description: String,
         thumbnail: String?,
         durationSec: Int,
+        detailPath: String? = null,
     ): Episode {
         val epKey = if (season != null && episode != null) {
             "${Source.MovieBox.prefix}$subjectId:s${season}e${episode}"
@@ -1029,6 +1052,51 @@ class AuthorizedMediaCatalogue(
         }
         val resolved = (client.resolvePlayback(subjectId, season, episode) as? MovieBoxResult.Success)?.value
         val playable = resolved?.playableSources().orEmpty()
+
+        // H5 fallback: when the authorized mobile API has no playable sources (e.g. guest-tier
+        // restriction or deprecation clip), try the public H5 download endpoint instead.
+        // Try the API-supplied detailPath first, then common constructed formats.
+        if (playable.isEmpty() && h5 != null) {
+            val candidatePaths = buildList {
+                if (!detailPath.isNullOrBlank()) add(detailPath)
+                add("/movie/detail/$subjectId")
+                add("/tv/detail/$subjectId")
+            }.distinct()
+            for (dp in candidatePaths) {
+                val h5Detail = (h5.detail(dp) as? MovieBoxResult.Success)?.value ?: continue
+                val selector = MovieBoxEpisodeSelector(subjectId, dp, season ?: 0, episode ?: 0)
+                val dl = (h5.downloadInfo(selector) as? MovieBoxResult.Success)?.value ?: continue
+                val h5Playable = dl.playableCandidates(h5Detail)
+                    .filterNot { AuthorizedMediaApiClient.isDeprecationNoticeUrl(it.url) }
+                if (h5Playable.isNotEmpty()) {
+                    val h5Files = h5Playable.map { item ->
+                        VideoFile(
+                            name = "${item.resolution}p.${item.format.lowercase().ifBlank { "mp4" }}",
+                            url = item.url,
+                            bytes = item.sizeBytes,
+                            height = item.resolution,
+                            bitrate = if (item.durationSec > 0 && item.sizeBytes > 0) item.sizeBytes * 8 / item.durationSec else 0L,
+                            mediaType = MediaStreamType.from(item.url, null),
+                            expectedMediaId = "${Source.MovieBox.prefix}$subjectId:$AuthorizedTag",
+                            expectedEpisodeKey = epKey,
+                        )
+                    }
+                    return Episode(
+                        key = epKey,
+                        name = name,
+                        season = season,
+                        number = episode,
+                        durationMs = (h5Playable.firstOrNull()?.durationSec ?: durationSec).toLong() * 1_000L,
+                        files = h5Files,
+                        subtitles = dl.captions.map(MovieBoxCaption::toSubtitle),
+                        description = description,
+                        thumbnail = thumbnail,
+                        seriesId = "${Source.MovieBox.prefix}$subjectId:$AuthorizedTag",
+                    )
+                }
+            }
+        }
+
         val files = playable.map { src ->
             VideoFile(
                 name = src.quality.ifBlank { "${src.resolution}p" },

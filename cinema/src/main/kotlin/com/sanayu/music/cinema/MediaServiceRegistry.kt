@@ -149,7 +149,7 @@ object MediaServiceRegistry {
             status = HostVerificationStatus.LIVE_HOST_UNVERIFIED_ROUTES,
             verifiedDate = INVENTORY_DATE,
             active = true,
-            purpose = "Web frontend",
+            purpose = "Legacy web infrastructure",
             notes = "Reported HTTP 200 on 2026-12-27.",
         ),
     )
@@ -162,7 +162,7 @@ object MediaServiceRegistry {
             verifiedDate = INVENTORY_DATE,
             active = true,
             basePath = "wefeed-h5api-bff",
-            purpose = "Web BFF API",
+            purpose = "Web/H5 catalogue and web-player backend",
             notes = "Verified public endpoint GET /wefeed-h5api-bff/home returned code=0, message=ok, platformList, operatingList on 2026-12-27.",
         ),
     )
@@ -205,7 +205,7 @@ object MediaServiceRegistry {
             verifiedDate = INVENTORY_DATE,
             active = true,
             observedIp = "8.211.117.26",
-            purpose = "Candidate API origin",
+            purpose = "Mobile API cluster / fallback",
             notes = "Host live on 2026-12-27; route parity not assumed.",
         ),
         ServiceHostEntry(
@@ -215,7 +215,7 @@ object MediaServiceRegistry {
             verifiedDate = INVENTORY_DATE,
             active = true,
             observedIp = "8.220.107.34",
-            purpose = "Candidate API origin",
+            purpose = "Mobile backend",
             notes = "Host live on 2026-12-27; route parity not assumed.",
         ),
         ServiceHostEntry(
@@ -243,7 +243,7 @@ object MediaServiceRegistry {
             status = HostVerificationStatus.LIVE_HOST_UNVERIFIED_ROUTES,
             verifiedDate = INVENTORY_DATE,
             active = true,
-            purpose = "Candidate TV API origin",
+            purpose = "TV application backend",
             notes = "Host live on 2026-12-27; route parity not assumed.",
         ),
         ServiceHostEntry(
@@ -264,7 +264,7 @@ object MediaServiceRegistry {
             active = true,
             observedIp = "52.66.116.202",
             providerNote = "AWS Mumbai",
-            purpose = "Candidate regional API origin",
+            purpose = "Mobile API host",
             notes = "Host live on 2026-12-27; route parity not assumed.",
         ),
         ServiceHostEntry(
@@ -273,7 +273,7 @@ object MediaServiceRegistry {
             status = HostVerificationStatus.LIVE_HOST_UNVERIFIED_ROUTES,
             verifiedDate = INVENTORY_DATE,
             active = true,
-            purpose = "Candidate API gateway origin",
+            purpose = "Mobile API host",
             notes = "Host live on 2026-12-27; route parity not assumed.",
         ),
         ServiceHostEntry(
@@ -312,7 +312,7 @@ object MediaServiceRegistry {
             status = HostVerificationStatus.LIVE_HOST_UNVERIFIED_ROUTES,
             verifiedDate = INVENTORY_DATE,
             active = true,
-            purpose = "Media delivery CDN",
+            purpose = "Video CDN",
             notes = "Separate from API base URLs; live on 2026-12-27.",
         ),
         ServiceHostEntry(
@@ -321,7 +321,7 @@ object MediaServiceRegistry {
             status = HostVerificationStatus.LIVE_HOST_UNVERIFIED_ROUTES,
             verifiedDate = INVENTORY_DATE,
             active = true,
-            purpose = "Media delivery CDN",
+            purpose = "Subtitle CDN",
             notes = "Separate from API base URLs; live on 2026-12-27.",
         ),
         ServiceHostEntry(
@@ -331,7 +331,7 @@ object MediaServiceRegistry {
             verifiedDate = INVENTORY_DATE,
             active = true,
             observedIp = "45.253.245.109",
-            purpose = "Media delivery CDN",
+            purpose = "Movie posters / artwork CDN",
             notes = "Separate from API base URLs; live on 2026-12-27.",
         ),
         ServiceHostEntry(
