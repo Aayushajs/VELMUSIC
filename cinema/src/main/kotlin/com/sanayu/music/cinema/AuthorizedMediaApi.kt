@@ -363,20 +363,8 @@ class AuthorizedMediaApiClient(
         val path = interpolate(endpoints.playbackPath, mapOf("id" to subjectId, "subjectId" to subjectId))
         val params = buildMap {
             if ("{" !in endpoints.playbackPath) put("subjectId", subjectId)
-            put("page", "1")
-            put("perPage", "20")
-            put("all", "0")
-            put("startPosition", "1")
-            put("endPosition", "1")
-            put("pagerMode", "2")
-            put("resolution", "0")
-            put("isVip", "true")
-            if (seasonNumber != null) {
-                put("se", seasonNumber.toString())
-                val ep = (episodeNumber ?: seasonNumber).toString()
-                put("epFrom", ep)
-                put("epTo", ep)
-            }
+            if (seasonNumber != null && seasonNumber > 0) put("se", seasonNumber.toString())
+            if (episodeNumber != null && episodeNumber > 0) put("ep", episodeNumber.toString())
         }
         return get(path, query(params), requireAuth = true) { body ->
             parsePlayback(body, subjectId, seasonNumber, episodeNumber)
@@ -517,7 +505,30 @@ class AuthorizedMediaApiClient(
         parse: (String) -> MovieBoxResult<T>,
     ): MovieBoxResult<T> = send("GET", path, queryString, body = null, requireAuth = requireAuth, parse = parse)
 
+    /** The provider routes some endpoints under /wefeed-mobile-bff and some not; on 404 we try the other form. */
     private suspend fun <T> send(
+        method: String,
+        path: String,
+        queryString: String,
+        body: String?,
+        requireAuth: Boolean,
+        parse: (String) -> MovieBoxResult<T>,
+    ): MovieBoxResult<T> {
+        val first = sendOnce(method, path, queryString, body, requireAuth, parse)
+        if (first is MovieBoxResult.HttpFailure && first.response.status == 404) {
+            val alt = if (path.startsWith(MOBILE_BFF_PREFIX)) {
+                path.removePrefix(MOBILE_BFF_PREFIX)
+            } else {
+                MOBILE_BFF_PREFIX + (if (path.startsWith('/')) path else "/$path")
+            }
+            if (alt != path && alt.isNotBlank()) {
+                return sendOnce(method, alt, queryString, body, requireAuth, parse)
+            }
+        }
+        return first
+    }
+
+    private suspend fun <T> sendOnce(
         method: String,
         path: String,
         queryString: String,
@@ -587,6 +598,7 @@ class AuthorizedMediaApiClient(
     private fun invalid(message: String) = MovieBoxResult.Error(MovieBoxError.InvalidResponse(message))
 
     companion object {
+        private const val MOBILE_BFF_PREFIX = "/wefeed-mobile-bff"
         private val JsonParser = Json { ignoreUnknownKeys = true; isLenient = true }
 
         internal fun parseHomeFeed(body: String): MovieBoxResult<MediaHomeFeed> {
@@ -872,8 +884,10 @@ class AuthorizedMediaApiClient(
 
         private fun parsePlaybackSource(el: JsonElement): PlaybackSourceDto? {
             val obj = el as? JsonObject ?: return null
-            val url = obj.str("url") ?: return null
+            // play-info/v2 uses "url"; resource/v2 list uses "resourceLink".
+            val url = obj.str("url") ?: obj.str("resourceLink") ?: return null
             val res = obj.int("resolution")
+                ?: obj.str("resolutions")?.substringBefore(',')?.trim()?.toIntOrNull()
                 ?: Regex("""(\d{3,4})p""", RegexOption.IGNORE_CASE).find(obj.str("quality").orEmpty())?.groupValues?.get(1)?.toIntOrNull()
                 ?: 0
             val expires = obj.long("expiresAt") ?: obj.long("expiresAtEpochMs")
@@ -882,7 +896,7 @@ class AuthorizedMediaApiClient(
                 (obj["headers"] as? JsonObject)?.forEach { (k, v) ->
                     (v as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)?.let { put(k, it) }
                 }
-                obj.str("cookie")?.let { put("Cookie", it) }
+                (obj.str("signCookie") ?: obj.str("cookie"))?.let { put("Cookie", it) }
             }
             return PlaybackSourceDto(
                 url = url,
