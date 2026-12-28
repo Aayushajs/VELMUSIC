@@ -160,11 +160,17 @@ class CinemaRepository @Inject constructor(@ApplicationContext private val conte
         val secret = BuildConfig.GATEWAY_SECRET.trim().ifEmpty { "76iRl07s0xSN9jqmEWAt79EBJZulIQIsV64FZr2O" }
         object : MovieBoxTransport {
             override suspend fun execute(request: MovieBoxRequest): MovieBoxHttpResponse {
-                val ts = System.currentTimeMillis() / 1_000L
+                val ts = System.currentTimeMillis()
+                val deviceId = clientIdentityProvider.deviceInfo().deviceId
+                val isAuthenticated = request.headers.containsKey("Authorization")
                 val enriched = request.copy(
                     headers = request.headers + mapOf(
                         "Tr-Signature" to OneRoomAuth.generateTrSignature(request.method, request.url, request.body ?: "", secret, ts),
                         "X-Client-Build" to OneRoomAuth.generateXClientBuild(ts),
+                        "X-Client-Token" to OneRoomAuth.generateClientToken(ts),
+                        "X-Client-Status" to if (isAuthenticated) "0" else "1",
+                        "X-Client-Info" to OneRoomAuth.clientInfoJson(deviceId),
+                        "X-Sign-Version" to "2",
                     ),
                 )
                 return base.execute(enriched)
