@@ -127,13 +127,15 @@ class GuestAuthManager(
      * flow under a single-flight lock when needed.
      */
     suspend fun ensureValidSession(forceRefresh: Boolean = false): MovieBoxResult<GuestSession> {
+        val now = clockEpochMs()
+        if (!forceRefresh) {
+            val existing = activeSession
+            if (existing != null && !existing.isExpired(now, config.expirySkewMs)) {
+                return MovieBoxResult.Success(existing)
+            }
+        }
         if (!config.isGuestLoginConfigured) {
             return MovieBoxResult.Blocked(MovieBoxBlock.AUTH_CONFIGURATION_REQUIRED)
-        }
-        val now = clockEpochMs()
-        val existing = activeSession
-        if (!forceRefresh && existing != null && !existing.isExpired(now, config.expirySkewMs)) {
-            return MovieBoxResult.Success(existing)
         }
         return authMutex.withLock {
             val latest = activeSession

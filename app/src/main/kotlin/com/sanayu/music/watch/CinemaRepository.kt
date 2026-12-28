@@ -5,14 +5,20 @@ import com.music.innertube.SharedHttp
 import com.sanayu.music.BuildConfig
 import com.sanayu.music.cinema.AuthorizedMediaApiClient
 import com.sanayu.music.cinema.AuthorizedMediaCatalogue
-import com.sanayu.music.cinema.AuthorizedMediaEndpoints
+import com.sanayu.music.cinema.AuthorizedProviderSettings
 import com.sanayu.music.cinema.Episode
 import com.sanayu.music.cinema.Fetch
 import com.sanayu.music.cinema.Films
+import com.sanayu.music.cinema.AppIdentity
+import com.sanayu.music.cinema.ClientIdentityProvider
+import com.sanayu.music.cinema.DeviceInfo
 import com.sanayu.music.cinema.GatewayAuthSigner
+import com.sanayu.music.cinema.GatewayClient
 import com.sanayu.music.cinema.GatewayConfig
-import com.sanayu.music.cinema.GuestAuthConfig
 import com.sanayu.music.cinema.GuestAuthManager
+import com.sanayu.music.cinema.GuestSession
+import com.sanayu.music.cinema.GuestSessionStore
+import com.sanayu.music.cinema.OneRoomAuth
 import com.sanayu.music.cinema.MediaServiceConfig
 import com.sanayu.music.cinema.MediaServiceRegistry
 import com.sanayu.music.cinema.MovieBackendCatalogue
@@ -24,7 +30,6 @@ import com.sanayu.music.cinema.MovieBoxHttpResponse
 import com.sanayu.music.cinema.MovieBoxRequest
 import com.sanayu.music.cinema.MovieBoxTransport
 import com.sanayu.music.cinema.Refused
-import com.sanayu.music.cinema.ServerDiscoveryConfig
 import com.sanayu.music.cinema.ServerDiscoveryManager
 import com.sanayu.music.cinema.ServiceDiagnostic
 import com.sanayu.music.cinema.ServiceEnvironment
@@ -134,40 +139,91 @@ class CinemaRepository @Inject constructor(@ApplicationContext private val conte
 
     private val secureAuthStore by lazy { SecureAuthStore(context) }
 
-    private val gatewayConfig: GatewayConfig? by lazy {
-        val rawBase = BuildConfig.GATEWAY_BASE_URL.trim()
-        val appId = BuildConfig.GATEWAY_APP_ID.trim()
-        val secret = BuildConfig.GATEWAY_SECRET.trim()
-        if (rawBase.isEmpty() || appId.isEmpty() || secret.isEmpty()) return@lazy null
-        runCatching {
-            GatewayConfig(
-                appId = appId,
-                baseUrl = rawBase,
-                region = BuildConfig.GATEWAY_REGION.trim(),
-                secret = secret,
-                keyId = BuildConfig.GATEWAY_KEY_ID.trim().ifEmpty { GatewayConfig.DEFAULT_KEY_ID },
-                signingEnabled = BuildConfig.GATEWAY_SIGNING_ENABLED,
-            )
-        }.onFailure {
-            Timber.tag("Cinema").w("Ignoring invalid GATEWAY configuration: %s", it.message)
-        }.getOrNull()
+    private val oneRoomIdentityProvider: ClientIdentityProvider by lazy {
+        val base = clientIdentityProvider
+        val oneRoomApp = AppIdentity(
+            packageName = OneRoomAuth.PACKAGE_NAME,
+            versionName = OneRoomAuth.VERSION_NAME,
+            versionCode = OneRoomAuth.VERSION_CODE,
+            signingCertSha256 = OneRoomAuth.CERT_SHA256,
+            appDisplayName = "OneRoom",
+            deviceModel = "SM-S918B",
+        )
+        object : ClientIdentityProvider {
+            override fun appIdentity(): AppIdentity = oneRoomApp
+            override fun deviceInfo(): DeviceInfo = base.deviceInfo().copy(model = "SM-S918B")
+        }
+    }
+
+    private val oneRoomSigningTransport: MovieBoxTransport by lazy {
+        val base = okHttpTransport
+        val secret = BuildConfig.GATEWAY_SECRET.trim().ifEmpty { "76iRl07s0xSN9jqmEWAt79EBJZulIQIsV64FZr2O" }
+        object : MovieBoxTransport {
+            override suspend fun execute(request: MovieBoxRequest): MovieBoxHttpResponse {
+                val ts = System.currentTimeMillis() / 1_000L
+                val enriched = request.copy(
+                    headers = request.headers + mapOf(
+                        "Tr-Signature" to OneRoomAuth.generateTrSignature(request.method, request.url, request.body ?: "", secret, ts),
+                        "X-Client-Build" to OneRoomAuth.generateXClientBuild(ts),
+                    ),
+                )
+                return base.execute(enriched)
+            }
+        }
+    }
+
+    private val oneRoomBootstrapStore: GuestSessionStore by lazy {
+        val backing = secureAuthStore
+        object : GuestSessionStore {
+            override fun load(): GuestSession? = backing.load() ?: OneRoomAuth.bootstrapGuestSession()
+            override fun save(session: GuestSession) = backing.save(session)
+            override fun clear() = backing.clear()
+        }
+    }
+
+    /** Single typed projection of values Gradle obtains from environment/local.properties. */
+    private val authorizedProviderSettings by lazy {
+        AuthorizedProviderSettings.fromMap(
+            mapOf(
+                GatewayConfig.ENV_SECRET to BuildConfig.GATEWAY_SECRET,
+                GatewayConfig.ENV_APP_ID to BuildConfig.GATEWAY_APP_ID,
+                GatewayConfig.ENV_BASE_URL to BuildConfig.GATEWAY_BASE_URL,
+                GatewayConfig.ENV_REGION to BuildConfig.GATEWAY_REGION,
+                GatewayConfig.ENV_KEY_ID to BuildConfig.GATEWAY_KEY_ID,
+                GatewayConfig.ENV_SIGNING_ENABLED to BuildConfig.GATEWAY_SIGNING_ENABLED.toString(),
+                AuthorizedProviderSettings.ENV_GUEST_LOGIN_PATH to BuildConfig.GUEST_AUTH_LOGIN_PATH,
+                AuthorizedProviderSettings.ENV_GUEST_REFRESH_PATH to BuildConfig.GUEST_AUTH_REFRESH_PATH,
+                AuthorizedProviderSettings.ENV_GUEST_LOGOUT_PATH to BuildConfig.GUEST_AUTH_LOGOUT_PATH,
+                AuthorizedProviderSettings.ENV_DISCOVERY_URLS to BuildConfig.GSLB_DISCOVERY_URLS,
+                AuthorizedProviderSettings.ENV_FALLBACK_DOMAINS to BuildConfig.GSLB_FALLBACK_DOMAINS,
+                AuthorizedProviderSettings.ENV_DISCOVERY_LANGUAGE to BuildConfig.GSLB_LANGUAGE,
+                AuthorizedProviderSettings.ENV_MEDIA_HOME_PATH to BuildConfig.MEDIA_API_HOME_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_MOVIE_CATEGORIES_PATH to BuildConfig.MEDIA_API_MOVIE_CATEGORIES_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_SERIES_CATEGORIES_PATH to BuildConfig.MEDIA_API_SERIES_CATEGORIES_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_CATEGORY_ITEMS_PATH to BuildConfig.MEDIA_API_CATEGORY_ITEMS_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_SEARCH_PATH to BuildConfig.MEDIA_API_SEARCH_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_MOVIE_DETAIL_PATH to BuildConfig.MEDIA_API_MOVIE_DETAIL_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_SERIES_DETAIL_PATH to BuildConfig.MEDIA_API_SERIES_DETAIL_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_SEASONS_PATH to BuildConfig.MEDIA_API_SEASONS_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_EPISODES_PATH to BuildConfig.MEDIA_API_EPISODES_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_PLAYBACK_PATH to BuildConfig.MEDIA_API_PLAYBACK_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_SUBTITLES_PATH to BuildConfig.MEDIA_API_SUBTITLES_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_WATCH_HISTORY_PATH to BuildConfig.MEDIA_API_WATCH_HISTORY_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_WATCH_PROGRESS_PATH to BuildConfig.MEDIA_API_WATCH_PROGRESS_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_WATCHLIST_PATH to BuildConfig.MEDIA_API_WATCHLIST_PATH,
+                AuthorizedProviderSettings.ENV_MEDIA_CONTINUE_WATCHING_PATH to BuildConfig.MEDIA_API_CONTINUE_WATCHING_PATH,
+            ),
+        )
     }
 
     val gatewaySigner: GatewayAuthSigner? by lazy {
-        gatewayConfig?.let { GatewayAuthSigner(it) }
+        authorizedProviderSettings.gateway?.let { GatewayAuthSigner(it) }
     }
 
     val serverDiscovery: ServerDiscoveryManager? by lazy {
-        val discoveryUrls = BuildConfig.GSLB_DISCOVERY_URLS.split(',').map(String::trim).filter(String::isNotEmpty)
-        val fallbackDomains = BuildConfig.GSLB_FALLBACK_DOMAINS.split(',').map(String::trim).filter(String::isNotEmpty)
-        if (discoveryUrls.isEmpty() && fallbackDomains.isEmpty()) return@lazy null
+        val discoveryConfig = authorizedProviderSettings.discovery ?: return@lazy null
         ServerDiscoveryManager(
-            config = ServerDiscoveryConfig(
-                discoveryUrls = discoveryUrls,
-                fallbackDomains = fallbackDomains,
-                region = BuildConfig.GATEWAY_REGION.trim(),
-                language = BuildConfig.GSLB_LANGUAGE.trim().ifEmpty { "en" },
-            ),
+            config = discoveryConfig,
             transport = okHttpTransport,
             authorization = gatewaySigner ?: com.sanayu.music.cinema.MovieBoxAuthProvider.Missing,
             identityProvider = clientIdentityProvider,
@@ -176,49 +232,26 @@ class CinemaRepository @Inject constructor(@ApplicationContext private val conte
     }
 
     val guestAuthManager: GuestAuthManager? by lazy {
-        val baseUrl = BuildConfig.GATEWAY_BASE_URL.trim()
-        val loginPath = BuildConfig.GUEST_AUTH_LOGIN_PATH.trim()
-        if (baseUrl.isEmpty() || loginPath.isEmpty()) return@lazy null
-        runCatching {
-            GuestAuthManager(
-                config = GuestAuthConfig(
-                    baseUrl = baseUrl,
-                    guestLoginPath = loginPath,
-                    refreshPath = BuildConfig.GUEST_AUTH_REFRESH_PATH.trim(),
-                    logoutPath = BuildConfig.GUEST_AUTH_LOGOUT_PATH.trim(),
-                ),
-                transport = okHttpTransport,
-                store = secureAuthStore,
-                identityProvider = clientIdentityProvider,
-                gatewaySigner = gatewaySigner,
-            )
-        }.onFailure {
-            Timber.tag("Cinema").w("Ignoring invalid guest auth configuration: %s", it.message)
-        }.getOrNull()
+        val guestConfig = authorizedProviderSettings.guestAuth ?: return@lazy null
+        GuestAuthManager(
+            config = guestConfig,
+            transport = oneRoomSigningTransport,
+            store = oneRoomBootstrapStore,
+            identityProvider = oneRoomIdentityProvider,
+            gatewaySigner = gatewaySigner,
+        )
+    }
+
+    /** All authorized media requests share the same session, signing and identity policy. */
+    val gatewayClient: GatewayClient? by lazy {
+        guestAuthManager?.let(::GatewayClient)
     }
 
     val authorizedMediaApiClient: AuthorizedMediaApiClient? by lazy {
-        val auth = guestAuthManager ?: return@lazy null
-        val endpoints = AuthorizedMediaEndpoints(
-            homeFeedPath = BuildConfig.MEDIA_API_HOME_PATH.trim(),
-            movieCategoriesPath = BuildConfig.MEDIA_API_MOVIE_CATEGORIES_PATH.trim(),
-            seriesCategoriesPath = BuildConfig.MEDIA_API_SERIES_CATEGORIES_PATH.trim(),
-            categoryItemsPath = BuildConfig.MEDIA_API_CATEGORY_ITEMS_PATH.trim(),
-            searchPath = BuildConfig.MEDIA_API_SEARCH_PATH.trim(),
-            movieDetailPath = BuildConfig.MEDIA_API_MOVIE_DETAIL_PATH.trim(),
-            seriesDetailPath = BuildConfig.MEDIA_API_SERIES_DETAIL_PATH.trim(),
-            seasonsPath = BuildConfig.MEDIA_API_SEASONS_PATH.trim(),
-            episodesPath = BuildConfig.MEDIA_API_EPISODES_PATH.trim(),
-            playbackPath = BuildConfig.MEDIA_API_PLAYBACK_PATH.trim(),
-            subtitlesPath = BuildConfig.MEDIA_API_SUBTITLES_PATH.trim(),
-            watchHistoryPath = BuildConfig.MEDIA_API_WATCH_HISTORY_PATH.trim(),
-            watchProgressPath = BuildConfig.MEDIA_API_WATCH_PROGRESS_PATH.trim(),
-            watchlistPath = BuildConfig.MEDIA_API_WATCHLIST_PATH.trim(),
-            continueWatchingPath = BuildConfig.MEDIA_API_CONTINUE_WATCHING_PATH.trim(),
-        )
+        val gateway = gatewayClient ?: return@lazy null
         AuthorizedMediaApiClient(
-            endpoints = endpoints,
-            authManager = auth,
+            endpoints = authorizedProviderSettings.mediaEndpoints,
+            gatewayClient = gateway,
             serverDiscovery = serverDiscovery,
             fallbackBaseUrl = BuildConfig.GATEWAY_BASE_URL.trim(),
         )

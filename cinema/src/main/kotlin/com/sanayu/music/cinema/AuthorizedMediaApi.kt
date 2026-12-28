@@ -192,12 +192,29 @@ data class ContinueWatchingEntryDto(
  */
 class AuthorizedMediaApiClient(
     private val endpoints: AuthorizedMediaEndpoints,
-    private val authManager: GuestAuthManager,
+    private val gatewayClient: GatewayClient,
     private val serverDiscovery: ServerDiscoveryManager? = null,
     private val fallbackBaseUrl: String = "",
     private val cacheTtlMs: Long = 5 * 60_000L,
     private val clockEpochMs: () -> Long = System::currentTimeMillis,
 ) {
+    /** Compatibility constructor for callers that still own a [GuestAuthManager] directly. */
+    constructor(
+        endpoints: AuthorizedMediaEndpoints,
+        authManager: GuestAuthManager,
+        serverDiscovery: ServerDiscoveryManager? = null,
+        fallbackBaseUrl: String = "",
+        cacheTtlMs: Long = 5 * 60_000L,
+        clockEpochMs: () -> Long = System::currentTimeMillis,
+    ) : this(
+        endpoints = endpoints,
+        gatewayClient = GatewayClient(authManager),
+        serverDiscovery = serverDiscovery,
+        fallbackBaseUrl = fallbackBaseUrl,
+        cacheTtlMs = cacheTtlMs,
+        clockEpochMs = clockEpochMs,
+    )
+
     private data class CacheEntry(val value: Any, val expiresAtEpochMs: Long)
 
     private val readCache = ConcurrentHashMap<String, CacheEntry>()
@@ -454,7 +471,7 @@ class AuthorizedMediaApiClient(
             put("Accept", "application/json")
             if (body != null) put("Content-Type", "application/json")
         }
-        return when (val res = authManager.executeAuthenticated(MovieBoxRequest(method, url, headers, body), requireAuth)) {
+        return when (val res = gatewayClient.execute(MovieBoxRequest(method, url, headers, body), requireAuth)) {
             is MovieBoxResult.Success -> {
                 serverDiscovery?.recordSuccess(baseUrl)
                 parse(res.value.body)
