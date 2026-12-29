@@ -116,6 +116,7 @@ file. All *Verified* against the upstream repositories on 1 October 2026 and aga
 | Kalam Bold and Rozha One (`res/font/`) | OFL-1.1 | Unmodified. "Copyright (c) 2014, Indian Type Foundry". Licences shipped |
 | FFmpegKit audio 6.0-2 | LGPL-3.0 | Unmodified AAR; its libraries are separate `.so` files. `licenses/notices/ffmpeg-kit-audio.md` lists the licences of the libraries built into it, copied from FFmpegKit's licence page |
 | Cronet (Play services) | BSD-3-Clause and Chromium notices | Notice shipped in `licenses/notices/` |
+| WebRTC 150.7871.10 (`io.github.webrtc-sdk:android`) | BSD-3-Clause, packaging MIT | Unmodified AAR. The AAR has no licence files, so `licenses/notices/webrtc-150.7871.10-LICENSES.md` carries the project's own list: WebRTC and everything built into it (Opus, libvpx, BoringSSL, libsrtp and others) |
 | Mozilla Rhino | MPL-2.0 | Unmodified binary. Text shipped |
 | spotbugs-annotations | LGPL-2.1 | Annotations only. Text shipped |
 | Bouncy Castle | Bouncy Castle licence (MIT-style) | Notice carried from the artifact |

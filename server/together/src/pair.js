@@ -1,5 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { push } from "./push.js";
+import { cleanMedia } from "./watch.js";
+
+/** The same rule as in a room (index.js). */
+const AVATAR_RE = /^1(\.\d{1,2}){8,20}$/;
 
 /**
  * Two phones linked for good, so one can be told what the other is playing even with the app closed.
@@ -109,7 +113,7 @@ export async function pairPhoto(request, env, path) {
 /** Answers [status, body] for /v1/pairs requests, or null when the path isn't one. */
 export async function pairRoute(request, env, path) {
   const key = `${request.method} ${path}`;
-  const known = ["POST /v1/pairs", "POST /v1/pairs/join", "GET /v1/pairs/me", "DELETE /v1/pairs/me", "PUT /v1/pairs/token", "POST /v1/pairs/playing", "POST /v1/pairs/room", "POST /v1/pairs/heard"];
+  const known = ["POST /v1/pairs", "POST /v1/pairs/join", "GET /v1/pairs/me", "DELETE /v1/pairs/me", "PUT /v1/pairs/token", "POST /v1/pairs/playing", "POST /v1/pairs/room", "POST /v1/pairs/heard", "POST /v1/pairs/got"];
   if (!known.includes(key)) return null;
   let body = {};
   if (request.method === "POST" || request.method === "PUT") {
@@ -147,6 +151,7 @@ export async function pairRoute(request, env, path) {
   if (key === "PUT /v1/pairs/token") return pair.setToken(secret, text(body.token, 4096), id);
   if (key === "POST /v1/pairs/room") return pair.room(secret);
   if (key === "POST /v1/pairs/heard") return pair.heard(secret, cleanSong(body));
+  if (key === "POST /v1/pairs/got") return pair.arrived(secret, Number(body.id) || 0);
   return pair.playing(secret, cleanSong(body));
 }
 
@@ -201,7 +206,7 @@ export class CouplePair extends DurableObject {
       kind: quoted.kind,
       text: (quoted.text || (quoted.song ? JSON.parse(quoted.song).title : "")).slice(0, 140),
     };
-    return { reply, id: row.id, key: row.key, mine: row.side === member.hash, kind: row.kind, text: row.text, song: row.song ? JSON.parse(row.song) : null, photo: row.photo ?? null, voice: row.voice ?? null, length: row.length ?? null, reactions: Object.entries(JSON.parse(row.reactions ?? "{}")).map(([side, emoji]) => ({ emoji, mine: side === member.hash })), at: row.at };
+    return { reply, id: row.id, key: row.key, mine: row.side === member.hash, kind: row.kind, text: row.text, song: row.song && row.kind !== "film" ? JSON.parse(row.song) : null, ...(row.kind === "film" && { film: JSON.parse(row.song) }), photo: row.photo ?? null, voice: row.voice ?? null, length: row.length ?? null, reactions: Object.entries(JSON.parse(row.reactions ?? "{}")).map(([side, emoji]) => ({ emoji, mine: side === member.hash })), at: row.at };
   }
 
   async savePhoto(secret, bytes) {
@@ -289,8 +294,11 @@ export class CouplePair extends DurableObject {
       t: "hello",
       you: s.me.name,
       partner: s.partner?.name ?? null,
+      avatar: s.partner?.avatar ?? null,
+      features: ["avatar", "scan", "got", "film"],
       online: this.socketsOf(s.partner).length > 0,
       seen: s.partner?.seen ?? 0,
+      got: Math.max(s.partner?.got ?? 0, s.partner?.seen ?? 0),
       playing: s.partner?.song ?? null,
       messages: this.page(s.me),
       dates: (await this.ctx.storage.get("dates")) ?? {},
@@ -323,6 +331,15 @@ export class CouplePair extends DurableObject {
       await this.ctx.storage.put("members", members);
       return this.tell(partner, { t: "name", name });
     }
+    if (msg?.t === "avatar") {
+      if (msg.avatar !== null && !AVATAR_RE.test(msg.avatar)) return;
+      if ((me.avatar ?? null) === msg.avatar) return;
+      if (msg.avatar) me.avatar = msg.avatar;
+      else delete me.avatar;
+      await this.ctx.storage.put("members", members);
+      return this.tell(partner, { t: "avatar", avatar: msg.avatar });
+    }
+    if (msg?.t === "got") return this.got(members, me, partner, Number(msg.id) || 0);
     if (msg?.t === "seen") {
       const id = Number(msg.id) || 0;
       if (id <= (me.seen ?? 0)) return;
@@ -358,6 +375,25 @@ export class CouplePair extends DurableObject {
     if (msg?.t === "react") return this.react(me, partner, msg);
     if (msg?.t === "delete") return this.takeBack(me, partner, Number(msg.id) || 0);
     if (msg?.t === "send") return this.say(ws, me, partner, msg);
+  }
+
+  /** A phone says a message reached it, over its connection or after a push; its writer sees a second tick. */
+  async got(members, me, partner, id) {
+    this.table();
+    // No phone has what wasn't written yet.
+    const newest = this.ctx.storage.sql.exec("SELECT MAX(id) AS id FROM messages").one().id ?? 0;
+    const upTo = Math.min(Math.floor(id), newest);
+    if (!(upTo > (me.got ?? 0))) return;
+    me.got = upTo;
+    await this.ctx.storage.put("members", members);
+    this.tell(partner, { t: "got", id: upTo });
+  }
+
+  async arrived(secret, id) {
+    const s = await this.sides(secret);
+    if (!s) return [401, { error: "unauthorized" }];
+    await this.got(s.members, s.me, s.partner, id);
+    return [200, { got: s.me.got ?? 0 }];
   }
 
   /** One reaction each; none takes it back. */
@@ -396,13 +432,17 @@ export class CouplePair extends DurableObject {
 
   async say(ws, me, partner, msg) {
     const key = text(msg.key, 40);
-    const song = cleanSong(msg.song);
+    // An invitation to watch it together; kept where a song would be.
+    const film = msg.kind === "film" ? cleanMedia({ ...msg.film, kind: ["file", "youtube", "wikimedia", "blender"].includes(msg.film?.kind) ? msg.film.kind : "archive" }) : null;
+    const song = film ? null : cleanSong(msg.song);
+    // Found by listening with the scanner, not picked from a list.
+    if (song && msg.song.scan === true) song.scan = true;
     const photo = Number.isSafeInteger(msg.photo) ? msg.photo : null;
     const voice = !photo && Number.isSafeInteger(msg.voice) ? msg.voice : null;
     const length = voice ? Math.min(VOICE_MAX_MS, Math.max(0, Number(msg.length) || 0)) : null;
-    const kind = photo ? (msg.kind === "sticker" ? "sticker" : "photo") : voice ? "voice" : song ? "song" : KINDS.includes(msg.kind) && !["photo", "voice", "song"].includes(msg.kind) ? msg.kind : "text";
+    const kind = film ? "film" : photo ? (msg.kind === "sticker" ? "sticker" : "photo") : voice ? "voice" : song ? "song" : KINDS.includes(msg.kind) && !["photo", "voice", "song"].includes(msg.kind) ? msg.kind : "text";
     // Line breaks are part of a message; other control characters aren't.
-    const body = typeof msg.text === "string" ? msg.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim().slice(0, 1000) : "";
+    const body = typeof msg.text === "string" ? msg.text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim().slice(0, 1000) || (film ? `🎬 ${film.title}` : "") : film ? `🎬 ${film.title}` : "";
     if (!key || ((kind === "text" || kind === "sticker") && !body && !photo)) return;
     const now = Date.now();
     const recent = (this.sent.get(me.hash) ?? []).filter((at) => now - at < 10_000);
@@ -418,7 +458,7 @@ export class CouplePair extends DurableObject {
     if (known) return known.side === me.hash ? ws.send(JSON.stringify({ t: "message", message: this.messageFor(known, me) })) : undefined;
     const reply = Number.isSafeInteger(msg.reply) && sql.exec("SELECT 1 FROM messages WHERE id = ?", msg.reply).toArray().length ? msg.reply : null;
     const row = sql
-      .exec("INSERT INTO messages (side, key, kind, text, song, at, reply, photo, voice, length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *", me.hash, key, kind, body, song ? JSON.stringify(song) : null, now, reply, photo, voice, length)
+      .exec("INSERT INTO messages (side, key, kind, text, song, at, reply, photo, voice, length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *", me.hash, key, kind, body, film || song ? JSON.stringify(film ?? song) : null, now, reply, photo, voice, length)
       .one();
     sql.exec("DELETE FROM messages WHERE id <= ?", row.id - KEEP_MESSAGES);
     this.tell(me, { t: "message", message: this.messageFor(row, me) });
@@ -436,7 +476,7 @@ export class CouplePair extends DurableObject {
     }
     if (this.socketsOf(partner).length > 0) return this.tell(partner, { t: "message", message: this.messageFor(row, partner) });
     if (partner.token) {
-      const data = { type: "partner_message", name: me.name, kind, text: (body || song?.title || "").slice(0, 300), at: String(now) };
+      const data = { type: "partner_message", id: String(row.id), name: me.name, kind, text: (body || song?.title || "").slice(0, 300), at: String(now) };
       const quiet = open?.kind === "space" && open.by === partner.hash && now - open.at < SPACE_MS;
       await this.deliverTo(partner, { ...data, quiet: quiet ? "1" : "0" }, !quiet, "message");
     }
@@ -518,7 +558,9 @@ export class CouplePair extends DurableObject {
 
   async unlink(secret) {
     if (!(await this.sides(secret))) return [401, { error: "unauthorized" }];
+    const id = await this.ctx.storage.get("id");
     await this.ctx.storage.deleteAll();
+    if (id) await this.env.CALLS.get(this.env.CALLS.idFromName(id)).forget();
     for (const ws of this.ctx.getWebSockets()) ws.close(4410, "unlinked");
     return [200, { unlinked: true }];
   }
@@ -581,6 +623,26 @@ export class CouplePair extends DurableObject {
       }
       return [503, { error: "busy" }];
     });
+  }
+
+  // For the pair's calls (call.js)
+
+  /** Which of the two [secret] belongs to, or null. */
+  async callSide(secret, id) {
+    const s = await this.sides(secret);
+    if (!s) return null;
+    await this.knowId(id);
+    return s.me.hash;
+  }
+
+  async callMembers() {
+    return ((await this.ctx.storage.get("members")) ?? []).map(({ hash, name }) => ({ hash, name }));
+  }
+
+  /** Wakes the phone of [side] for a call; answers what push() does, or "off" without an address for it. */
+  async ring(side, data) {
+    const member = ((await this.ctx.storage.get("members")) ?? []).find((m) => m.hash === side);
+    return member?.token ? this.deliverTo(member, data, true, "call") : "off";
   }
 
   async deliverTo(member, data, urgent, topic) {

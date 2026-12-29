@@ -3,6 +3,8 @@ package com.sanayu.music.partner
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.sanayu.music.call.PastCall
+import com.sanayu.music.sim.SimNumbers
 import com.sanayu.music.together.TogetherServer
 import com.sanayu.music.together.TogetherSession
 import com.sanayu.music.utils.dataStore
@@ -25,7 +27,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Serializable
-data class PartnerSong(val id: String, val title: String, val artist: String = "", val thumbnail: String = "")
+data class PartnerSong(
+    val id: String,
+    val title: String,
+    val artist: String = "",
+    val thumbnail: String = "",
+    /** Found by listening with the scanner. */
+    val scan: Boolean = false,
+)
 
 /** Another phone this one is linked to, as last heard from the server. One phone may have several. */
 data class Partner(
@@ -47,6 +56,8 @@ data class Partner(
     val meet: LocalDate? = null,
     /** What the two call their room; null while it goes by their names. */
     val room: String? = null,
+    /** Their drawn face, if they made one. */
+    val avatar: String? = null,
     val unread: Int = 0,
     val last: String = "",
     val lastMine: Boolean = false,
@@ -69,6 +80,7 @@ private fun PartnerLink.asPartner() = Partner(
     since = since.asDay(),
     meet = meet.asDay(),
     room = room,
+    avatar = avatar,
     unread = unread,
     last = last,
     lastMine = lastMine,
@@ -88,7 +100,7 @@ enum class PartnerResult { Ok, BadCode, AlreadyPaired, Unreachable }
 
 /** Links two phones and tells one what the other plays. Everything it knows is kept in DataStore. */
 @Singleton
-class PartnerRepository @Inject constructor(@ApplicationContext private val context: Context) {
+class PartnerRepository @Inject constructor(@ApplicationContext private val context: Context, private val simNumbers: dagger.Lazy<SimNumbers>) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val api = PartnerApi { TogetherServer.base(context) }
 
@@ -156,6 +168,8 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
     /** Shown here at once; [PartnerChat.setLook] tells the other phone. */
     suspend fun keepLook(id: String, theme: String?, weather: String?) = change(id) { it.copy(theme = theme, weather = weather) }
 
+    suspend fun keepAvatar(id: String, avatar: String?) = change(id) { it.copy(avatar = avatar) }
+
     /** The newest message, for the list of rooms. [unread] adds one to those not looked at yet. */
     suspend fun keepLast(id: String, text: String, mine: Boolean, at: Long, unread: Boolean) = change(id) {
         when {
@@ -213,6 +227,9 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
 
     suspend fun album(id: String): List<AlbumPhoto>? = credential(id)?.let { credential -> orNull("album") { api.album(credential) } }
 
+    /** The calls there have been, newest first; null when they can't be fetched. */
+    suspend fun calls(id: String): List<PastCall>? = credential(id)?.let { credential -> orNull("calls") { api.calls(credential) } }
+
     /** Where a picture is and what opens it. */
     suspend fun photoSource(id: String): PhotoSource? {
         val base = TogetherServer.base(context) ?: return null
@@ -221,6 +238,11 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
 
     suspend fun heard(id: String, song: PartnerSong) {
         credential(id)?.let { credential -> quietly("heard") { api.heard(credential, song) } }
+    }
+
+    /** Tells the one who wrote it that message [message] is on this phone. */
+    suspend fun got(id: String, message: Long) {
+        credential(id)?.let { credential -> quietly("got") { api.got(credential, message) } }
     }
 
     private suspend fun <T> orNull(what: String, block: suspend () -> T): T? = try {
@@ -258,6 +280,8 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
 
     private suspend fun forget(id: String) {
         context.dataStore.edit { prefs -> PartnerLinks.write(prefs, PartnerLinks.read(prefs).filterNot { it.id == id }) }
+        // Their phone number was only there for this pair.
+        simNumbers.get().remove(id)
     }
 
     private suspend fun change(id: String, how: (PartnerLink) -> PartnerLink) {

@@ -3,6 +3,9 @@ import { SignJWT, importPKCS8 } from "jose";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const FCM_URL = "https://fcm.googleapis.com";
 
+/** A message waits a day for a phone that is off. A call nobody can answer any more is not delivered at all. */
+const TTL = { message: "86400s", call: "45s" };
+
 let cached = null;
 
 /** An access token for Firebase Cloud Messaging, reused until shortly before it expires. */
@@ -41,7 +44,7 @@ export async function push(env, token, data, { urgent, topic }) {
       headers: { Authorization: `Bearer ${await accessToken(account, env)}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         // Data only: the app writes the notification itself, in the phone's language.
-        message: { token, data, android: { priority: urgent ? "HIGH" : "NORMAL", ttl: topic === "message" ? "86400s" : "600s", ...(topic === "message" ? {} : { collapse_key: topic }) } },
+        message: { token, data, android: { priority: urgent ? "HIGH" : "NORMAL", ttl: TTL[topic] ?? "600s", ...(topic === "message" ? {} : { collapse_key: topic }) } },
       }),
     });
     if (res.ok) return "sent";

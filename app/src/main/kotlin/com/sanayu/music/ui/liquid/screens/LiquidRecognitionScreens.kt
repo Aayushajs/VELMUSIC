@@ -42,8 +42,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
@@ -85,6 +89,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.music.innertube.YouTube
@@ -96,11 +101,14 @@ import com.sanayu.music.LocalDatabase
 import com.sanayu.music.LocalPlayerConnection
 import com.sanayu.music.R
 import com.sanayu.music.db.entities.RecognitionHistory
+import com.sanayu.music.models.MediaMetadata
 import com.sanayu.music.models.toMediaMetadata
 import com.sanayu.music.playback.queues.YouTubeQueue
 import com.sanayu.music.recognition.MusicRecognitionService
 import com.sanayu.music.ui.component.backdrop.backdrops.layerBackdrop
 import com.sanayu.music.ui.component.backdrop.backdrops.rememberLayerBackdrop
+import com.sanayu.music.ui.component.LocalMenuState
+import com.sanayu.music.ui.liquid.ActivityIndicator
 import com.sanayu.music.ui.liquid.Artwork
 import com.sanayu.music.ui.liquid.ArtworkTones
 import com.sanayu.music.ui.liquid.ButtonTone
@@ -124,8 +132,12 @@ import com.sanayu.music.ui.liquid.SongRow
 import com.sanayu.music.ui.liquid.liquidGlass
 import com.sanayu.music.ui.liquid.rememberArtworkTones
 import com.sanayu.music.ui.liquid.rememberGlassPress
+import com.sanayu.music.ui.liquid.share.InAppShareSheet
+import com.sanayu.music.ui.liquid.share.InAppShareViewModel
+import com.sanayu.music.ui.menu.AddToPlaylistDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
@@ -142,28 +154,45 @@ import kotlin.random.Random
 private val OnColor = Color.White
 private val OnColorSecondary = Color.White.copy(alpha = 0.74f)
 
-private class RecognizedPlayback(val videoId: String, val queue: YouTubeQueue)
+private class RecognizedPlayback(val song: MediaMetadata, val queue: YouTubeQueue) {
+    val videoId get() = song.id
+}
 
-private suspend fun findRecognizedSong(title: String, artist: String, youtubeVideoId: String?, isrc: String?): RecognizedPlayback? =
+private suspend fun findRecognizedSong(title: String, artist: String, youtubeVideoId: String?, isrc: String?, cover: String?): RecognizedPlayback? =
     withContext(Dispatchers.IO) {
         val songs = YouTube.search("$title $artist", YouTube.SearchFilter.FILTER_SONG)
             .getOrNull()?.items.orEmpty().filterIsInstance<SongItem>()
         val wanted = normalizeTitle(title)
         val match = songs.firstOrNull { normalizeTitle(it.title) == wanted }
             ?: songs.firstOrNull { normalizeTitle(it.title).let { t -> t.contains(wanted) || wanted.contains(t) } }
-        fun of(song: SongItem) = RecognizedPlayback(
-            song.id,
-            YouTubeQueue(song.endpoint ?: WatchEndpoint(videoId = song.id), song.toMediaMetadata().let { metadata ->
-                if (song.id == youtubeVideoId) metadata.copy(isrc = isrc) else metadata
-            }),
-        )
+        fun of(song: SongItem): RecognizedPlayback {
+            val metadata = song.toMediaMetadata().let { if (song.id == youtubeVideoId) it.copy(isrc = isrc) else it }
+            return RecognizedPlayback(metadata, YouTubeQueue(song.endpoint ?: WatchEndpoint(videoId = song.id), metadata))
+        }
         when {
             match != null -> of(match)
-            !youtubeVideoId.isNullOrBlank() -> RecognizedPlayback(youtubeVideoId, YouTubeQueue(WatchEndpoint(videoId = youtubeVideoId)))
+            !youtubeVideoId.isNullOrBlank() -> RecognizedPlayback(
+                // The length isn't known; -1 is how the app says so.
+                MediaMetadata(id = youtubeVideoId, title = title, artists = listOf(MediaMetadata.Artist(null, artist)), duration = -1, thumbnailUrl = cover, isrc = isrc),
+                YouTubeQueue(WatchEndpoint(videoId = youtubeVideoId)),
+            )
             songs.isNotEmpty() -> of(songs.first())
             else -> null
         }
     }
+
+/** Looks the song up, then asks whom to send it to. One that can't be played here goes as its name. */
+@Composable
+private fun ShareRecognized(share: InAppShareViewModel, navController: NavController, title: String, artist: String, onDismiss: () -> Unit, find: suspend () -> MediaMetadata?) {
+    var song by remember { mutableStateOf<MediaMetadata?>(null) }
+    var looked by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        song = find()
+        looked = true
+    }
+    if (looked) InAppShareSheet(share, navController, picture = null, words = "🎵 $title – $artist", song = song, scanned = true, onDismiss = onDismiss)
+    else Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) { ActivityIndicator() }
+}
 
 private fun normalizeTitle(title: String): String =
     title.lowercase().replace(Regex("[(\\[].*?[)\\]]"), "").trim()
@@ -233,23 +262,42 @@ fun LiquidRecognitionScreen(navController: NavController) {
     val nowPlaying = playerConnection?.mediaMetadata?.collectAsState()?.value
     val playerPlaying = playerConnection?.isPlaying?.collectAsState()?.value == true
     val isCurrent = playingId != null && nowPlaying?.id == playingId
-    val playResult: (RecognitionResult) -> Unit = { found ->
-        if (isCurrent) {
-            playerConnection?.togglePlayPause()
-        } else if (!finding) {
-            finding = true
-            notFound = false
-            scope.launch {
-                val playback = findRecognizedSong(found.title, found.artist, found.youtubeVideoId, found.isrc)
-                finding = false
-                if (playback == null || playerConnection == null) {
-                    notFound = true
-                } else {
-                    playerConnection.playQueue(playback.queue)
-                    playingId = playback.videoId
-                }
-            }
+    // Looked up once, by whichever button needs it first.
+    var match by remember(result?.trackId) { mutableStateOf<RecognizedPlayback?>(null) }
+    suspend fun matching(found: RecognitionResult): RecognizedPlayback? =
+        match ?: findRecognizedSong(found.title, found.artist, found.youtubeVideoId, found.isrc, found.coverArtUrl).also { match = it }
+    fun withMatch(found: RecognitionResult, then: (RecognizedPlayback) -> Unit) {
+        if (finding) return
+        finding = true
+        notFound = false
+        scope.launch {
+            val playback = matching(found)
+            finding = false
+            if (playback == null) notFound = true else then(playback)
         }
+    }
+    val playResult: (RecognitionResult) -> Unit = { found ->
+        if (isCurrent) playerConnection?.togglePlayPause()
+        else withMatch(found) { playback ->
+            playerConnection?.playQueue(playback.queue)
+            playingId = playback.videoId
+        }
+    }
+    val share = hiltViewModel<InAppShareViewModel>()
+    val sheet = LocalMenuState.current
+    val stored by remember(match) { match?.let { database.song(it.videoId) } ?: flowOf(null) }.collectAsState(null)
+    var choosePlaylist by remember { mutableStateOf(false) }
+    val chosen = match?.song
+    if (choosePlaylist && chosen != null) {
+        AddToPlaylistDialog(
+            isVisible = true,
+            onGetSong = { playlist ->
+                database.query { insert(chosen) }
+                scope.launch(Dispatchers.IO) { playlist.playlist.browseId?.let { YouTube.addToPlaylist(it, chosen.id) } }
+                listOf(chosen.id)
+            },
+            onDismiss = { choosePlaylist = false },
+        )
     }
 
     Box(
@@ -308,6 +356,18 @@ fun LiquidRecognitionScreen(navController: NavController) {
                         },
                         notFound = notFound,
                         onPlay = { playResult(shown.result) },
+                        liked = stored?.song?.liked == true,
+                        onLike = {
+                            withMatch(shown.result) { playback ->
+                                val known = stored
+                                database.query { if (known == null) insert(playback.song) { it.toggleLike() } else update(known.song.toggleLike()) }
+                            }
+                        },
+                        onPlaylist = { withMatch(shown.result) { choosePlaylist = true } },
+                        onShare = {
+                            val found = shown.result
+                            sheet.show { ShareRecognized(share, navController, found.title, found.artist, sheet::dismiss) { matching(found)?.song } }
+                        },
                         onAgain = start,
                     )
                 } else {
@@ -481,6 +541,10 @@ private fun ResultContent(
     playState: PlayState,
     notFound: Boolean,
     onPlay: () -> Unit,
+    liked: Boolean,
+    onLike: () -> Unit,
+    onPlaylist: () -> Unit,
+    onShare: () -> Unit,
     onAgain: () -> Unit,
 ) {
     val art = (result.coverArtHqUrl ?: result.coverArtUrl)?.replace("400x400", "1000x1000")
@@ -560,6 +624,43 @@ private fun ResultContent(
             )
         }
         Spacer(Modifier.height(12.dp))
+        Reveal(290) {
+            LiquidButton(
+                text = stringResource(R.string.scan_share),
+                icon = Icons.AutoMirrored.Rounded.Send,
+                tone = ButtonTone.Glass,
+                contentColor = OnColor,
+                height = 52.dp,
+                onClick = onShare,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Reveal(305) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LiquidButton(
+                    text = stringResource(if (liked) R.string.liked else R.string.like),
+                    icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    tone = ButtonTone.Glass,
+                    contentColor = OnColor,
+                    height = 52.dp,
+                    enabled = playState != PlayState.Finding,
+                    onClick = onLike,
+                    modifier = Modifier.weight(1f),
+                )
+                LiquidButton(
+                    text = stringResource(R.string.scan_playlist),
+                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    tone = ButtonTone.Glass,
+                    contentColor = OnColor,
+                    height = 52.dp,
+                    enabled = playState != PlayState.Finding,
+                    onClick = onPlaylist,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
         Reveal(320) {
             LiquidButton(
                 text = stringResource(R.string.re_listen),
@@ -637,12 +738,20 @@ fun LiquidRecognitionHistoryScreen(navController: NavController) {
 
     fun play(item: RecognitionHistory) {
         scope.launch {
-            val playback = findRecognizedSong(item.title, item.artist, item.youtubeVideoId, item.isrc)
+            val playback = findRecognizedSong(item.title, item.artist, item.youtubeVideoId, item.isrc, item.coverArtUrl)
             if (playback == null) {
                 android.widget.Toast.makeText(context, R.string.recognition_song_not_found, android.widget.Toast.LENGTH_SHORT).show()
             } else {
                 playerConnection?.playQueue(playback.queue)
             }
+        }
+    }
+
+    val inApp = hiltViewModel<InAppShareViewModel>()
+    val sheet = LocalMenuState.current
+    fun share(item: RecognitionHistory) = sheet.show {
+        ShareRecognized(inApp, navController, item.title, item.artist, sheet::dismiss) {
+            findRecognizedSong(item.title, item.artist, item.youtubeVideoId, item.isrc, item.coverArtUrl)?.song
         }
     }
 
@@ -708,6 +817,7 @@ fun LiquidRecognitionHistoryScreen(navController: NavController) {
                                 onDismiss = { rowMenu = null },
                                 entries = buildList {
                                     add(MenuAction(stringResource(R.string.liquid_play), icon = Icons.Rounded.PlayArrow) { play(item) })
+                                    add(MenuAction(stringResource(R.string.scan_share), icon = Icons.AutoMirrored.Rounded.Send) { share(item) })
                                     add(
                                         MenuAction(stringResource(R.string.search), icon = Icons.Rounded.Search) {
                                             navController.navigate("search/${URLEncoder.encode("${item.title} ${item.artist}", "UTF-8")}")

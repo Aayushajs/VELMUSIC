@@ -192,6 +192,7 @@ fun StudioScreen(navController: NavController, inApp: InAppShareViewModel = hilt
                 startWithChat = true,
                 onlyChat = true,
                 chatHint = R.string.studio_pick_song_hint,
+                chatAction = R.string.pick_use,
             )
         }
     }
@@ -373,7 +374,7 @@ fun StudioScreen(navController: NavController, inApp: InAppShareViewModel = hilt
             SendButton(R.string.card_whatsapp, Color(0xFF1FA855), !working) { make { sendCard(context, it, along, CardPlace.WhatsApp) } }
             SendButton(R.string.card_instagram, Color(0xFFC13584), !working) { make { sendCard(context, it, along, CardPlace.Instagram) } }
             SendButton(R.string.share_in_app, Color(0xFFD81B4A), !working) {
-                make { file -> sheet.show { InAppShareSheet(inApp, navController, file, words, song, sheet::dismiss) } }
+                make { file -> sheet.show { InAppShareSheet(inApp, navController, file, words, song, onDismiss = sheet::dismiss) } }
             }
         }
     }

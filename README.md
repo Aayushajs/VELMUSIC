@@ -77,6 +77,8 @@ You need the code only once. New versions arrive in the app: tap *Update now*.
 - **Your own page,** with a name you choose. Two birds on a wire, with weather and colours that follow the song.
 - **Chat** with replies, voice messages, photos and songs.
 - **Miss you, hugs and good night,** and a gentle way to make up after a fight.
+- **Calls.** Voice and video from phone to phone, made to hold on when the internet is weak.
+- **SIM Call Priority,** if you turn it on: a normal call with your partner ends by itself when somebody else rings. Not finished: it still has to be tried with real SIMs.
 - **Dates.** Days together, a countdown to your next meeting, a shared album and your song.
 - **Three sweet notes a day,** if you want them.
 
@@ -159,7 +161,9 @@ Sanayu is in early development.
 | :-- | :-- |
 | Rooms, partner linking, chat, photos and voice on the server | Working, with automated tests |
 | Shared room, notifications and in-app updates | Tried on an emulator with a simulated partner |
-| Listening together on two real phones | Not yet tested |
+| Voice and video calls | Tried on an emulator with a simulated partner, also over a slowed and lossy connection |
+| SIM Call Priority | Not complete: tried with simulated calls on emulators, never with a real operator |
+| Listening together or calling on two real phones | Not yet tested |
 
 ## Build from source
 

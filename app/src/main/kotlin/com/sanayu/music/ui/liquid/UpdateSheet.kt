@@ -24,6 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,11 +74,17 @@ fun UpdateSheet(
     var attempt by rememberSaveable { mutableIntStateOf(0) }
     var step by remember { mutableStateOf<InAppUpdate.Step?>(null) }
     var waitingForPermission by remember { mutableStateOf<File?>(null) }
+    val scope = rememberCoroutineScope()
+    val outcome by InAppUpdate.result.collectAsState()
+    LaunchedEffect(Unit) { InAppUpdate.forget() }
     fun install(file: File) {
-        if (InAppUpdate.mayInstall(context)) InAppUpdate.install(context, file)
-        else {
-            waitingForPermission = file
-            InAppUpdate.askToInstall(context)
+        when {
+            !InAppUpdate.canEverInstall(context) -> open(SanayuLinks.DOWNLOAD)
+            InAppUpdate.mayInstall(context) -> scope.launch { InAppUpdate.install(context, file) }
+            else -> {
+                waitingForPermission = file
+                InAppUpdate.askToInstall(context)
+            }
         }
     }
     LaunchedEffect(attempt) {
@@ -89,7 +99,7 @@ fun UpdateSheet(
     LifecycleResumeEffect(Unit) {
         waitingForPermission?.takeIf { InAppUpdate.mayInstall(context) }?.let {
             waitingForPermission = null
-            InAppUpdate.install(context, it)
+            scope.launch { InAppUpdate.install(context, it) }
         }
         onPauseOrDispose { }
     }
@@ -150,6 +160,13 @@ fun UpdateSheet(
                         }
                     }
                 }
+            }
+            outcome?.let { com.sanayu.music.extras.updater.updateProblem(context, it) }?.let { problem ->
+                Text(problem, style = LiquidTypography.footnote, color = Color(0xFFFF3B30), modifier = Modifier.padding(horizontal = PageMargin).padding(top = 10.dp))
+                Text(
+                    stringResource(R.string.update_download_page), style = LiquidTypography.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = colors.accent,
+                    modifier = Modifier.padding(horizontal = PageMargin).padding(top = 4.dp).clickable { open(SanayuLinks.DOWNLOAD) },
+                )
             }
             Row(
                 Modifier

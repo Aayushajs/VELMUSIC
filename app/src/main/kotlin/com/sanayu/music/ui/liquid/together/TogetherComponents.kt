@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -54,6 +55,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sanayu.music.avatar.Avatar
+import com.sanayu.music.avatar.AvatarFace
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -62,6 +65,7 @@ import com.sanayu.music.together.TogetherMember
 import com.sanayu.music.together.TogetherReaction
 import com.sanayu.music.together.TogetherReactions
 import com.sanayu.music.together.TogetherSession
+import kotlinx.coroutines.flow.Flow
 import com.sanayu.music.ui.liquid.Liquid
 import com.sanayu.music.ui.liquid.LiquidTypography
 import kotlin.math.absoluteValue
@@ -90,7 +94,7 @@ private fun initials(name: String): String {
     }
 }
 
-/** A person as a coloured disc with their initials; dimmed while they're away. */
+/** A person: the face they drew ([face]), or a coloured disc with their initials. Dimmed while they're away. */
 @Composable
 fun Monogram(
     name: String,
@@ -98,7 +102,9 @@ fun Monogram(
     size: Dp = 36.dp,
     away: Boolean = false,
     ring: Color? = null,
+    face: String? = null,
 ) {
+    val avatar = remember(face) { Avatar.of(face) }
     val color = personColor(name)
     val gradient = remember(color) {
         androidx.compose.ui.graphics.Brush.linearGradient(
@@ -116,7 +122,8 @@ fun Monogram(
             .graphicsLayer { alpha = if (away) 0.45f else 1f },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        if (avatar != null) AvatarFace(avatar, Modifier.fillMaxSize())
+        else Text(
             text = labelText,
             color = Color.White,
             style = LiquidTypography.headline.copy(
@@ -147,6 +154,7 @@ fun AvatarStack(
                 size = size,
                 away = !member.connected,
                 ring = ring,
+                face = member.avatar,
                 modifier = Modifier.offset(x = (size - overlap) * index),
             )
         }
@@ -214,14 +222,14 @@ private class Floater(val reaction: TogetherReaction, val startX: Float, val swa
  */
 @Composable
 fun TogetherReactionsLayer(
-    session: TogetherSession,
+    reactions: Flow<TogetherReaction>,
     modifier: Modifier = Modifier,
     showNames: Boolean = true,
     nameColor: Color = Color.White.copy(alpha = 0.85f),
 ) {
     val floaters = remember { mutableStateListOf<Floater>() }
-    LaunchedEffect(session) {
-        session.reactions.collect { reaction ->
+    LaunchedEffect(reactions) {
+        reactions.collect { reaction ->
             if (floaters.size > 24) floaters.removeAt(0)
             floaters += Floater(
                 reaction = reaction,

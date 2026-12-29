@@ -1214,7 +1214,7 @@ private fun NowPlaying(
             }
 
             if (togetherState.isLive && floatReactions && together != null) {
-                TogetherReactionsLayer(session = together, modifier = Modifier.fillMaxSize())
+                TogetherReactionsLayer(together.reactions, modifier = Modifier.fillMaxSize())
             }
 
             androidx.compose.animation.AnimatedVisibility(

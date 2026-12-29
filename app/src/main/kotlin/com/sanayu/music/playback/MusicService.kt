@@ -326,6 +326,9 @@ class MusicService :
     private var audioFocusRequest: AudioFocusRequest? = null
     private var lastAudioFocusState = AudioManager.AUDIOFOCUS_NONE
     private var wasPlayingBeforeAudioFocusLoss = false
+
+    /** The pause on its way to the listener is [pauseForFocus]'s, not the listener's own wish. */
+    private var pausingForFocus = false
     private var hasAudioFocus = false
     private var waitingForDelayedAudioFocus = false
     private var reentrantFocusGain = false
@@ -1769,7 +1772,7 @@ class MusicService :
                 waitingForDelayedAudioFocus = false
                 wasPlayingBeforeAudioFocusLoss = isPlayingOrAboutTo()
                 if (wasPlayingBeforeAudioFocusLoss) {
-                    player.pause()
+                    pauseForFocus()
                 }
                 lastAudioFocusState = focusChange
             }
@@ -1792,7 +1795,8 @@ class MusicService :
     }
 
     private fun isPhoneCallActive(): Boolean = try {
-        CallAudioPolicy.isPhoneCall(audioManager.mode).also {
+        // The app's own calls count as well; other apps' are told by audio focus alone.
+        (com.sanayu.music.call.OngoingCall.active.value || CallAudioPolicy.isPhoneCall(audioManager.mode)).also {
             audioModeFailureLogged = false
         }
     } catch (e: RuntimeException) {
@@ -1807,9 +1811,16 @@ class MusicService :
     private fun isPlayingOrAboutTo(): Boolean =
         player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
 
+    /** Media3 calls every pause a "user request"; this one must not forget that the music is to come back. */
+    private fun pauseForFocus() {
+        if (!player.playWhenReady) return
+        pausingForFocus = true
+        player.pause()
+    }
+
     private fun holdPlaybackForCall() {
         wasPlayingBeforeAudioFocusLoss = true
-        if (player.playWhenReady) player.pause()
+        pauseForFocus()
         if (callHoldJob?.isActive == true) return
         callHoldJob = scope.launch {
 
@@ -3248,7 +3259,9 @@ class MusicService :
                 }
             }
 
-            if (!playWhenReady && !isPausedByVolumeMute) {
+            val forFocus = pausingForFocus
+            pausingForFocus = false
+            if (!playWhenReady && !isPausedByVolumeMute && !forFocus) {
                 wasPlayingBeforeVolumeMute = false
                 waitingForDelayedAudioFocus = false
                 wasPlayingBeforeAudioFocusLoss = false
@@ -3321,7 +3334,7 @@ class MusicService :
                         AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> {
                             wasPlayingBeforeAudioFocusLoss = true
                             waitingForDelayedAudioFocus = true
-                            player.pause()
+                            pauseForFocus()
                         }
                         else -> holdPlaybackForCall()
                     }
@@ -5321,8 +5334,6 @@ class MusicService :
 
         private const val SMALL_STREAM_TTL_MS = 15 * 60_000L
 
-        private const val WEAK_LINK_KBPS = 1_000
-
         private const val RETRY_BUDGET_REFILL_MS = 30_000L
 
         private const val HEADLESS_STOP_GRACE_MS = 600L
@@ -5446,7 +5457,7 @@ class MusicService :
             ?: return false
         if (!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) return false
         val linkKbps = caps.linkDownstreamBandwidthKbps
-        val weak = linkKbps in 1 until WEAK_LINK_KBPS
+        val weak = linkKbps in 1 until com.sanayu.music.network.WEAK_LINK_KBPS
         if (weak) Timber.tag("fix403").i("network.weak linkKbps=$linkKbps")
         weak
     }.getOrDefault(false)

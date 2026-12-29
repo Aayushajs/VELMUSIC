@@ -164,6 +164,7 @@ import com.sanayu.music.ui.liquid.customize.animationSpeedLabel
 import com.sanayu.music.ui.liquid.customize.rememberCustomisePreviewSong
 import com.sanayu.music.ui.liquid.customize.rememberPlayerStyle
 import com.sanayu.music.ui.liquid.player.styles.ring.BlurEffectCache
+import com.sanayu.music.ui.liquid.PageMargin
 import com.sanayu.music.ui.liquid.rememberRowHighlight
 import com.sanayu.music.ui.theme.AppMotion
 import com.sanayu.music.utils.dataStore
@@ -173,7 +174,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-private val PageMargin = 20.dp
 private val PageMaxWidth = 680.dp
 private val FrameFill = Color(0xFF232326)
 private val Ink = Color.White.copy(alpha = 0.92f)

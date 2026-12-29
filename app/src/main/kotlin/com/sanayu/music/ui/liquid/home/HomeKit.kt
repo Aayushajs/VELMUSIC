@@ -95,6 +95,8 @@ import com.sanayu.music.home.HistorySection
 import com.sanayu.music.ui.liquid.Artwork
 import com.sanayu.music.ui.liquid.Liquid
 import com.sanayu.music.ui.liquid.LiquidActions
+import com.sanayu.music.ui.liquid.PageMargin
+import com.sanayu.music.ui.liquid.ShelfGap
 import com.sanayu.music.ui.liquid.ScrollToTopEffect
 import com.sanayu.music.ui.liquid.liquidBottomPadding
 import com.sanayu.music.ui.liquid.prewarmOnTouch
@@ -102,8 +104,8 @@ import com.sanayu.music.ui.liquid.statusBarHeight
 import com.sanayu.music.ui.theme.pressScale
 import com.sanayu.music.ui.utils.resize
 
-internal val HomeInset = 20.dp
-internal val HomeGap = 15.dp
+internal val HomeInset = PageMargin
+internal val HomeGap = ShelfGap
 internal val HomeCardSize = 137.dp
 internal val HomeCardRadius = 16.dp
 internal val LibraryCoverSize = 108.dp

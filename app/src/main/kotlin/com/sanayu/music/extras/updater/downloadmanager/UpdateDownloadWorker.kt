@@ -162,7 +162,11 @@ class UpdateDownloadWorker(private val context: Context, workerParams: WorkerPar
             // A 200 response can still be an HTML error page or a partial artifact. Only expose
             // Install after PackageManager can parse the downloaded APK for this application.
             val packageInfo = context.packageManager.getPackageArchiveInfo(finalFile.absolutePath, 0)
-            if (packageInfo?.applicationInfo?.packageName != context.packageName) {
+            // Not newer, or signed with another key: Android would refuse it, or put the same version back.
+            val refused = com.sanayu.music.extras.updater.InAppUpdate.check(context, finalFile)
+            if (packageInfo?.applicationInfo?.packageName != context.packageName || refused != null) {
+                // Said where the update sheet and page can read it.
+                com.sanayu.music.extras.updater.InAppUpdate.refused(refused ?: com.sanayu.music.extras.updater.InAppUpdate.Outcome.Failed("The file isn't this app"))
                 if (finalFile.exists()) finalFile.delete()
                 DownloadNotificationManager.showDownloadFailed(
                     version,

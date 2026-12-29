@@ -147,6 +147,15 @@ fun UpdateScreen(navController: NavHostController, checkOnOpen: Boolean = false)
         DownloadNotificationManager.initialize(context)
     }
 
+    // How handing the update to Android ended, said where it can be read.
+    LaunchedEffect(Unit) {
+        InAppUpdate.forget()
+        InAppUpdate.result.collect { outcome ->
+            val words = outcome?.let { updateProblem(context, it) } ?: return@collect
+            snackbarHostState.showSnackbar(words)
+        }
+    }
+
     
     LaunchedEffect(Unit) {
         WorkManager.getInstance(context)
@@ -161,11 +170,10 @@ fun UpdateScreen(navController: NavHostController, checkOnOpen: Boolean = false)
                     }
                     WorkInfo.State.SUCCEEDED -> {
                         isDownloading = false
-                        isDownloadComplete = true
-                        val filePath = workInfo.outputData.getString("file_path")
-                        if (filePath != null) {
-                            downloadedFile = File(filePath)
-                        }
+                        // A finished download can be the one of an earlier update, already installed: only a newer file counts.
+                        val file = workInfo.outputData.getString("file_path")?.let(::File)?.takeIf { it.exists() && InAppUpdate.check(context, it) == null }
+                        isDownloadComplete = file != null
+                        downloadedFile = file
                     }
                     WorkInfo.State.FAILED -> {
                         isDownloading = false
@@ -317,23 +325,10 @@ fun UpdateScreen(navController: NavHostController, checkOnOpen: Boolean = false)
                                                 downloadProgress = 0f
                                                 return@AnimatedActionButton
                                             }
-                                            file.let { f ->
-                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                                    if (!context.packageManager.canRequestPackageInstalls()) {
-                                                        val intent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                                                            data = Uri.parse("package:${context.packageName}")
-                                                        }
-                                                        context.startActivity(intent)
-                                                        return@let
-                                                    }
-                                                }
-                                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", file)
-                                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                                    setDataAndType(uri, "application/vnd.android.package-archive")
-                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                }
-                                                ContextCompat.startActivity(context, installIntent, null)
+                                            when {
+                                                !InAppUpdate.canEverInstall(context) -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.sanayu.music.social.SanayuLinks.DOWNLOAD)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                                !InAppUpdate.mayInstall(context) -> InAppUpdate.askToInstall(context)
+                                                else -> scope.launch { InAppUpdate.install(context, file) }
                                             }
                                         } else {
                                             val urlToDownload = currentStatus.apkUrl ?: "https://github.com/${BuildConfig.UPDATE_REPOSITORY}/releases/download/${currentStatus.version}/sanayu.apk"
@@ -817,3 +812,13 @@ internal fun pickApk(names: List<String>, only32Bit: Boolean): Int? = names.inde
     it.endsWith(".apk", ignoreCase = true) && !it.contains("debug", ignoreCase = true) &&
         it.contains("-32bit", ignoreCase = true) == only32Bit
 }.takeIf { it >= 0 }
+
+/** What to tell the person when an update didn't go in; null while it is going in. */
+internal fun updateProblem(context: android.content.Context, outcome: InAppUpdate.Outcome): String? = when (outcome) {
+    InAppUpdate.Outcome.Installing -> null
+    InAppUpdate.Outcome.OtherKey -> context.getString(R.string.update_other_key)
+    InAppUpdate.Outcome.NotNewer -> context.getString(R.string.update_not_newer)
+    InAppUpdate.Outcome.NoSpace -> context.getString(R.string.update_no_space)
+    InAppUpdate.Outcome.NotAllowed -> context.getString(R.string.update_not_allowed)
+    is InAppUpdate.Outcome.Failed -> context.getString(R.string.update_not_installed, outcome.reason)
+}

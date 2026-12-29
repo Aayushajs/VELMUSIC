@@ -99,3 +99,5 @@ jobs:
     - run: npm ci
     - name: Partner links, chat and rooms
       run: npm run together:test:pair
+    - name: Calls
+      run: npm run together:test:call

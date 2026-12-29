@@ -142,6 +142,25 @@ fun NavGraphBuilder.navigationBuilder(
         screen("reels/${kind.name}") { com.sanayu.music.reels.ReelsScreen(navController, kind) }
     }
 
+    screen("avatar") {
+        com.sanayu.music.avatar.AvatarScreen(navController)
+    }
+    screen("cinema") {
+        com.sanayu.music.ui.liquid.watch.CinemaScreen(navController)
+    }
+
+    screen("cinema/downloads") {
+        com.sanayu.music.ui.liquid.watch.CinemaDownloadsScreen(navController)
+    }
+
+    screen("cinema/shelf/{shelf}", listOf(navArgument("shelf") { type = NavType.StringType })) {
+        com.sanayu.music.ui.liquid.watch.CinemaShelfScreen(navController)
+    }
+
+    screen("cinema/title/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
+        com.sanayu.music.ui.liquid.watch.TitleScreen(navController)
+    }
+
     screen("studio") {
         com.sanayu.music.studio.StudioScreen(navController)
     }
@@ -152,6 +171,13 @@ fun NavGraphBuilder.navigationBuilder(
 
     screen("partner/photos?id={id}", listOf(navArgument("id") { type = NavType.StringType; defaultValue = "" })) { entry ->
         com.sanayu.music.partner.PartnerAlbumScreen(navController, entry.arguments?.getString("id").orEmpty())
+    }
+
+    screen("partner/calls?id={id}", listOf(navArgument("id") { type = NavType.StringType; defaultValue = "" })) { entry ->
+        com.sanayu.music.ui.liquid.call.CallsScreen(navController, entry.arguments?.getString("id").orEmpty())
+    }
+    screen("partner/sim?id={id}", listOf(navArgument("id") { type = NavType.StringType; defaultValue = "" })) { entry ->
+        com.sanayu.music.ui.liquid.call.SimPriorityScreen(navController, entry.arguments?.getString("id").orEmpty())
     }
 
     // "new" links one more; without an id it is whoever's page was open last.
@@ -567,6 +593,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     screen("settings/together") {
         com.sanayu.music.ui.liquid.settings.TogetherSettingsScreen(navController)
+    }
+
+    screen("settings/calls") {
+        com.sanayu.music.ui.liquid.settings.CallsSettingsScreen(navController)
     }
 
     screen("settings/integrations/listen_together") {

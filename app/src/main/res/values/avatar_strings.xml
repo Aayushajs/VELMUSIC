@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One's own drawn face. -->
+<resources>
+    <string name="avatar_title">My Avatar</string>
+    <string name="avatar_make">Make My Avatar</string>
+    <string name="avatar_edit">Edit My Avatar</string>
+    <string name="avatar_preview">Your avatar</string>
+    <string name="avatar_random">Surprise me</string>
+    <string name="avatar_save">Save</string>
+    <string name="avatar_saved">Saved</string>
+    <string name="avatar_match">Match %1$s</string>
+    <string name="avatar_discard">Leave without saving?</string>
+    <string name="avatar_discard_message">Your changes to the avatar will be lost.</string>
+    <string name="avatar_discard_confirm">Leave</string>
+    <string name="avatar_face">Face</string>
+    <string name="avatar_hair">Hair</string>
+    <string name="avatar_eyes">Eyes</string>
+    <string name="avatar_mouth">Mouth</string>
+    <string name="avatar_clothes">Clothes</string>
+    <string name="avatar_background">Background</string>
+    <string name="avatar_mood">Mood</string>
+    <string name="avatar_mood_none">As I am</string>
+    <string name="avatar_mood_happy">Happy</string>
+    <string name="avatar_mood_laughing">Laughing</string>
+    <string name="avatar_mood_love">In love</string>
+    <string name="avatar_mood_sad">Sad</string>
+    <string name="avatar_mood_surprised">Surprised</string>
+    <string name="avatar_mood_angry">Angry</string>
+    <string name="avatar_mood_kiss">Kiss</string>
+    <string name="avatar_mood_sleepy">Sleepy</string>
+    <string name="avatar_mood_wink">Wink</string>
+    <string name="avatar_stickers">Tap one to send it to your partner as a sticker</string>
+    <string name="avatar_sent">Sent to %1$s</string>
+</resources>

@@ -89,6 +89,80 @@ android {
         val lastFmSecret = localProps.getProperty("LASTFM_SECRET") ?: System.getenv("LASTFM_SECRET") ?: ""
         buildConfigField("String", "LASTFM_API_KEY", "\"$lastFmKey\"")
         buildConfigField("String", "LASTFM_SECRET", "\"$lastFmSecret\"")
+
+        // Optional opt-in MovieBox provider configuration (disabled by default; no credentials hardcoded).
+        val movieBoxEnabled = (localProps.getProperty("MOVIEBOX_ENABLED")
+            ?: (project.findProperty("sanayu.moviebox.enabled") as String?)
+            ?: "false").equals("true", ignoreCase = true)
+        val movieBoxH5BaseUrl = (localProps.getProperty("MOVIEBOX_H5_BASE_URL")
+            ?: (project.findProperty("sanayu.moviebox.h5BaseUrl") as String?)
+            ?: "https://h5-api.aoneroom.com/wefeed-h5api-bff").trimEnd('/')
+        val movieBoxPrimaryApiBaseUrl = (localProps.getProperty("MOVIEBOX_PRIMARY_API_BASE_URL")
+            ?: (project.findProperty("sanayu.moviebox.primaryApiBaseUrl") as String?)
+            ?: "https://api.aoneroom.com").trimEnd('/')
+        val movieBoxEnv = (localProps.getProperty("MOVIEBOX_ENV")
+            ?: (project.findProperty("sanayu.moviebox.env") as String?)
+            ?: "PRODUCTION").trim().uppercase()
+        buildConfigField("boolean", "MOVIEBOX_ENABLED", "$movieBoxEnabled")
+        buildConfigField("String", "MOVIEBOX_H5_BASE_URL", "\"$movieBoxH5BaseUrl\"")
+        buildConfigField("String", "MOVIEBOX_PRIMARY_API_BASE_URL", "\"$movieBoxPrimaryApiBaseUrl\"")
+        buildConfigField("String", "MOVIEBOX_ENV", "\"$movieBoxEnv\"")
+        val movieBoxBackendUrl = (localProps.getProperty("MOVIEBOX_BACKEND_URL")
+            ?: (project.findProperty("sanayu.moviebox.backendUrl") as String?)
+            ?: "").trim().trimEnd('/')
+        val movieBoxBackendAllowLoopback = (localProps.getProperty("MOVIEBOX_BACKEND_ALLOW_LOOPBACK_HTTP")
+            ?: (project.findProperty("sanayu.moviebox.allowLoopbackHttp") as String?)
+            ?: "false").equals("true", ignoreCase = true)
+        buildConfigField("String", "MOVIEBOX_BACKEND_URL", "\"$movieBoxBackendUrl\"")
+        buildConfigField("boolean", "MOVIEBOX_BACKEND_ALLOW_LOOPBACK_HTTP", "$movieBoxBackendAllowLoopback")
+
+        // Authorized Gateway, Guest Auth, GSLB, and Media API configuration.
+        // Values are supplied via environment variables or local.properties; never hardcoded.
+        fun configValue(key: String, default: String = ""): String =
+            (System.getenv(key)?.takeIf { it.isNotBlank() }
+                ?: localProps.getProperty(key)?.takeIf { it.isNotBlank() }
+                ?: default).trim()
+        fun quoted(value: String): String =
+            "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "") + "\""
+
+        val gatewaySecret = configValue("GATEWAY_SECRET")
+        val gatewayAppId = configValue("GATEWAY_APP_ID")
+        val gatewayBaseUrl = configValue("GATEWAY_BASE_URL").trimEnd('/')
+        val gatewayRegion = configValue("GATEWAY_REGION")
+        val gatewayKeyId = configValue("GATEWAY_KEY_ID", "primary")
+        val gatewaySigningEnabled = configValue("GATEWAY_SIGNING_ENABLED", "false").equals("true", ignoreCase = true)
+
+        buildConfigField("String", "GATEWAY_SECRET", quoted(gatewaySecret))
+        buildConfigField("String", "GATEWAY_APP_ID", quoted(gatewayAppId))
+        buildConfigField("String", "GATEWAY_BASE_URL", quoted(gatewayBaseUrl))
+        buildConfigField("String", "GATEWAY_REGION", quoted(gatewayRegion))
+        buildConfigField("String", "GATEWAY_KEY_ID", quoted(gatewayKeyId))
+        buildConfigField("boolean", "GATEWAY_SIGNING_ENABLED", "$gatewaySigningEnabled")
+
+        buildConfigField("String", "GUEST_AUTH_LOGIN_PATH", quoted(configValue("GUEST_AUTH_LOGIN_PATH")))
+        buildConfigField("String", "GUEST_AUTH_REFRESH_PATH", quoted(configValue("GUEST_AUTH_REFRESH_PATH")))
+        buildConfigField("String", "GUEST_AUTH_LOGOUT_PATH", quoted(configValue("GUEST_AUTH_LOGOUT_PATH")))
+
+        buildConfigField("String", "GSLB_DISCOVERY_URLS", quoted(configValue("GSLB_DISCOVERY_URLS")))
+        buildConfigField("String", "GSLB_FALLBACK_DOMAINS", quoted(configValue("GSLB_FALLBACK_DOMAINS")))
+        buildConfigField("String", "GSLB_LANGUAGE", quoted(configValue("GSLB_LANGUAGE", "en")))
+        buildConfigField("String", "GSLB_HEALTH_CHECK_PATH", quoted(configValue("GSLB_HEALTH_CHECK_PATH")))
+
+        buildConfigField("String", "MEDIA_API_HOME_PATH", quoted(configValue("MEDIA_API_HOME_PATH")))
+        buildConfigField("String", "MEDIA_API_MOVIE_CATEGORIES_PATH", quoted(configValue("MEDIA_API_MOVIE_CATEGORIES_PATH")))
+        buildConfigField("String", "MEDIA_API_SERIES_CATEGORIES_PATH", quoted(configValue("MEDIA_API_SERIES_CATEGORIES_PATH")))
+        buildConfigField("String", "MEDIA_API_CATEGORY_ITEMS_PATH", quoted(configValue("MEDIA_API_CATEGORY_ITEMS_PATH")))
+        buildConfigField("String", "MEDIA_API_SEARCH_PATH", quoted(configValue("MEDIA_API_SEARCH_PATH")))
+        buildConfigField("String", "MEDIA_API_MOVIE_DETAIL_PATH", quoted(configValue("MEDIA_API_MOVIE_DETAIL_PATH")))
+        buildConfigField("String", "MEDIA_API_SERIES_DETAIL_PATH", quoted(configValue("MEDIA_API_SERIES_DETAIL_PATH")))
+        buildConfigField("String", "MEDIA_API_SEASONS_PATH", quoted(configValue("MEDIA_API_SEASONS_PATH")))
+        buildConfigField("String", "MEDIA_API_EPISODES_PATH", quoted(configValue("MEDIA_API_EPISODES_PATH")))
+        buildConfigField("String", "MEDIA_API_PLAYBACK_PATH", quoted(configValue("MEDIA_API_PLAYBACK_PATH")))
+        buildConfigField("String", "MEDIA_API_SUBTITLES_PATH", quoted(configValue("MEDIA_API_SUBTITLES_PATH")))
+        buildConfigField("String", "MEDIA_API_WATCH_HISTORY_PATH", quoted(configValue("MEDIA_API_WATCH_HISTORY_PATH")))
+        buildConfigField("String", "MEDIA_API_WATCH_PROGRESS_PATH", quoted(configValue("MEDIA_API_WATCH_PROGRESS_PATH")))
+        buildConfigField("String", "MEDIA_API_WATCHLIST_PATH", quoted(configValue("MEDIA_API_WATCHLIST_PATH")))
+        buildConfigField("String", "MEDIA_API_CONTINUE_WATCHING_PATH", quoted(configValue("MEDIA_API_CONTINUE_WATCHING_PATH")))
     }
 
 
@@ -417,6 +491,7 @@ dependencies {
     implementation(project(":artwork-motion"))
     implementation(project(":recognition"))
     implementation(project(":artwork-artist"))
+    implementation(project(":cinema"))
     implementation(project(":artwork-apple"))
     implementation(project(":lyrics-paxsenix"))
     implementation(project(":lyrics-unison"))
@@ -430,9 +505,13 @@ dependencies {
     // QR codes for Listen Together invites
     implementation(libs.zxing.core)
 
+    // Voice and video calls between partners (call/): WebRTC, built from Google's source
+    implementation(libs.webrtc)
+
     coreLibraryDesugaring(libs.desugaring)
     testImplementation(libs.junit)
     testImplementation(libs.quickjs.kt.jvm)
+    testImplementation(libs.coroutines.test)
     // Compose tests that draw a screen on a device (app/src/androidTest); the manifest
     // artifact gives debug builds the empty activity those tests draw in.
     androidTestImplementation(libs.androidx.test.ext.junit)

@@ -18,6 +18,7 @@ import androidx.room.migration.AutoMigrationSpec
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
+import com.sanayu.music.db.daos.CinemaDao
 import com.sanayu.music.db.daos.IntelligenceDao
 import com.sanayu.music.db.daos.LibraryDao
 import com.sanayu.music.db.daos.SpeedDialDao
@@ -25,6 +26,10 @@ import com.sanayu.music.db.entities.AlbumArtistMap
 import com.sanayu.music.db.entities.AlbumEntity
 import com.sanayu.music.db.entities.ArtistEntity
 import com.sanayu.music.db.entities.BeatInfoEntity
+import com.sanayu.music.db.entities.CinemaDownload
+import com.sanayu.music.db.entities.CinemaProgress
+import com.sanayu.music.db.entities.CinemaSearchEntry
+import com.sanayu.music.db.entities.CinemaTitle
 import com.sanayu.music.db.entities.Event
 import com.sanayu.music.db.entities.FormatEntity
 import com.sanayu.music.db.entities.ListenOutcome
@@ -70,6 +75,9 @@ class MusicDatabase(
 
     val libraryDao: LibraryDao
         get() = delegate.libraryDao
+
+    val cinemaDao: CinemaDao
+        get() = delegate.cinemaDao
 
     val openHelper: SupportSQLiteOpenHelper
         get() = delegate.openHelper
@@ -153,13 +161,17 @@ class MusicDatabase(
         RecommendationImpression::class,
         MusicFeedback::class,
         MusicRelation::class,
+        CinemaTitle::class,
+        CinemaProgress::class,
+        CinemaDownload::class,
+        CinemaSearchEntry::class,
     ],
     views = [
         SortedSongArtistMap::class,
         SortedSongAlbumMap::class,
         PlaylistSongMapPreview::class,
     ],
-    version = 47,
+    version = 49,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 2, to = 3),
@@ -203,6 +215,7 @@ abstract class InternalDatabase : RoomDatabase() {
     abstract val speedDialDao: SpeedDialDao
     abstract val intelligenceDao: IntelligenceDao
     abstract val libraryDao: LibraryDao
+    abstract val cinemaDao: CinemaDao
 
     companion object {
         const val DB_NAME = "song.db"
@@ -256,6 +269,8 @@ fun allMigrations(): Array<Migration> = arrayOf(
     MIGRATION_44_45,
     MIGRATION_45_46,
     MIGRATION_46_47,
+    MIGRATION_47_48,
+    MIGRATION_48_49,
 )
 
 val MIGRATION_1_2 =
@@ -1057,6 +1072,27 @@ val MIGRATION_44_45 = object : Migration(44, 45) {
             db.execSQL("ALTER TABLE `playlist` ADD COLUMN `isLocal` INTEGER NOT NULL DEFAULT 0")
             Timber.tag("MIGRATION_44_45").i("Added missing isLocal column to playlist")
         }
+    }
+}
+
+/** Cinema favorites and search history, preserving all existing titles, progress and downloads. */
+val MIGRATION_48_49 = object : Migration(48, 49) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        if (!hasColumn(db, "cinema_title", "favoriteAt")) {
+            db.execSQL("ALTER TABLE `cinema_title` ADD COLUMN `favoriteAt` INTEGER")
+        }
+        db.execSQL("CREATE TABLE IF NOT EXISTS `cinema_search_history` (`query` TEXT NOT NULL, `searchedAt` INTEGER NOT NULL, PRIMARY KEY(`query`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_cinema_search_history_searchedAt` ON `cinema_search_history` (`searchedAt`)")
+    }
+}
+
+/** Films and series: what was saved, how far each was watched, and what is kept on the phone. */
+val MIGRATION_47_48 = object : Migration(47, 48) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `cinema_title` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `details` TEXT NOT NULL, `savedAt` INTEGER, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `cinema_progress` (`titleId` TEXT NOT NULL, `episodeKey` TEXT NOT NULL, `positionMs` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, `finished` INTEGER NOT NULL, `watchedAt` INTEGER NOT NULL, PRIMARY KEY(`titleId`, `episodeKey`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_cinema_progress_watchedAt` ON `cinema_progress` (`watchedAt`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `cinema_download` (`titleId` TEXT NOT NULL, `episodeKey` TEXT NOT NULL, `titleName` TEXT NOT NULL, `episodeName` TEXT NOT NULL, `url` TEXT NOT NULL, `quality` TEXT NOT NULL, `path` TEXT NOT NULL, `bytes` INTEGER NOT NULL, `doneBytes` INTEGER NOT NULL, `md5` TEXT, `state` TEXT NOT NULL, `problem` TEXT, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`titleId`, `episodeKey`))")
     }
 }
 

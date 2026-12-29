@@ -79,4 +79,10 @@
     <string name="new_update">New update</string>
     <string name="release_date_v">Released on: %1$s</string>
     <string name="update_size_v">Size: %1$s MB</string>
+    <string name="update_other_key">This copy of Sanayu was installed from somewhere else, so Android won\'t update it. Download the new version from the release page, uninstall this one, then install it.</string>
+    <string name="update_not_newer">This file is not newer than the Sanayu you have. Check for updates again.</string>
+    <string name="update_no_space">Not enough space on this phone for the update</string>
+    <string name="update_not_allowed">This phone doesn\'t let Sanayu install updates. Download the new version from the release page.</string>
+    <string name="update_not_installed">The update didn\'t install: %1$s</string>
+    <string name="update_download_page">Open the release page</string>
 </resources>

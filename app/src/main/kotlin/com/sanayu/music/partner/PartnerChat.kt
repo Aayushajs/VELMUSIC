@@ -2,10 +2,13 @@ package com.sanayu.music.partner
 
 import android.content.Context
 import com.sanayu.music.R
+import com.sanayu.music.avatar.myAvatar
+import com.sanayu.music.network.pauseBeforeRetry
 import com.sanayu.music.together.ChatMemory
 import com.sanayu.music.together.TogetherJson
 import com.sanayu.music.together.TogetherServer
 import com.sanayu.music.together.TogetherSocket
+import com.sanayu.music.together.WatchMedia
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -56,6 +60,8 @@ data class ChatMessage(
     val voice: Long? = null,
     val length: Long? = null,
     val reactions: List<Reaction> = emptyList(),
+    /** An invitation to watch this together. */
+    val film: WatchMedia? = null,
 ) {
     /** Written here and not yet answered by the server. */
     val pending: Boolean get() = id == 0L
@@ -69,6 +75,7 @@ data class ChatMessage(
         const val KIND_PHOTO = "photo"
         const val KIND_VOICE = "voice"
         const val KIND_STICKER = "sticker"
+        const val KIND_FILM = "film"
         const val KIND_DELETED = "deleted"
     }
 }
@@ -121,6 +128,7 @@ private data class Frame(
     val partner: String? = null,
     val online: Boolean = false,
     val seen: Long = 0,
+    val got: Long = 0,
     val id: Long = 0,
     val name: String? = null,
     val playing: PartnerSong? = null,
@@ -131,6 +139,9 @@ private data class Frame(
     val mood: Mood? = null,
     val ourSong: OurSong? = null,
     val key: String? = null,
+    val avatar: String? = null,
+    /** What this server knows beyond the first protocol. */
+    val features: List<String> = emptyList(),
 )
 
 data class ChatState(
@@ -142,6 +153,8 @@ data class ChatState(
     val typing: Boolean = false,
     /** The last message of mine they have read. */
     val seenId: Long = 0,
+    /** The last message of mine that reached their phone. */
+    val gotId: Long = 0,
     val playing: PartnerSong? = null,
     /** Oldest first; the ones still being sent at the end. */
     val messages: List<ChatMessage> = emptyList(),
@@ -219,6 +232,10 @@ class PartnerChat @Inject constructor(
     fun sendSong(song: PartnerSong) =
         add(ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_SONG, song = song, at = System.currentTimeMillis()))
 
+    /** Asks the other to come and watch. An app that doesn't know films shows the words. */
+    fun sendFilm(film: WatchMedia) =
+        add(ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_FILM, text = "🎬 ${film.title}", film = film, at = System.currentTimeMillis()))
+
     /** A heart, a hug, a sorry: something said without typing. */
     fun gesture(kind: String) = add(ChatMessage(key = newKey(), mine = true, kind = kind, at = System.currentTimeMillis()))
 
@@ -268,11 +285,12 @@ class PartnerChat @Inject constructor(
         add(ChatMessage(key = newKey(), mine = true, kind = if (sticker) ChatMessage.KIND_STICKER else ChatMessage.KIND_PHOTO, photo = photo, at = System.currentTimeMillis()))
     }
 
-    /** Puts a picture and a song into [pair]'s conversation, open or not; they go out when it next is. */
-    suspend fun leave(pair: String, photo: Long?, song: PartnerSong?) {
+    /** Puts a picture, some words or a song into [pair]'s conversation, open or not; they go out when it next is. */
+    suspend fun leave(pair: String, photo: Long?, song: PartnerSong?, words: String = "", sticker: Boolean = false) {
         val now = System.currentTimeMillis()
         val messages = listOfNotNull(
-            photo?.let { ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_PHOTO, photo = it, at = now) },
+            photo?.let { ChatMessage(key = newKey(), mine = true, kind = if (sticker) ChatMessage.KIND_STICKER else ChatMessage.KIND_PHOTO, photo = it, at = now) },
+            words.takeIf { it.isNotBlank() }?.let { ChatMessage(key = newKey(), mine = true, text = it, at = now) },
             song?.let { ChatMessage(key = newKey(), mine = true, kind = ChatMessage.KIND_SONG, song = it, at = now) },
         )
         if (_state.value.pair == pair) messages.forEach(::add)
@@ -302,6 +320,11 @@ class PartnerChat @Inject constructor(
 
     fun seen(id: Long) {
         if (id > 0) send("seen") { put("id", id) }
+    }
+
+    /** Their phone shows a second tick from here on, whether or not this has been read. */
+    private fun got(messages: List<ChatMessage>) {
+        messages.lastOrNull { !it.mine }?.let { last -> send("got") { put("id", last.id) } }
     }
 
     fun loadOlder() {
@@ -342,6 +365,7 @@ class PartnerChat @Inject constructor(
         message.photo?.let { put("photo", it) }
         message.voice?.let { put("voice", it); put("length", message.length) }
         message.reply?.let { put("reply", it.id) }
+        message.film?.let { put("film", TogetherJson.encodeToJsonElement(WatchMedia.serializer(), it)) }
         message.song?.let { put("song", TogetherJson.encodeToJsonElement(PartnerSong.serializer(), it)) }
     }
 
@@ -405,7 +429,7 @@ class PartnerChat @Inject constructor(
         val wait = min(20_000L, 700L shl min(attempts++, 5))
         job?.cancel()
         job = scope.launch {
-            delay(wait)
+            context.pauseBeforeRetry(wait)
             if (wanted) connect()
         }
     }
@@ -421,6 +445,7 @@ class PartnerChat @Inject constructor(
                         name = frame.partner,
                         online = frame.online,
                         seenId = frame.seen,
+                        gotId = frame.got,
                         playing = frame.playing,
                         messages = merge(it.messages, frame.messages),
                         hasOlder = it.hasOlder || frame.messages.size >= PAGE,
@@ -431,13 +456,19 @@ class PartnerChat @Inject constructor(
                 frame.dates?.let { repository.keepDates(_state.value.pair, SharedDates.of(it)) }
                 keepPending()
                 keepLast()
+                got(frame.messages)
                 // What was written while away, or never answered. The key keeps it from arriving twice.
                 postPending()
                 repository.myName()?.takeIf { it != frame.you }?.let { name -> send("name") { put("name", name) } }
+                if ("avatar" in frame.features) {
+                    repository.keepAvatar(_state.value.pair, frame.avatar)
+                    // The server drops it when it is the one it has.
+                    context.myAvatar.first()?.let { mine -> send("avatar") { put("avatar", mine) } }
+                }
             }
             "message" -> frame.message?.let { message ->
                 _state.update { it.copy(messages = merge(it.messages, listOf(message)), typing = it.typing && message.mine) }
-                if (message.mine) keepPending()
+                if (message.mine) keepPending() else got(listOf(message))
                 keepLast()
             }
             // Too many at once: the rest goes when the server will take it.
@@ -459,9 +490,11 @@ class PartnerChat @Inject constructor(
                     _state.update { it.copy(typing = false) }
                 }
             }
+            "got" -> _state.update { it.copy(gotId = maxOf(it.gotId, frame.id)) }
             "seen" -> _state.update { it.copy(seenId = maxOf(it.seenId, frame.id)) }
             "online" -> _state.update { it.copy(online = frame.online, typing = it.typing && frame.online) }
             "playing" -> _state.update { it.copy(playing = frame.song) }
+            "avatar" -> repository.keepAvatar(_state.value.pair, frame.avatar)
             "name" -> frame.name?.let { name ->
                 _state.update { it.copy(name = name) }
                 repository.refresh(_state.value.pair)

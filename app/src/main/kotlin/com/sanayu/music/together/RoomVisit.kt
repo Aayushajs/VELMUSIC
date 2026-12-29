@@ -2,6 +2,7 @@ package com.sanayu.music.together
 
 import android.content.Context
 import com.sanayu.music.constants.TogetherDeviceIdKey
+import com.sanayu.music.network.pauseBeforeRetry
 import com.sanayu.music.utils.dataStore
 import com.sanayu.music.utils.get
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -48,7 +49,7 @@ class RoomVisit @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val clock = TogetherClock()
-    private val socket = TogetherSocket(TogetherSocket.httpClient(), scope, clock)
+    private val socket = TogetherSocket(TogetherSocket.httpClient(), scope, clock) { context.pauseBeforeRetry(it) }
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
     private var token: String? = null
@@ -91,6 +92,7 @@ class RoomVisit @Inject constructor(
                     put("t", "hello")
                     put("v", 1)
                     put("name", session.displayName)
+                    session.face?.let { put("avatar", it) }
                     put("device", context.dataStore.get(TogetherDeviceIdKey, ""))
                     put("mode", MODE_AWAY)
                     put("stay", true)
@@ -139,6 +141,7 @@ class RoomVisit @Inject constructor(
                 val meId = you.str("id")
                 _state.update { it.copy(room = room, meId = meId, connected = true) }
                 rooms.arrived(room, meId, you.str("token") ?: token, base, this)
+                received(room, meId)
             }
             "ended" -> ended(TogetherSession.Ending.HostEnded)
             "removed" -> ended(TogetherSession.Ending.Removed)
@@ -162,7 +165,10 @@ class RoomVisit @Inject constructor(
                 val changed = room.after(type, body) ?: return
                 _state.update { it.copy(room = changed, typing = if (type == "chat") null else it.typing) }
                 val message = if (type == "chat") body.decode("message", TogetherChatMessage.serializer()) else null
-                if (message != null) rooms.heard(room.code, message, _state.value.meId) else if (type == "room") rooms.learn(changed, _state.value.meId)
+                if (message != null) {
+                    rooms.heard(room.code, message, _state.value.meId)
+                    received(changed, _state.value.meId)
+                } else if (type == "room") rooms.learn(changed, _state.value.meId)
             }
         }
     }
@@ -198,6 +204,16 @@ internal fun TogetherRoom.after(type: String, body: JsonObject): TogetherRoom? =
     "playback" -> body.decode("playback", TogetherPlayback.serializer())?.let { copy(playback = it) }
     "queue" -> body.decode("queue", kotlinx.serialization.builtins.ListSerializer(TogetherQueueItem.serializer()))?.let { copy(queue = it) }
     "chat", "chat.update" -> body.decode("message", TogetherChatMessage.serializer())?.let { copy(chat = mergeChat(chat, it)) }
+    "chat.mark" -> {
+        val id = body.str("id")
+        val got = (body["got"] as? JsonPrimitive)?.longOrNull ?: 0
+        val seen = (body["seen"] as? JsonPrimitive)?.longOrNull ?: 0
+        copy(members = members.map { if (it.id == id) it.copy(got = got, seen = seen) else it })
+    }
+    "watch" -> copy(watch = body.decode("watch", TogetherWatch.serializer()))
+    "films" -> body.decode("films", kotlinx.serialization.builtins.ListSerializer(RoomFilm.serializer()))?.let { copy(films = it) }
+    "night" -> copy(night = body.decode("night", RoomNight.serializer()))
+    "watch.people" -> body.decode("people", kotlinx.serialization.builtins.ListSerializer(TogetherWatcher.serializer()))?.let { copy(watchPeople = it) }
     "request" -> {
         val id = body.str("id")
         val name = body.str("name")

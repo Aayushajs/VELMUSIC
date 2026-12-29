@@ -4,15 +4,25 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -64,7 +74,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -75,6 +87,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -102,8 +115,11 @@ import com.sanayu.music.ui.liquid.together.personColor
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Date
+import kotlin.math.PI
+import kotlin.math.sin
 
-enum class ChatStatus { Sending, Sent, Seen }
+/** [Sent] is on the server, [Delivered] on the phone of everyone it is for. */
+enum class ChatStatus { Sending, Sent, Delivered, Seen }
 
 /** Several of one emoji under a message, and whether one is this person's. */
 @Immutable
@@ -133,6 +149,8 @@ data class ChatItem(
     val bare: Boolean = false,
     val deleted: Boolean = false,
     val canDelete: Boolean = false,
+    /** The author's drawn face, where authors are shown. */
+    val face: String? = null,
 ) {
     val answerable: Boolean get() = status != ChatStatus.Sending && !deleted
 }
@@ -157,6 +175,9 @@ fun ChatList(
     showAuthors: Boolean = false,
     hasOlder: Boolean = false,
     onOlder: () -> Unit = {},
+    /** Who is writing right now. */
+    typing: String? = null,
+    typingFace: String? = null,
     media: @Composable (ChatItem, Color) -> Unit,
     empty: @Composable () -> Unit,
 ) {
@@ -166,6 +187,16 @@ fun ChatList(
     // The list is upside down: its last items are the oldest messages.
     val nearTop by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 6 } }
     val away by remember { derivedStateOf { list.firstVisibleItemIndex > 5 } }
+    // What was here when the page opened, or came with older pages, is simply there; what comes later arrives.
+    val known = remember { HashSet<String>() }
+    val newest = remember { longArrayOf(0L) }
+    val arrivals = remember { HashMap<String, Long>() }
+    remember(messages) {
+        if (known.isNotEmpty()) messages.takeWhile { it.at >= newest[0] }.forEach { if (it.key !in known) arrivals[it.key] = SystemClock.uptimeMillis() }
+        messages.mapTo(known) { it.key }
+        newest[0] = maxOf(newest[0], messages.firstOrNull()?.at ?: 0L)
+    }
+    LaunchedEffect(typing != null) { if (typing != null && list.firstVisibleItemIndex < 2) list.animateScrollToItem(0) }
     var deleting by remember { mutableStateOf<ChatItem?>(null) }
     LaunchedEffect(nearTop, messages.size, hasOlder) { if (nearTop && hasOlder) onOlder() }
     LaunchedEffect(messages.firstOrNull()?.key) { if (messages.firstOrNull()?.mine == true || list.firstVisibleItemIndex < 3) list.animateScrollToItem(0) }
@@ -186,11 +217,13 @@ fun ChatList(
             return@Box
         }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), reverseLayout = true) {
+            if (typing != null) item(key = "typing", contentType = 3) { TypingBubble(typing, typingFace, look, showAuthors) }
             itemsIndexed(messages, key = { _, m -> m.key }, contentType = { _, m -> if (m.media) 2 else if (m.sticker != null) 1 else 0 }) { index, message ->
                 val older = messages.getOrNull(index + 1)
                 val newer = messages.getOrNull(index - 1)
                 val newDay = older == null || !sameDay(older.at, message.at)
-                Column(Modifier.fillMaxWidth()) {
+                val fresh = remember { SystemClock.uptimeMillis() - (arrivals[message.key] ?: 0L) < ARRIVING_MS }
+                Column(Modifier.fillMaxWidth().then(if (fresh) Modifier.arrive(message.mine) else Modifier)) {
                     if (newDay) DayLabel(message.at)
                     MessageRow(
                         message, look, actions, showAuthors,
@@ -200,7 +233,7 @@ fun ChatList(
                         onDelete = { deleting = message },
                         onQuote = { quote ->
                             val at = messages.indexOfFirst { it.key == quote.key }
-                            if (at >= 0) scope.launch { list.animateScrollToItem(at) }
+                            if (at >= 0) scope.launch { list.animateScrollToItem(if (typing != null) at + 1 else at) }
                         },
                     )
                 }
@@ -211,6 +244,41 @@ fun ChatList(
                 Modifier.size(44.dp).clip(CircleShape).background(look.field).clickable { scope.launch { list.scrollToItem(0) } },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.chat_newest), tint = Color.White) }
+        }
+    }
+}
+
+/** A message scrolled back to later than this is no longer new. */
+private const val ARRIVING_MS = 700L
+
+/** One's own message rises from where it was written; another's opens from their side. Drawn only, once. */
+@Composable
+private fun Modifier.arrive(mine: Boolean): Modifier {
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 420f)) }
+    return graphicsLayer {
+        val t = shown.value
+        alpha = (t * 1.6f).coerceIn(0f, 1f)
+        translationY = (1f - t) * (if (mine) 44.dp else 14.dp).toPx()
+        val scale = 0.86f + 0.14f * t
+        scaleX = scale
+        scaleY = scale
+        transformOrigin = TransformOrigin(if (mine) 1f else 0f, 1f)
+    }
+}
+
+/** Three dots in a bubble while [author] writes. */
+@Composable
+private fun TypingBubble(author: String, face: String?, look: ChatLook, showAuthor: Boolean) {
+    val beat = rememberInfiniteTransition(label = "typing").animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "typingBeat")
+    val words = stringResource(R.string.partner_typing, author)
+    Row(Modifier.arrive(mine = false).padding(top = 10.dp).clearAndSetSemantics { contentDescription = words }, verticalAlignment = Alignment.Bottom) {
+        if (showAuthor) Box(Modifier.width(36.dp).padding(bottom = 2.dp)) { Monogram(author, size = 28.dp, face = face) }
+        Canvas(Modifier.clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 5.dp)).background(look.theirs).size(width = 64.dp, height = 38.dp)) {
+            repeat(3) { dot ->
+                val lift = sin(((beat.value - dot * 0.16f) * 2f * PI).toFloat()).coerceAtLeast(0f)
+                drawCircle(look.theirsInk.copy(alpha = 0.45f + 0.45f * lift), radius = 3.6.dp.toPx(), center = Offset(center.x + (dot - 1) * 13.dp.toPx(), center.y - lift * 5.dp.toPx()))
+            }
         }
     }
 }
@@ -278,7 +346,7 @@ private fun MessageRow(
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Bottom,
     ) {
-        if (showAuthors && !mine) Box(Modifier.width(36.dp).padding(bottom = 2.dp)) { if (endsRun) Monogram(message.author, size = 28.dp) }
+        if (showAuthors && !mine) Box(Modifier.width(36.dp).padding(bottom = 2.dp)) { if (endsRun) Monogram(message.author, size = 28.dp, face = message.face) }
         Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
             if (showAuthors && !mine && startsRun) {
                 Text(message.author, style = LiquidTypography.caption1.copy(fontWeight = FontWeight.SemiBold), color = Color.White.copy(alpha = 0.8f), maxLines = 1, modifier = Modifier.padding(start = 12.dp, bottom = 3.dp))
@@ -356,11 +424,13 @@ private fun Stamp(message: ChatItem, ink: Color, modifier: Modifier) {
         Text(time, style = LiquidTypography.caption2, color = ink.copy(alpha = 0.72f))
         if (message.mine && !message.deleted) {
             Spacer(Modifier.width(4.dp))
-            when (message.status) {
+            // A tick turns into the next one when the server or the other phone says so.
+            AnimatedContent(message.status, transitionSpec = { (scaleIn(initialScale = 0.4f) + fadeIn()) togetherWith fadeOut(tween(90)) }, label = "tick") { status -> when (status) {
                 ChatStatus.Sending -> Icon(Icons.Rounded.Schedule, stringResource(R.string.partner_sending), tint = ink.copy(alpha = 0.72f), modifier = Modifier.size(13.dp))
                 ChatStatus.Sent -> Icon(Icons.Rounded.Done, stringResource(R.string.partner_sent), tint = ink.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
+                ChatStatus.Delivered -> Icon(Icons.Rounded.DoneAll, stringResource(R.string.partner_delivered), tint = ink.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
                 ChatStatus.Seen -> Icon(Icons.Rounded.DoneAll, stringResource(R.string.partner_seen), tint = if (ink == Color.White) Color(0xFF8FD3FF) else Color(0xFF0B74C4), modifier = Modifier.size(15.dp))
-            }
+            } }
         }
     }
 }

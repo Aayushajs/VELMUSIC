@@ -63,6 +63,18 @@ class App : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var partnerRepository: dagger.Lazy<com.sanayu.music.partner.PartnerRepository>
 
+    @Inject
+    lateinit var callManager: dagger.Lazy<com.sanayu.music.call.CallManager>
+
+    @Inject
+    lateinit var callLines: dagger.Lazy<com.sanayu.music.call.CallLines>
+
+    @Inject
+    lateinit var callPhone: dagger.Lazy<com.sanayu.music.call.CallPhone>
+
+    @Inject
+    lateinit var cinemaDownloads: dagger.Lazy<com.sanayu.music.watch.CinemaDownloads>
+
     override fun startForegroundService(service: Intent): android.content.ComponentName? {
         return try {
             super.startForegroundService(service)
@@ -131,10 +143,23 @@ class App : Application(), SingletonImageLoader.Factory {
                 .collect { com.sanayu.music.partner.DailyNoteWorker.plan(this@App, on = it) }
         }
 
+        // Someone who is linked can be called.
+        applicationScope.launch(Dispatchers.IO) {
+            partnerRepository.get().partners.first { all -> all.any { it.joined } }
+            callPhone.get().register()
+            withContext(Dispatchers.Main) {
+                // Before the lines open: it is what listens to them.
+                callManager.get()
+                callLines.get().start()
+            }
+        }
+
         applicationScope.launch(Dispatchers.IO) {
             delay(5_000L)
             runCatching { com.sanayu.music.extras.updater.UpdateCheckScheduler.sync(this@App) }
             runCatching { com.sanayu.music.intelligence.AudioAnalysisWorker.schedule(this@App) }
+            // A download the system stopped goes on.
+            runCatching { cinemaDownloads.get().startIfWaiting() }
         }
 
         // HTTP/3 for streams on the Play build; streams use OkHttp until (and unless) it is ready.
@@ -326,6 +351,7 @@ class App : Application(), SingletonImageLoader.Factory {
             components {
                 add(com.sanayu.music.localmedia.LocalArtworkFetcher.Factory(this@App))
                 add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { com.music.innertube.SharedHttp.client }))
+                add(com.sanayu.music.network.SmallerCovers(this@App))
                 add(com.sanayu.music.downloads.DownloadCovers.Fallback(this@App))
             }
             crossfade(true)

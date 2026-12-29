@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,11 +31,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.sanayu.music.LocalDatabase
 import com.sanayu.music.R
+import com.sanayu.music.avatar.Avatar
+import com.sanayu.music.avatar.AvatarFace
+import com.sanayu.music.avatar.myAvatar
 import com.sanayu.music.constants.AccountEmailKey
 import com.sanayu.music.constants.AccountNameKey
 import com.sanayu.music.db.entities.Song
 import com.sanayu.music.ui.liquid.Artwork
 import com.sanayu.music.ui.liquid.Liquid
+import com.sanayu.music.ui.liquid.LiquidButton
 import com.sanayu.music.ui.liquid.LiquidTypography
 import com.sanayu.music.ui.liquid.MediaTile
 import com.sanayu.music.ui.liquid.PageMargin
@@ -58,8 +64,12 @@ private fun Identity(imageUrl: String?, compact: Boolean, modifier: Modifier = M
     val name by rememberPreference(AccountNameKey, "")
     val email by rememberPreference(AccountEmailKey, "")
     val colors = Liquid.colors
+    val context = LocalContext.current
+    val face by remember(context) { context.myAvatar }.collectAsStateWithLifecycle(initialValue = null)
+    val avatar = remember(face) { Avatar.of(face) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Artwork(
+        if (avatar != null) AvatarFace(avatar, Modifier.size(if (compact) 46.dp else 64.dp).clip(CircleShape))
+        else Artwork(
             model = imageUrl,
             modifier = Modifier.size(if (compact) 46.dp else 64.dp),
             shape = CircleShape,
@@ -144,10 +154,19 @@ fun ListenerProfileScreen(navController: NavController, imageUrl: String?) {
         onPlay = { songs, index, title -> actions.playSongs(title, songs, index) },
         onMenu = { actions.menu(it) },
         profileHeader = {
+            val context = LocalContext.current
             val recent = recentTracks(12)
             val title = stringResource(R.string.liquid_recently_played)
             Column(Modifier.fillMaxWidth()) {
                 Identity(imageUrl, compact = false, modifier = Modifier.padding(horizontal = PageMargin).padding(top = 14.dp))
+                val face by remember(context) { context.myAvatar }.collectAsStateWithLifecycle(initialValue = null)
+                LiquidButton(
+                    text = stringResource(if (face == null) R.string.avatar_make else R.string.avatar_edit),
+                    icon = Icons.Rounded.Face,
+                    height = 44.dp,
+                    onClick = { navController.navigate("avatar") },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = 14.dp),
+                )
                 if (recent.isNotEmpty()) {
                     Text(title, style = LiquidTypography.title2, color = Liquid.colors.label,
                         modifier = Modifier.padding(horizontal = PageMargin).padding(top = 26.dp, bottom = 12.dp))

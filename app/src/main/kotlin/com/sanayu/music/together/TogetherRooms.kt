@@ -3,7 +3,9 @@ package com.sanayu.music.together
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.music.innertube.SharedHttp
 import com.sanayu.music.R
+import com.sanayu.music.ui.liquid.chat.ChatStatus
 import com.sanayu.music.utils.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonNull
@@ -25,6 +28,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import timber.log.Timber
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -64,6 +72,26 @@ internal fun RoomLine.send(type: String, fields: JsonObjectBuilder.() -> Unit = 
     send(buildJsonObject { put("t", type); fields() })
 
 fun RoomLine.typing() = send("chat.typing")
+fun RoomLine.seen(at: Long) = send("chat.seen") { put("at", at) }
+
+/** Says that what the others wrote in [room] is on this phone now. */
+internal fun RoomLine.received(room: TogetherRoom, meId: String?) {
+    val newest = room.chat.lastOrNull { it.from.id != meId }?.at ?: return
+    if (newest > (room.members.firstOrNull { it.id == meId }?.got ?: 0)) send("chat.got") { put("at", newest) }
+}
+
+/** How far a message of one's own has come: to, and past, everyone who was in the room when it was written. */
+internal fun TogetherChatMessage.progress(members: List<TogetherMember>): ChatStatus {
+    if (pending) return ChatStatus.Sending
+    val others = members.filter { it.id != from.id && it.joinedAt <= at }
+    return when {
+        others.isEmpty() -> ChatStatus.Sent
+        others.all { it.seen >= at } -> ChatStatus.Seen
+        others.all { maxOf(it.got, it.seen) >= at } -> ChatStatus.Delivered
+        else -> ChatStatus.Sent
+    }
+}
+
 fun RoomLine.reactTo(message: TogetherChatMessage, emoji: String?) = send("chat.react") { put("id", message.id); put("emoji", emoji) }
 fun RoomLine.deleteForAll(message: TogetherChatMessage) = send("chat.delete") { put("id", message.id) }
 
@@ -206,6 +234,20 @@ class TogetherRooms @Inject constructor(
         return true
     }
 
+    /** A push brought a message while the room wasn't connected: whoever wrote it hears that it arrived. */
+    internal suspend fun gotByPush(room: SavedRoom, at: Long) {
+        val base = room.base.ifEmpty { TogetherServer.base(context) ?: return }
+        val body = buildJsonObject { put("token", room.token); put("at", at) }.toString().toRequestBody("application/json".toMediaType())
+        val request = Request.Builder().url("$base/v1/rooms/${room.code}/got").post(body).build()
+        withContext(Dispatchers.IO) {
+            try {
+                SharedHttp.client.newCall(request).execute().close()
+            } catch (e: IOException) {
+                Timber.tag("SanayuTogether").d(e, "arrival not told")
+            }
+        }
+    }
+
     fun markRead(code: String) = change(code) { if (it.unread > 0) it.copy(unread = 0) else it }
 
     fun forget(code: String) {
@@ -217,7 +259,7 @@ class TogetherRooms @Inject constructor(
     }
 
     /** Written now, shown at once, and sent as soon as there is a connection to send it over. */
-    fun say(code: String, me: TogetherPerson, line: RoomLine, text: String, kind: String = TogetherChatMessage.KIND_TEXT, track: TogetherTrack? = null, answering: TogetherChatMessage? = null) {
+    fun say(code: String, me: TogetherPerson, line: RoomLine, text: String, kind: String = TogetherChatMessage.KIND_TEXT, track: TogetherTrack? = null, answering: TogetherChatMessage? = null, scan: Boolean = false) {
         val clean = text.trim().take(500)
         if (clean.isEmpty() && track == null) return
         val message = TogetherChatMessage(
@@ -229,6 +271,7 @@ class TogetherRooms @Inject constructor(
             key = UUID.randomUUID().toString(),
             kind = kind,
             track = track,
+            scan = scan && track != null,
         )
         scope.launch { keep(code) { it + message } }
         line.post(message)
@@ -263,6 +306,7 @@ class TogetherRooms @Inject constructor(
         put("kind", message.kind)
         put("text", message.text)
         message.track?.let { put("track", TogetherJson.encodeToJsonElement(TogetherTrack.serializer(), it)) }
+        if (message.scan) put("scan", true)
         put("replyTo", message.replyTo?.let { TogetherJson.encodeToJsonElement(TogetherReply.serializer(), it) } ?: JsonNull)
     }
 

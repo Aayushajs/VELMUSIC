@@ -106,6 +106,8 @@ class TogetherSocket(
     private val http: OkHttpClient,
     private val scope: CoroutineScope,
     private val clock: TogetherClock,
+    /** Waits so long before connecting again, or less when it knows better. */
+    private val pause: suspend (Long) -> Unit = { delay(it) },
 ) {
     sealed interface Event {
         data class Opened(val reconnect: Boolean) : Event
@@ -215,7 +217,7 @@ class TogetherSocket(
         val backoff = min(15_000L, 500L shl min(attempts, 5)) + Random.nextLong(0, 400)
         retryJob?.cancel()
         retryJob = scope.launch {
-            delay(backoff)
+            pause(backoff)
             if (wanted) connect()
         }
     }

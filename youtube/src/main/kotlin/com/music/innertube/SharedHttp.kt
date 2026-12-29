@@ -52,6 +52,12 @@ object SharedHttp {
     val client: OkHttpClient = OkHttpClient.Builder()
         .dispatcher(dispatcher)
         .connectionPool(connectionPool)
+        .addInterceptor { chain ->
+            // Wikimedia turns away programs that don't say who they are: https://w.wiki/4wJS
+            val request = chain.request()
+            val asks = request.header("User-Agent") == null && request.url.host.let { it.endsWith(".wikimedia.org") || it.endsWith(".wikidata.org") }
+            chain.proceed(if (asks) request.newBuilder().header("User-Agent", "SanayuMusic/1.0 (Android music player)").build() else request)
+        }
         .build()
 
     /** For a Ktor OkHttp engine: its own queue and limits, on the shared threads. */

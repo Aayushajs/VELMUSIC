@@ -34,6 +34,7 @@ pipepipe         = "f8982ca9e7"
 tinypinyin = "2.0.3"
 protobuf = "4.33.5"
 zxing = "3.5.4"
+webrtc = "150.7871.10"
 protobufPlugin = "0.9.6"
 smoothCorner = "v1.0.0"
 work = "2.10.0"
@@ -120,6 +121,8 @@ desugaring = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = 
 
 junit = { module = "junit:junit", version.ref = "junit" }
 
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutinesGuava" }
+
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
 
 newpipeextractor  = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newpipeextractor" }
@@ -129,6 +132,7 @@ tinypinyin = { module = "com.github.promeG:tinypinyin", version.ref = "tinypinyi
 
 protobuf-javalite = { module = "com.google.protobuf:protobuf-javalite", version.ref = "protobuf" }
 protobuf-kotlin-lite = { module = "com.google.protobuf:protobuf-kotlin-lite", version.ref = "protobuf" }
+webrtc = { module = "io.github.webrtc-sdk:android", version.ref = "webrtc" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 smoothCorner = { module = "com.github.racra:smooth-corner-rect-android-compose", version.ref = "smoothCorner" }
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }

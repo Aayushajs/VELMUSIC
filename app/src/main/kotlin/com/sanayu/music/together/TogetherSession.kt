@@ -8,6 +8,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import com.sanayu.music.R
+import com.sanayu.music.avatar.myAvatar
 import com.sanayu.music.constants.AccountNameKey
 import com.sanayu.music.constants.ListenTogetherUsernameKey
 import com.sanayu.music.constants.TogetherDeviceIdKey
@@ -20,6 +21,7 @@ import com.sanayu.music.extensions.getQueueWindows
 import com.sanayu.music.extensions.metadata
 import com.sanayu.music.extensions.toMediaItem
 import com.sanayu.music.models.MediaMetadata
+import com.sanayu.music.network.pauseBeforeRetry
 import com.sanayu.music.playback.PlaybackGate
 import com.sanayu.music.playback.PlayerConnection
 import com.sanayu.music.playback.TransportAction
@@ -46,6 +48,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -138,7 +141,7 @@ class TogetherSession @Inject constructor(
     private val http = TogetherSocket.httpClient()
     private val api = TogetherApi(http)
     val clock = TogetherClock()
-    private val socket = TogetherSocket(http, scope, clock)
+    private val socket = TogetherSocket(http, scope, clock) { context.pauseBeforeRetry(it) }
 
     private val _state = MutableStateFlow(State(mode = MODE_PHONE))
     val state: StateFlow<State> = _state.asStateFlow()
@@ -200,6 +203,13 @@ class TogetherSession @Inject constructor(
     init {
         scope.launch { socket.events.collect(::onSocketEvent) }
         scope.launch {
+            context.myAvatar.collect { mine ->
+                val changed = mine != face
+                face = mine
+                if (changed && facesKnown && _state.value.phase == Phase.Live) send("avatar") { put("avatar", mine) }
+            }
+        }
+        scope.launch {
             context.dataStore.data.collect { prefs ->
                 val mode = prefs[TogetherModeKey]?.takeIf { it == MODE_REMOTE } ?: MODE_PHONE
                 cachedLatencyMs = (prefs[TogetherLatencyKey] ?: 0).toLong()
@@ -224,6 +234,13 @@ class TogetherSession @Inject constructor(
         get() = (if (prefsLoaded) cachedUsername else context.dataStore.get(ListenTogetherUsernameKey, ""))
             .trim()
             .ifEmpty { defaultName() }
+
+    /** One's drawn face as it goes to a room; null before one was made. */
+    @Volatile var face: String? = null
+        private set
+
+    /** Whether this room's server knows of faces; an older one would call it a bad message. */
+    private var facesKnown = false
 
     /** The invite page is served by the server that runs the session. */
     fun inviteUrl(code: String): String =
@@ -613,6 +630,7 @@ class TogetherSession @Inject constructor(
         put("v", 1)
         put("name", displayName)
         put("device", deviceId())
+        face?.let { put("avatar", it) }
         put("mode", _state.value.mode)
         if (!_state.value.pair) put("stay", true)
         token?.let { put("token", it) }
@@ -702,8 +720,10 @@ class TogetherSession @Inject constructor(
                 if (type == "chat") {
                     _state.update { it.copy(typing = null) }
                     if (!_state.value.pair) _state.value.code?.let { rooms.heard(it, message, _state.value.meId) }
+                    if (!_state.value.pair) _state.value.room?.let { received(it, _state.value.meId) }
                 }
             }
+            "chat.mark", "watch", "watch.people", "films", "night" -> updateRoom { it.after(type, body) ?: it }
             "chat.refused" -> if (retryJob?.isActive != true) retryJob = scope.launch {
                 delay(RETRY_MS)
                 _state.value.code?.let { rooms.resend(it, this@TogetherSession) }
@@ -764,6 +784,7 @@ class TogetherSession @Inject constructor(
         val room = body.decode("room", TogetherRoom.serializer()) ?: return
         body["s"]?.jsonPrimitive?.longOrNull?.let { clock.seed(it, System.currentTimeMillis()) }
         token = you.str("token")
+        facesKnown = (body["features"] as? JsonArray)?.any { (it as? JsonPrimitive)?.contentOrNull == "avatar" } == true
         val meId = you.str("id")
         val wasHost = _state.value.isHost
         val firstWelcome = _state.value.phase != Phase.Live
@@ -783,6 +804,7 @@ class TogetherSession @Inject constructor(
         if (!_state.value.pair) {
             saveResume()
             rooms.arrived(room, meId, token, base.orEmpty(), this)
+            received(room, meId)
         }
         val st = _state.value
         if (st.isHost) becomeHost(announce = !firstWelcome && !wasHost)

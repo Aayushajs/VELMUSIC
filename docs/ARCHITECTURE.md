@@ -31,6 +31,7 @@ A free Android music player (Kotlin, Jetpack Compose) that plays the YouTube Mus
 | `:youtube` | `youtube/` | The YouTube Music client |
 | `:lyrics-kugou` `:lyrics-lrclib` `:lyrics-better` `:lyrics-youlyplus` `:lyrics-paxsenix` `:lyrics-simpmusic` | `lyrics/<source>/` | One lyrics source each |
 | `:recognition` | `recognition/` | Song recognition |
+| `:cinema` | `cinema/` | The film catalogues: rights holders on YouTube and the Internet Archive |
 | `:artwork-motion` `:artwork-apple` | `artwork/motion/` `artwork/apple/` | Animated artwork |
 | `:artwork-artist` | `artwork/artist/` | Artist videos |
 | `:lyrics-unison` | `lyrics/unison/` | Shared lyrics utilities |
@@ -44,6 +45,7 @@ Inside `app/src/main/kotlin/com/sanayu/music/`:
 ui/liquid/      the design system and every current screen
   shell/          tab bar, navigation, mini player
   home/ player/ settings/ together/ share/ appearance/ launch/ screens/
+  watch/          Cinema: catalogue, title page, player, the panel beside a film watched together
   chat/           message list, composer, emoji and themes, shared by rooms and couples
 ui/component/   older shared components still in use
 ui/menu/        song, album and playlist option sheets
@@ -51,7 +53,12 @@ playback/       MusicService, downloads, audio processors
 together/       Listen Together: the one room being heard (TogetherSession), a look into any
                 other (RoomVisit), and every room the person belongs to (TogetherRooms)
 partner/        phones linked in pairs: each pair's conversation, room, daily notes, notifications
+call/           voice and video calls between partners: WebRTC, signalling, Telecom (docs/CALLING.md)
+sim/            optional: the partner's SIM call makes way for another (docs/SIM_PRIORITY.md)
 studio/         the status maker
+watch/          films: repository, downloads, player, watching together, phone to phone
+avatar/         the drawn faces people have in rooms and chats, and the studio for them
+network/        how good the connection is
 social/         friends, profiles, shared links
 home/           the Home feed builder
 artwork/        cover and animated-artwork resolution
