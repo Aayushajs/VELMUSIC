@@ -58,6 +58,19 @@ You need the code only once. New versions arrive in the app: tap *Update now*.
 </tr>
 </table>
 
+### Calls
+
+<table>
+<tr>
+<td width="50%"><img src="assets/calls-phone.webp" alt="A hand holding a phone that is on a voice call in Sanayu"/></td>
+<td width="50%"><img src="assets/calls-laptop.webp" alt="A laptop on a wooden table showing an incoming video call and the SIM Call Priority page of Sanayu"/></td>
+</tr>
+<tr>
+<td align="center"><b>Voice and video calls</b><br/>With your partner, over the internet</td>
+<td align="center"><b>SIM Call Priority</b><br/>Off until you turn it on</td>
+</tr>
+</table>
+
 ## Features
 
 | | |
