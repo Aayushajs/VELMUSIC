@@ -3,6 +3,8 @@ package com.sanayu.music.partner
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.sanayu.music.call.PastCall
+import com.sanayu.music.sim.SimNumbers
 import com.sanayu.music.together.TogetherServer
 import com.sanayu.music.together.TogetherSession
 import com.sanayu.music.utils.dataStore
@@ -98,7 +100,7 @@ enum class PartnerResult { Ok, BadCode, AlreadyPaired, Unreachable }
 
 /** Links two phones and tells one what the other plays. Everything it knows is kept in DataStore. */
 @Singleton
-class PartnerRepository @Inject constructor(@ApplicationContext private val context: Context) {
+class PartnerRepository @Inject constructor(@ApplicationContext private val context: Context, private val simNumbers: dagger.Lazy<SimNumbers>) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val api = PartnerApi { TogetherServer.base(context) }
 
@@ -225,6 +227,9 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
 
     suspend fun album(id: String): List<AlbumPhoto>? = credential(id)?.let { credential -> orNull("album") { api.album(credential) } }
 
+    /** The calls there have been, newest first; null when they can't be fetched. */
+    suspend fun calls(id: String): List<PastCall>? = credential(id)?.let { credential -> orNull("calls") { api.calls(credential) } }
+
     /** Where a picture is and what opens it. */
     suspend fun photoSource(id: String): PhotoSource? {
         val base = TogetherServer.base(context) ?: return null
@@ -275,6 +280,8 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
 
     private suspend fun forget(id: String) {
         context.dataStore.edit { prefs -> PartnerLinks.write(prefs, PartnerLinks.read(prefs).filterNot { it.id == id }) }
+        // Their phone number was only there for this pair.
+        simNumbers.get().remove(id)
     }
 
     private suspend fun change(id: String, how: (PartnerLink) -> PartnerLink) {

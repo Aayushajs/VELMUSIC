@@ -182,3 +182,7 @@
 -keepclasseswithmembers class com.sanayu.music.together.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+## Calls: WebRTC's native half finds these by name
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**

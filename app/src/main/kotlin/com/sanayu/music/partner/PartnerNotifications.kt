@@ -16,11 +16,15 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.sanayu.music.MainActivity
 import com.sanayu.music.R
+import com.sanayu.music.call.CallManager
+import com.sanayu.music.call.WireCall
 import com.sanayu.music.together.ChatNotifications
 import com.sanayu.music.together.TogetherRooms
 import com.sanayu.music.together.TogetherSession
 import com.sanayu.music.together.title
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -34,11 +38,13 @@ class PartnerNotifications @Inject constructor(
     private val together: TogetherSession,
     private val rooms: TogetherRooms,
     private val chats: ChatNotifications,
+    private val calls: dagger.Lazy<CallManager>,
 ) {
     /** Runs off the main thread: it may fetch the cover. */
     suspend fun onPush(data: Map<String, String>) {
         val type = data["type"]
         if (type == "room_message" || type == "room_request") return onRoomPush(type, data)
+        if (type == "call_invite" || type == "call_over") return onCallPush(type, data)
         val all = repository.partners.first()
         // Older servers don't say whose push it is; with one partner there is nothing to say.
         val partner = data["pair"]?.let { id -> all.firstOrNull { it.id == id } } ?: all.singleOrNull() ?: all.firstOrNull { it.name == data["name"] } ?: return
@@ -80,6 +86,16 @@ class PartnerNotifications @Inject constructor(
         if (type == "room_message") rooms.heardOf(code, from, text, at)
         chats.showRoom(code, room.title(context), from, text, at)
         if (type == "room_message") rooms.gotByPush(room, at)
+    }
+
+    /** Only says that there is a call; what is needed to take it is asked of the server, as this pair. */
+    private suspend fun onCallPush(type: String, data: Map<String, String>) = withContext(Dispatchers.Main) {
+        val id = data["call"] ?: return@withContext
+        if (type == "call_over") return@withContext calls.get().gone(id)
+        calls.get().incoming(
+            pair = data["pair"] ?: return@withContext,
+            call = WireCall(id, video = data["video"] == "1", state = "inviting", at = data["at"]?.toLongOrNull() ?: 0, expires = data["expires"]?.toLongOrNull() ?: 0),
+        )
     }
 
     fun showDailyNote(title: String, text: String) = show(

@@ -142,6 +142,8 @@ fun settingsCatalog(): List<SettingsEntry> = listOf(
     SettingsEntry("Listen Together", "Listen Together", "settings/together", "together session jam room sync party invite code"),
     SettingsEntry("Headphone delay", "Listen Together", "settings/together", "bluetooth latency sync delay together"),
     SettingsEntry("Listen Together server", "Listen Together", "settings/together", "together server self host workers"),
+    SettingsEntry("Internet calls", "Calls", "settings/calls", "voice video call partner phone ring"),
+    SettingsEntry("SIM Call Priority", "Calls", "settings/calls", "phone app dialer sim mobile call waiting partner"),
 
     // Privacy
     SettingsEntry("Pause listening history", "Privacy", "settings/privacy", "history pause private"),

@@ -4,10 +4,12 @@ import { push } from "./push.js";
 import { playlistRoute } from "./playlists.js";
 import { linesRoute } from "./lines.js";
 import { pairPhoto, pairRoute, pairSocket } from "./pair.js";
+import { callRoute } from "./call.js";
 import { cleanMedia, controlWatch, sameMedia, startWatch, watchPosition } from "./watch.js";
 
 export { LineBook } from "./lines.js";
 export { CouplePair } from "./pair.js";
+export { CallRoom } from "./call.js";
 
 /**
  * Sanayu Together — the room server.
@@ -95,6 +97,10 @@ async function route(request, env) {
 
   if (path === "/v1/pairs/socket" && method === "GET") return pairSocket(request, env);
   if (path.startsWith("/v1/pairs/photos") || path.startsWith("/v1/pairs/voices")) return pairPhoto(request, env, path);
+  if (path.startsWith("/v1/pairs/call")) {
+    const answer = await callRoute(request, env, path);
+    if (answer) return answer;
+  }
   if (path.startsWith("/v1/pairs")) {
     const answer = await pairRoute(request, env, path);
     if (answer) return json(answer[1], answer[0]);

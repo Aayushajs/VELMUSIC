@@ -558,7 +558,9 @@ export class CouplePair extends DurableObject {
 
   async unlink(secret) {
     if (!(await this.sides(secret))) return [401, { error: "unauthorized" }];
+    const id = await this.ctx.storage.get("id");
     await this.ctx.storage.deleteAll();
+    if (id) await this.env.CALLS.get(this.env.CALLS.idFromName(id)).forget();
     for (const ws of this.ctx.getWebSockets()) ws.close(4410, "unlinked");
     return [200, { unlinked: true }];
   }
@@ -621,6 +623,26 @@ export class CouplePair extends DurableObject {
       }
       return [503, { error: "busy" }];
     });
+  }
+
+  // For the pair's calls (call.js)
+
+  /** Which of the two [secret] belongs to, or null. */
+  async callSide(secret, id) {
+    const s = await this.sides(secret);
+    if (!s) return null;
+    await this.knowId(id);
+    return s.me.hash;
+  }
+
+  async callMembers() {
+    return ((await this.ctx.storage.get("members")) ?? []).map(({ hash, name }) => ({ hash, name }));
+  }
+
+  /** Wakes the phone of [side] for a call; answers what push() does, or "off" without an address for it. */
+  async ring(side, data) {
+    const member = ((await this.ctx.storage.get("members")) ?? []).find((m) => m.hash === side);
+    return member?.token ? this.deliverTo(member, data, true, "call") : "off";
   }
 
   async deliverTo(member, data, urgent, topic) {

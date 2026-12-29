@@ -173,6 +173,13 @@ fun NavGraphBuilder.navigationBuilder(
         com.sanayu.music.partner.PartnerAlbumScreen(navController, entry.arguments?.getString("id").orEmpty())
     }
 
+    screen("partner/calls?id={id}", listOf(navArgument("id") { type = NavType.StringType; defaultValue = "" })) { entry ->
+        com.sanayu.music.ui.liquid.call.CallsScreen(navController, entry.arguments?.getString("id").orEmpty())
+    }
+    screen("partner/sim?id={id}", listOf(navArgument("id") { type = NavType.StringType; defaultValue = "" })) { entry ->
+        com.sanayu.music.ui.liquid.call.SimPriorityScreen(navController, entry.arguments?.getString("id").orEmpty())
+    }
+
     // "new" links one more; without an id it is whoever's page was open last.
     screen(
         route = com.sanayu.music.ui.liquid.together.PARTNER_ROUTE,
@@ -586,6 +593,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     screen("settings/together") {
         com.sanayu.music.ui.liquid.settings.TogetherSettingsScreen(navController)
+    }
+
+    screen("settings/calls") {
+        com.sanayu.music.ui.liquid.settings.CallsSettingsScreen(navController)
     }
 
     screen("settings/integrations/listen_together") {

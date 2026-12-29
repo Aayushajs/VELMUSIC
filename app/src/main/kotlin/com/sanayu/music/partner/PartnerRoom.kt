@@ -16,17 +16,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -38,9 +41,11 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -73,6 +78,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.music.innertube.models.WatchEndpoint
 import com.sanayu.music.R
+import com.sanayu.music.call.InternetCallsKey
+import com.sanayu.music.call.OngoingCall
 import com.sanayu.music.models.MediaMetadata
 import com.sanayu.music.models.toMediaMetadata
 import com.sanayu.music.playback.PlayerConnection
@@ -92,6 +99,7 @@ import com.sanayu.music.ui.liquid.LiquidPullDownMenu
 import com.sanayu.music.ui.liquid.LiquidTypography
 import com.sanayu.music.ui.liquid.MenuAction
 import com.sanayu.music.ui.liquid.MenuDivider
+import com.sanayu.music.ui.liquid.call.call
 import com.sanayu.music.ui.liquid.chat.ChatActions
 import com.sanayu.music.ui.liquid.chat.ChatComposer
 import com.sanayu.music.ui.liquid.chat.ChatItem
@@ -118,6 +126,7 @@ import com.sanayu.music.watch.CinemaPlayerActivity
 import com.sanayu.music.watch.Place
 import com.sanayu.music.watch.titleId
 import com.sanayu.music.ui.liquid.together.TogetherAddSongs
+import com.sanayu.music.utils.rememberPreference
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
@@ -285,6 +294,10 @@ internal fun ColumnScope.PartnerRoom(
     val voices = remember(pair) { VoicePlayer(scope, viewModel::voiceFile) { currentConnection } }
     DisposableEffect(voices) { onDispose { recorder.cancel(); voices.stop() } }
     val record = rememberRecordStarter(recorder) { Toast.makeText(context, R.string.partner_voice_refused, Toast.LENGTH_LONG).show() }
+    // A call has the microphone and the ear to itself.
+    val calling by OngoingCall.active.collectAsState()
+    val internetCalls by rememberPreference(InternetCallsKey, true)
+    LaunchedEffect(calling) { if (calling) { recorder.cancel(); voices.stop() } }
     fun sendRecording() { recorder.finish()?.let(viewModel::sendVoice) }
     var tray by rememberSaveable { mutableStateOf(false) }
     var openPhoto by remember { mutableStateOf<Long?>(null) }
@@ -302,7 +315,16 @@ internal fun ColumnScope.PartnerRoom(
         },
         onBack = { navController.popBackStack() },
         onTitle = { naming = true },
-    ) { PairMenu(partner, viewModel, navController) { naming = true } }
+    ) {
+        // One that is on can still be gone back to.
+        if (internetCalls || calling) {
+            GlassIconButton(Icons.Rounded.Call, { call(context, pair, video = false) }, contentDescription = stringResource(if (calling) R.string.call_return else R.string.call_voice))
+            Spacer(Modifier.width(8.dp))
+            GlassIconButton(Icons.Rounded.Videocam, { call(context, pair, video = true) }, contentDescription = stringResource(if (calling) R.string.call_return else R.string.call_video))
+            Spacer(Modifier.width(8.dp))
+        }
+        PairMenu(partner, viewModel, navController) { naming = true }
+    }
 
     val dates = datesLine(partner, remember { LocalDate.now() })
     val scene = rememberSceneMoment(state)
@@ -442,7 +464,12 @@ internal fun ColumnScope.PartnerRoom(
         maxLength = 1000,
         onMore = { composer.closePanel(); focus.clearFocus(); tray = !tray },
         moreOpen = tray,
-        onRecord = { tray = false; focus.clearFocus(); voices.stop(); record() },
+        onRecord = {
+            tray = false
+            focus.clearFocus()
+            voices.stop()
+            if (calling) Toast.makeText(context, R.string.call_no_recording, Toast.LENGTH_SHORT).show() else record()
+        },
         onPicture = { viewModel.sendPhoto(context, it, sticker = true) },
     )
 }
@@ -557,6 +584,7 @@ private fun PairMenu(partner: Partner, viewModel: PartnerViewModel, navControlle
             onDismiss = { confirmUnlink = false },
         )
     }
+    val internetCalls by rememberPreference(InternetCallsKey, true)
     val entries = buildList {
         add(MenuAction(stringResource(R.string.theme_title), Icons.Rounded.Palette) {
             focus.clearFocus()
@@ -566,6 +594,8 @@ private fun PairMenu(partner: Partner, viewModel: PartnerViewModel, navControlle
                 }
             }
         })
+        if (internetCalls) add(MenuAction(stringResource(R.string.calls_title), Icons.Rounded.Call) { navController.navigate("partner/calls?id=${partner.id}") })
+        add(MenuAction(stringResource(R.string.sim_title), Icons.Rounded.SimCard) { navController.navigate("partner/sim?id=${partner.id}") })
         add(MenuAction(stringResource(R.string.partner_album), Icons.Rounded.PhotoLibrary) { navController.navigate("partner/photos?id=${partner.id}") })
         add(MenuAction(stringResource(R.string.room_name), Icons.Rounded.Edit, onClick = onName))
         add(MenuAction(stringResource(R.string.dates_since)) { choosing = "since" })

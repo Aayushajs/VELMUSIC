@@ -22,6 +22,18 @@ AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 # Every episode of a series on YouTube (src/playlists.js) needs a key for the YouTube Data API v3, a secret:
 # npx wrangler secret put YOUTUBE_API_KEY -c together/wrangler.toml. Without it the app shows the newest fifteen.
 
+# Calls (src/call.js, docs/CALLING.md). Comma-separated. STUN only tells a phone its own public address.
+STUN_URLS = "stun:stun.cloudflare.com:3478"
+# Your own coturn, for the calls that can't go from phone to phone: UDP first, then TCP, then TLS. For example
+# "turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp,turns:turn.example.com:443?transport=tcp"
+# Its shared secret is a secret here too: npx wrangler secret put TURN_SECRET -c together/wrangler.toml
+# Without both, a call between two phones that can't reach each other fails, and says so.
+TURN_URLS = ""
+# How long a TURN password works, in seconds.
+TURN_TTL_SECONDS = "7200"
+# "relay" sends every call through TURN, which also hides the phones' addresses from each other.
+CALL_ICE_POLICY = "all"
+
 [ai]
 binding = "AI"
 
@@ -39,6 +51,11 @@ class_name = "CouplePair"
 name = "LINES"
 class_name = "LineBook"
 
+# Voice and video calls of a linked pair: ringing and connecting only, never sound or picture.
+[[durable_objects.bindings]]
+name = "CALLS"
+class_name = "CallRoom"
+
 # SQLite-backed Durable Objects are the kind the Workers Free plan includes.
 [[migrations]]
 tag = "v1"
@@ -51,3 +68,7 @@ new_sqlite_classes = ["CouplePair"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["LineBook"]
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["CallRoom"]

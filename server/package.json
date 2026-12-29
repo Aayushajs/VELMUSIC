@@ -13,6 +13,7 @@
     "together:dev:two": "wrangler dev -c together/wrangler.toml --port 8789 --inspector-port 9331 --var ROOM_SIZE:2",
     "together:test": "node together/test/couple.mjs",
     "together:test:pair": "node together/test/pair.mjs",
+    "together:test:call": "node together/test/call.mjs",
     "together:test:group": "node together/test/smoke.mjs",
     "together:test:watch": "node together/test/watch.mjs",
     "together:test:lines": "node together/test/lines.mjs",

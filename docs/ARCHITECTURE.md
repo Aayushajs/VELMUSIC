@@ -53,6 +53,8 @@ playback/       MusicService, downloads, audio processors
 together/       Listen Together: the one room being heard (TogetherSession), a look into any
                 other (RoomVisit), and every room the person belongs to (TogetherRooms)
 partner/        phones linked in pairs: each pair's conversation, room, daily notes, notifications
+call/           voice and video calls between partners: WebRTC, signalling, Telecom (docs/CALLING.md)
+sim/            optional: the partner's SIM call makes way for another (docs/SIM_PRIORITY.md)
 studio/         the status maker
 watch/          films: repository, downloads, player, watching together, phone to phone
 avatar/         the drawn faces people have in rooms and chats, and the studio for them

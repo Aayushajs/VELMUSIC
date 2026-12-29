@@ -64,6 +64,15 @@ class App : Application(), SingletonImageLoader.Factory {
     lateinit var partnerRepository: dagger.Lazy<com.sanayu.music.partner.PartnerRepository>
 
     @Inject
+    lateinit var callManager: dagger.Lazy<com.sanayu.music.call.CallManager>
+
+    @Inject
+    lateinit var callLines: dagger.Lazy<com.sanayu.music.call.CallLines>
+
+    @Inject
+    lateinit var callPhone: dagger.Lazy<com.sanayu.music.call.CallPhone>
+
+    @Inject
     lateinit var cinemaDownloads: dagger.Lazy<com.sanayu.music.watch.CinemaDownloads>
 
     override fun startForegroundService(service: Intent): android.content.ComponentName? {
@@ -132,6 +141,17 @@ class App : Application(), SingletonImageLoader.Factory {
             com.sanayu.music.partner.PartnerPush.register(this@App, partnerRepository.get())
             partnerRepository.get().partners.map { all -> all.any { it.joined && it.dailyNotes } }.distinctUntilChanged()
                 .collect { com.sanayu.music.partner.DailyNoteWorker.plan(this@App, on = it) }
+        }
+
+        // Someone who is linked can be called.
+        applicationScope.launch(Dispatchers.IO) {
+            partnerRepository.get().partners.first { all -> all.any { it.joined } }
+            callPhone.get().register()
+            withContext(Dispatchers.Main) {
+                // Before the lines open: it is what listens to them.
+                callManager.get()
+                callLines.get().start()
+            }
         }
 
         applicationScope.launch(Dispatchers.IO) {

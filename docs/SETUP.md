@@ -58,7 +58,11 @@ The APK lands in `app/build/outputs/apk/`. On Windows use `gradlew.bat`. For the
 3. Add the SHA-1 of the key you sign with to each, or Google sign-in will fail.
 4. Download `google-services.json` into `app/`.
 
-## 5. Optional: release builds
+## 5. Optional: calls
+
+Voice and video calls work between two emulators or two phones on one network with nothing set up beyond the Together server (`npm run together:dev` in `server/`). For calls between any two networks you need a TURN relay of your own, and for ringing while the app is closed a `gms` build with Firebase. [CALLING.md](CALLING.md) has both.
+
+## 6. Optional: release builds
 
 Release builds are signed, and stop at the signing step without a key. Create your own keystore, keep it outside the repository, and tell Gradle where it is:
 

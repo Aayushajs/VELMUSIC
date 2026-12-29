@@ -505,9 +505,13 @@ dependencies {
     // QR codes for Listen Together invites
     implementation(libs.zxing.core)
 
+    // Voice and video calls between partners (call/): WebRTC, built from Google's source
+    implementation(libs.webrtc)
+
     coreLibraryDesugaring(libs.desugaring)
     testImplementation(libs.junit)
     testImplementation(libs.quickjs.kt.jvm)
+    testImplementation(libs.coroutines.test)
     // Compose tests that draw a screen on a device (app/src/androidTest); the manifest
     // artifact gives debug builds the empty activity those tests draw in.
     androidTestImplementation(libs.androidx.test.ext.junit)

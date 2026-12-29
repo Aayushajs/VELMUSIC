@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
@@ -73,6 +74,7 @@ fun SettingsHomeScreen(navController: NavController) {
     val peopleAndRooms = listOf(
         Category(stringResource(R.string.social_title), "settings/social", rememberVectorPainter(Icons.Rounded.People)),
         Category(stringResource(R.string.listen_together), "settings/together", painterResource(R.drawable.group)),
+        Category(stringResource(R.string.calls_title), "settings/calls", rememberVectorPainter(Icons.Rounded.Call)),
     )
     val storageAndData = listOf(
         Category("Downloads & Storage", "settings/storage", painterResource(R.drawable.download)),
@@ -230,7 +232,7 @@ private val BehaviourNames = mapOf("Count a listen after" to "Count songs after"
 
 private val VisibleRoutes = setOf(
     "settings/player",
-    "settings/social", "settings/appearance", "settings/audio", "settings/equalizer", "settings/audio/effects", "settings/audio/transition", "settings/customize", "settings/youtube", "settings/integrations", "settings/spotify_import", "settings/storage", "settings/backup_restore", "settings/discord", "settings/together",
+    "settings/social", "settings/appearance", "settings/audio", "settings/equalizer", "settings/audio/effects", "settings/audio/transition", "settings/customize", "settings/youtube", "settings/integrations", "settings/spotify_import", "settings/storage", "settings/backup_restore", "settings/discord", "settings/together", "settings/calls",
     "settings/integrations/listen_together", "settings/supported_links", "settings/about", "settings/changelog", "settings/update",
 )
 

@@ -906,6 +906,8 @@ class MainActivity : ComponentActivity() {
                     currentRoute == "card" ||
                     currentRoute == "studio" ||
                     routePath == "partner/photos" ||
+                    routePath == "partner/calls" ||
+                    routePath == "partner/sim" ||
                     currentRoute == "login" ||
                     currentRoute == "ambient_mode" ||
                     currentRoute == "uptime" ||

@@ -129,6 +129,30 @@ for the look the two share,
 `got {id}` when a message reached the phone (the other gets `got {id}`, and `got` in its `hello`; after a push it is
 `POST /v1/pairs/got {id}`, with the push's `id`), and `avatar {avatar}`, which the other phone gets as it is and finds in its `hello`. A `song` may carry `scan: true`. `send` with `kind: "film"` and `film {id, title, episode, name?, poster?, durationMs?}` (an Internet Archive title, or with `kind` `youtube` or `file` as in `watch.start`) invites to watch it; its `text` says so for an app that doesn't know the kind. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
 
+## Calls
+
+Voice and video between the two phones of a pair (`src/call.js`; setting up and limits are in [docs/CALLING.md](../../docs/CALLING.md)). The sound and the picture never come here.
+
+- `GET /v1/pairs/call/socket` (WebSocket) and `GET /v1/pairs/calls` (`{calls: [{id, mine, video, at, duration, outcome}]}`, newest first), both with `Authorization: Bearer <pairId.secret>`. A phone has one call connection; a newer one closes the older with 4408. Unlinking closes both with 4410. `ping` is answered with `pong`.
+- Frames are `{t, call, token, …}`. `token` is given to each phone for each call, and every message but `call.invite` needs it. A pair has at most one call.
+- States: `inviting` → `ringing` → `accepted` → `connected` ⇄ `reconnecting`. Ringing lasts 45 s, finding each other 45 s, a phone may be away from the server for 90 s.
+
+| Phone says | The server does |
+|---|---|
+| `call.invite {video}` | Answers `call.invited {call}`, sends the other phone `call.invite {call}` or a push. At most 6 a minute. Said again for the same call it changes nothing. If the other one is calling too, that call is accepted instead: `call.accepted {call, insteadOf}` |
+| `call.ringing` | Passes it on |
+| `call.accept` | `call.accepted {call}` to this phone, `call.accept {ice}` to the caller. Counts once |
+| `call.decline {reason?: "busy"}`, `call.cancel`, `call.end`, `call.failed {reason}` | Ends the call and tells the other phone |
+| `call.offer {sdp, round}`, `call.answer {sdp, round}`, `call.ice {round, candidates: [{mid, line, sdp}]}` | Passes them on once the call is accepted, or holds them, in memory only, while the other phone is between two connections. Only the caller offers; `round` counts the offers |
+| `call.reconnect` | Asks the caller for a new offer |
+| `call.connected` | Notes when the call began |
+| `call.media {mic, camera, held, weak}` | Passes it on: muted or not, camera on, its picture paused for the voice's sake, "I can hardly receive" |
+| `call.turn` | Answers `call.turn {ice}` with fresh TURN passwords |
+
+On connecting, `call.hello {now, call}` says what is going on, with fresh `ice` if the call is answered. The server also says `call.timeout`, `call.failed {reason: busy | unreachable | no_partner | slow_down | no_connection | lost | media | permission}` and `call.error {code}` for a message it refuses. `ice` is `{servers: [{urls, username, credential}], relay, policy, ttl}`.
+
+Pushes: `call_invite {call, name, video, at, expires, pair}` and `call_over {call, video, at, pair}`. No token, SDP, address or TURN password is ever in one, and none is logged or stored.
+
 ## Upkeep
 
 A host who drops is given 45 s to come back before the room is handed on. Members away 10 min are forgotten. An empty

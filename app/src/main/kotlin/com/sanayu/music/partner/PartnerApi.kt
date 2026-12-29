@@ -1,5 +1,7 @@
 package com.sanayu.music.partner
 
+import com.sanayu.music.call.PastCall
+import com.sanayu.music.call.PastCalls
 import com.sanayu.music.together.TogetherJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -87,6 +89,9 @@ internal class PartnerApi(private val base: () -> String?) {
 
     suspend fun album(credential: String): List<AlbumPhoto> =
         TogetherJson.decodeFromString(Album.serializer(), call("GET", "/v1/pairs/photos", credential)).photos
+
+    suspend fun calls(credential: String): List<PastCall> =
+        TogetherJson.decodeFromString(PastCalls.serializer(), call("GET", "/v1/pairs/calls", credential)).calls
 
     suspend fun savePhoto(credential: String, jpeg: ByteArray): Long =
         TogetherJson.decodeFromString(SavedPhoto.serializer(), upload("photos", credential, jpeg, "image/jpeg")).photo

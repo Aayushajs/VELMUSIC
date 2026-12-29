@@ -79,6 +79,7 @@ Each of these is off until you choose it, and stops when you disconnect it.
 | **Sanayu Social** | Your Google sign-in identifies your account. Your profile, your friends list and the song you're playing are stored so friends can see them. | Sanayu's servers |
 | **Listen Together** | The name you pick, the shared queue, votes, reactions and chat, so everyone in the room stays in step, and an address for notifications of new messages. Your avatar, if you made one, whether a message reached your phone and whether you read it, and the film a room is watching with its position. A room keeps its last 200 messages, and is deleted once nobody has opened it for 30 days. | Sanayu's servers |
 | **Your own films, together** | The film, straight from your phone to someone in the room who is on the same Wi-Fi or hotspot, after you allow it. The room only gets its name, length and fingerprint, and passes on where to connect. | The person you allow |
+| **Calls with your partner** | Sound, and video if you turn the camera on, encrypted and straight from phone to phone, or through a relay that can't read it when there is no direct way. Your two phones learn each other's internet address, as in any direct call. The server passes on what they need to connect and keeps a list of the pair's last 200 calls: who called, when, how long, and whether it was answered. To find its own address, your phone asks a Cloudflare server. Calls aren't recorded. Unlinking deletes the list. | Your partner, Sanayu's servers |
 | **Shared playlist links** | The playlist's name and songs, so the link can open it. | Sanayu's servers |
 | **Spotify** | Sanayu reads your playlists, Liked Songs and mixes from your account. | Spotify |
 | **Discord** | The song you're playing appears as your status. | Discord |
@@ -91,7 +92,10 @@ Sanayu's servers run on Cloudflare. They hold what the features above need and n
 | Permission | Why |
 | :-- | :-- |
 | Music and audio | To play the audio files on your phone |
-| Microphone | Song recognition, only while you use it |
+| Microphone | Song recognition, voice messages and calls, only while you use them |
+| Camera | Video calls, only while your camera is on in one |
+| Phone app, phone calls | Only if you turn on SIM Call Priority, which is off by default: to show your SIM calls and end your partner's when somebody else calls. Your partner's number is kept encrypted on your phone and is never sent. The app doesn't read your contacts or your call history. While it is your Phone app, Android also gives it the microphone, camera and notification permissions; it uses them for nothing more than the rows here say, and doesn't record your calls |
+| Full-screen notifications, calls | To show an incoming call over the lock screen and keep it apart from your phone calls |
 | Notifications | Playback controls and download progress |
 | Network / SIM country | To pick which country's charts to show. The country never leaves your phone except as part of the chart request to YouTube |
 
