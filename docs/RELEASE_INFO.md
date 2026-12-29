@@ -2,6 +2,18 @@
 
 The same notes appear in the app under *Settings → About → What's New*. APKs are on the [Releases](https://github.com/Aayushajs/VELMUSIC/releases) page. `scripts/release.sh` publishes the section whose heading is the current version.
 
+## 1.1.3
+
+- **Calls between partners:** talk or see each other over the internet, right from your room.
+- **SIM Call Priority:** when you're on a normal SIM call with your partner and somebody else rings, your partner's call ends by itself so the new one can get through. A daily timer can limit it to certain hours. It needs Android 10 or later and Call Waiting on your SIM, and makes Sanayu your Phone app while it is on. It is new and depends on your operator, so try it once before you count on it.
+- **Your choice:** both kinds of calls have their own switch in *Settings → Calls*. SIM Call Priority is off until you turn it on.
+- **Films and series:** watch them alone or together in a room, also videos from your own phone.
+- **Your own avatar:** draw one, and your partner and rooms see it.
+- **Chats:** a second tick shows when a message has reached the other phone.
+- **Choosing a song to send** is easier, and you can hear it first.
+- **Slow internet:** covers are smaller on a weak connection.
+- An update that was already installed is no longer offered again.
+
 ## 1.1.2
 
 - **Several rooms at once:** be in several rooms and linked with several people. Each has its own chat and songs, and your own queue waits for you.
