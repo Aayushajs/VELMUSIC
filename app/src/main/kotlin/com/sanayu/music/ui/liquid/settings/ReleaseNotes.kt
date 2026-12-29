@@ -21,6 +21,9 @@ val SanayuReleases: List<Release> = sortReleaseHistory(listOf(
         version = "1.1.4",
         date = null,
         summary = "Calls that go through, and your own Phone app back.",
+        new = listOf(
+            "The call button asks how: a normal call from your SIM, or a voice or video call over the internet. Your partner's number is asked once and stays on your phone.",
+        ),
         improved = listOf(
             "SIM Call Priority no longer makes Sanayu your Phone app. If you turned it on before, open its page and tap Use my own Phone app again.",
             "SIM Call Priority says what your phone will ask before you turn it on, and what to do when Android refuses.",

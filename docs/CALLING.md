@@ -130,7 +130,8 @@ The `foss` build has no Google code and so no push. Keeping a connection open in
 
 ## Android
 
-- Settings → Calls → Internet calls turns all of this off for one phone (`InternetCallsKey`, on by default). The call buttons go away, and a call from the partner is declined at once: no ringing, no missed call. The server isn't told in advance, so the caller sees "declined".
+- Settings → Calls → Internet calls turns all of this off for one phone (`InternetCallsKey`, on by default). The internet calls go from the call sheet, the video button goes away, and a call from the partner is declined at once: no ringing, no missed call. The server isn't told in advance, so the caller sees "declined".
+- The call button in the room and on the Calls page opens a sheet (`CallSheet.kt`): *Normal Call*, *Internet Call* or *Internet Video Call*. A normal call isn't one of the calls described here. Android places it over the SIM (`TelecomManager.placeCall`) and the owner's own Phone app shows it. It needs `CALL_PHONE`, asked at the first call; after a no, that Phone app opens with the number in it. The number is the one SIM Call Priority uses ([SIM_PRIORITY.md](SIM_PRIORITY.md)): asked once, kept encrypted on the phone, and never sent. Saving it doesn't turn SIM Call Priority on.
 - The app registers as a *self-managed* calling app with Telecom. It isn't a dialler, and doesn't ask to be one. Android then handles headset and car buttons and keeps app calls and mobile calls apart. On phones where Telecom refuses, the app does its own audio routing.
 - `RECORD_AUDIO` and `CAMERA` are asked for at the first call that needs them. Without the camera a call goes on by voice. `USE_FULL_SCREEN_INTENT` may be off on Android 14 and later; the call then shows as a notification, and the Calls page offers the setting.
 - Music pauses through audio focus while a call rings and lasts, and comes back afterwards. `CallAudioPolicy` is unchanged.

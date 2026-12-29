@@ -100,6 +100,8 @@ import com.sanayu.music.ui.liquid.LiquidTypography
 import com.sanayu.music.ui.liquid.MenuAction
 import com.sanayu.music.ui.liquid.MenuDivider
 import com.sanayu.music.ui.liquid.call.call
+import com.sanayu.music.ui.liquid.call.hasSim
+import com.sanayu.music.ui.liquid.call.rememberCallSheet
 import com.sanayu.music.ui.liquid.chat.ChatActions
 import com.sanayu.music.ui.liquid.chat.ChatComposer
 import com.sanayu.music.ui.liquid.chat.ChatItem
@@ -297,6 +299,8 @@ internal fun ColumnScope.PartnerRoom(
     // A call has the microphone and the ear to itself.
     val calling by OngoingCall.active.collectAsState()
     val internetCalls by rememberPreference(InternetCallsKey, true)
+    val simCalls = remember { hasSim(context) }
+    val askHow = rememberCallSheet(pair, name)
     LaunchedEffect(calling) { if (calling) { recorder.cancel(); voices.stop() } }
     fun sendRecording() { recorder.finish()?.let(viewModel::sendVoice) }
     var tray by rememberSaveable { mutableStateOf(false) }
@@ -317,9 +321,11 @@ internal fun ColumnScope.PartnerRoom(
         onTitle = { naming = true },
     ) {
         // One that is on can still be gone back to.
-        if (internetCalls || calling) {
-            GlassIconButton(Icons.Rounded.Call, { call(context, pair, video = false) }, contentDescription = stringResource(if (calling) R.string.call_return else R.string.call_voice))
+        if (internetCalls || calling || simCalls) {
+            GlassIconButton(Icons.Rounded.Call, { if (calling) call(context, pair, video = false) else askHow() }, contentDescription = stringResource(if (calling) R.string.call_return else R.string.call_how))
             Spacer(Modifier.width(8.dp))
+        }
+        if (internetCalls || calling) {
             GlassIconButton(Icons.Rounded.Videocam, { call(context, pair, video = true) }, contentDescription = stringResource(if (calling) R.string.call_return else R.string.call_video))
             Spacer(Modifier.width(8.dp))
         }

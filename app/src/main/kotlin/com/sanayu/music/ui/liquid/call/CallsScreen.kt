@@ -105,6 +105,7 @@ fun CallsScreen(navController: NavController, pair: String, viewModel: CallsView
     val name = partner?.name.orEmpty()
     // The server writes a call down when it ends.
     LaunchedEffect(pair, ongoing?.live) { if (ongoing?.live != true) viewModel.load(pair) }
+    val askHow = rememberCallSheet(pair, name)
     var fullScreen by remember { mutableStateOf(true) }
     LifecycleResumeEffect(Unit) {
         fullScreen = CallPermissions.fullScreen(context)
@@ -123,7 +124,7 @@ fun CallsScreen(navController: NavController, pair: String, viewModel: CallsView
                     Text(name, style = LiquidTypography.title2, color = colors.label, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val live = ongoing?.live == true
-                        LiquidButton(stringResource(if (live) R.string.call_return else R.string.call_voice), { call(context, pair, false) }, Modifier.weight(1f), Icons.Rounded.Call, ButtonTone.Filled, enabled = partner?.joined == true)
+                        LiquidButton(stringResource(if (live) R.string.call_return else R.string.call_how), { if (live) call(context, pair, false) else askHow() }, Modifier.weight(1f), Icons.Rounded.Call, ButtonTone.Filled, enabled = partner?.joined == true)
                         if (!live) LiquidButton(stringResource(R.string.call_video), { call(context, pair, true) }, Modifier.weight(1f), Icons.Rounded.Videocam, enabled = partner?.joined == true)
                     }
                 }

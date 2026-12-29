@@ -1,27 +1,15 @@
 package com.sanayu.music.ui.liquid.call
 
-import android.app.Activity
 import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
-import android.provider.ContactsContract
 import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,15 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -51,12 +32,8 @@ import com.sanayu.music.sim.SimHours
 import com.sanayu.music.sim.SimNumbers
 import com.sanayu.music.sim.SimRole
 import com.sanayu.music.sim.SimSight
-import com.sanayu.music.sim.e164
 import com.sanayu.music.sim.masked
-import com.sanayu.music.ui.liquid.Liquid
 import com.sanayu.music.ui.liquid.LiquidAlert
-import com.sanayu.music.ui.liquid.LiquidButton
-import com.sanayu.music.ui.liquid.LiquidTypography
 import com.sanayu.music.ui.liquid.settings.SettingsActionRow
 import com.sanayu.music.ui.liquid.settings.SettingsPage
 import com.sanayu.music.ui.liquid.settings.SettingsRow
@@ -65,6 +42,7 @@ import com.sanayu.music.ui.liquid.settings.SettingsToggleRow
 import com.sanayu.music.ui.liquid.settings.SettingsValueRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -77,6 +55,9 @@ import javax.inject.Inject
 class SimPriorityViewModel @Inject constructor(private val repository: PartnerRepository, private val numbers: SimNumbers, val role: SimRole) : ViewModel() {
     fun partner(pair: String) = repository.partners.map { all -> all.firstOrNull { it.id == pair } }
     fun saved(pair: String) = numbers.saved.map { it?.get(pair) }
+
+    /** Once the numbers have been read; null without one. */
+    fun withNumber(pair: String, then: (String?) -> Unit) { viewModelScope.launch { then(numbers.saved.filterNotNull().first()[pair]?.number) } }
     fun save(pair: String, number: String, then: () -> Unit) { viewModelScope.launch { numbers.save(pair, number); then() } }
 
     /** Android may close the app when it stops being the Phone app, so that comes last. */
@@ -105,7 +86,7 @@ class SimPriorityViewModel @Inject constructor(private val repository: PartnerRe
     fun refused() = numbers.settle()
 }
 
-private enum class Step { Setup, Typing, Sure, Role, Closed, Denied, Off, Remove }
+private enum class Step { Role, Closed, Denied, Off, Remove }
 
 /** SIM Call Priority for one pair: on or off, the partner's number, and what the phone allows. */
 @Composable
@@ -148,9 +129,6 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
     LaunchedEffect(saved?.on == true) { if (saved?.on == true && step == null && !phoneApp && viewModel.role.answered && viewModel.role.missing.isNotEmpty()) step = Step.Role }
     // The number is being chosen because the switch was turned, not only to change it.
     var turningOn by rememberSaveable { mutableStateOf(false) }
-    // Not saved with the page: it's a phone number.
-    var found by remember { mutableStateOf<String?>(null) }
-    var wrong by rememberSaveable { mutableStateOf(false) }
 
     var askedAt by rememberSaveable { mutableStateOf(0L) }
     val askRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -166,23 +144,11 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
         turningOn = false
         if (viewModel.role.held) viewModel.turnOn(pair) else step = Step.Role
     }
-    fun check(raw: String?) {
-        found = e164(context, raw)
-        wrong = found == null
-        step = if (wrong) Step.Typing else Step.Sure
-    }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val chosen = result.data?.data
-        if (result.resultCode == Activity.RESULT_OK && chosen != null) check(numberOf(context, chosen)) else turningOn = false
-    }
-    fun contacts() {
-        step = null
-        try {
-            pick.launch(Intent(Intent.ACTION_PICK).setType(ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE))
-        } catch (e: ActivityNotFoundException) {
-            step = Step.Typing
-        }
-    }
+    val number = rememberPartnerNumber(
+        message = stringResource(R.string.sim_setup_message, app),
+        yes = stringResource(R.string.sim_sure_yes),
+        onGivenUp = { turningOn = false },
+    ) { viewModel.save(pair, it) { if (turningOn) turnOn() } }
     fun open(what: Intent) {
         try {
             context.startActivity(what)
@@ -190,7 +156,6 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
             context.startActivity(Intent(Settings.ACTION_SETTINGS))
         }
     }
-    fun type() { wrong = false; step = Step.Typing }
 
     SettingsPage(stringResource(R.string.sim_title), navController) {
         item {
@@ -214,7 +179,7 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
                     onCheckedChange = { want ->
                         if (!want) { if (viewModel.isLast(pair)) step = Step.Off else viewModel.turnOff(pair) }
                         else viewModel.ifLinked(pair) {
-                            if (saved == null) { turningOn = true; step = Step.Setup } else turnOn()
+                            if (saved == null) { turningOn = true; number.setup() } else turnOn()
                         }
                     },
                 )
@@ -262,8 +227,8 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
         }
         if (supported && partner?.joined == true) item {
             SettingsSection(footer = stringResource(R.string.sim_privacy)) {
-                SettingsActionRow(stringResource(if (saved == null) R.string.sim_choose_contact else R.string.sim_change_contact), { turningOn = false; contacts() })
-                SettingsActionRow(stringResource(R.string.sim_type_number), { turningOn = false; type() }, divider = saved != null)
+                SettingsActionRow(stringResource(if (saved == null) R.string.sim_choose_contact else R.string.sim_change_contact), { turningOn = false; number.contacts() })
+                SettingsActionRow(stringResource(R.string.sim_type_number), { turningOn = false; number.type() }, divider = saved != null)
                 if (saved != null) SettingsActionRow(stringResource(R.string.sim_remove), { if (viewModel.isLast(pair)) step = Step.Remove else viewModel.remove(pair) }, destructive = true, divider = false)
             }
         }
@@ -277,28 +242,6 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
 
     // An alert is dismissed first, also when it is confirmed.
     when (step) {
-        Step.Setup -> LiquidAlert(
-            title = stringResource(R.string.sim_setup_title),
-            message = stringResource(R.string.sim_setup_message, app),
-            confirmLabel = stringResource(R.string.sim_choose_contact),
-            dismissLabel = stringResource(R.string.call_not_now),
-            onConfirm = ::contacts,
-            onDismiss = { step = null },
-        ) {
-            LiquidButton(stringResource(R.string.sim_type_number), ::type, Modifier.fillMaxWidth().padding(top = 16.dp))
-        }
-        Step.Typing -> TypeNumber(wrong, onDone = ::check) { step = null }
-        Step.Sure -> when (val number = found) {
-            // Gone with the page, if that was made anew.
-            null -> step = null
-            else -> LiquidAlert(
-                title = stringResource(R.string.sim_sure),
-                message = masked(number),
-                confirmLabel = stringResource(R.string.sim_sure_yes),
-                onConfirm = { viewModel.save(pair, number) { if (turningOn) turnOn() } },
-                onDismiss = { step = null; found = null },
-            )
-        }
         Step.Role -> LiquidAlert(
             title = stringResource(if (phoneApp) R.string.sim_keep_own else if (viewModel.role.answered) R.string.sim_finish_title else R.string.sim_role_title),
             message = stringResource(if (phoneApp) R.string.sim_role_message_back else if (viewModel.role.answered) R.string.sim_role_message_rest else R.string.sim_role_message, app),
@@ -355,38 +298,3 @@ internal fun clock(context: Context, minute: Int): String =
 /** Android's own dialog: a dial to turn, or keys to type the time with. */
 private fun pickTime(context: Context, minute: Int, onPicked: (Int) -> Unit) =
     TimePickerDialog(context, { _, hour, min -> onPicked(hour * 60 + min) }, minute / 60, minute % 60, DateFormat.is24HourFormat(context)).show()
-
-/** The one row that was picked: the picker lends the right to read it, so the contacts themselves stay closed. */
-private fun numberOf(context: Context, row: Uri): String? = runCatching {
-    val phone = ContactsContract.CommonDataKinds.Phone.NUMBER
-    val world = ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER
-    context.contentResolver.query(row, arrayOf(world, phone), null, null, null)?.use { if (it.moveToFirst()) it.getString(0)?.ifBlank { null } ?: it.getString(1) else null }
-}.getOrNull()
-
-@Composable
-private fun TypeNumber(wrong: Boolean, onDone: (String) -> Unit, onDismiss: () -> Unit) {
-    val colors = Liquid.colors
-    var number by remember { mutableStateOf("") }
-    LiquidAlert(
-        title = stringResource(R.string.sim_type_title),
-        message = stringResource(if (wrong) R.string.sim_type_wrong else R.string.sim_type_message),
-        confirmLabel = stringResource(R.string.sim_next),
-        onConfirm = { onDone(number) },
-        onDismiss = onDismiss,
-    ) {
-        BasicTextField(
-            value = number,
-            onValueChange = { number = it.filter { key -> key.isDigit() || key in "+ -()" }.take(24) },
-            singleLine = true,
-            textStyle = LiquidTypography.body.copy(color = colors.label, textAlign = TextAlign.Center),
-            cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
-            decorationBox = { inner ->
-                Box(Modifier.fillMaxWidth().padding(top = 16.dp).height(50.dp).background(colors.tertiaryFill, CircleShape).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                    if (number.isEmpty()) Text(stringResource(R.string.sim_type_hint), style = LiquidTypography.body, color = colors.secondaryLabel)
-                    inner()
-                }
-            },
-        )
-    }
-}
