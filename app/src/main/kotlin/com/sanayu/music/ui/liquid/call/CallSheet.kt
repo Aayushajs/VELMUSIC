@@ -106,11 +106,11 @@ internal fun rememberCallSheet(pair: String, name: String, viewModel: SimPriorit
                     }
                 }
                 if (internet) {
-                    Way(Icons.Rounded.WifiCalling3, Color(0xFF0A84FF), stringResource(R.string.call_way_net), stringResource(R.string.call_way_net_about, stringResource(R.string.app_name))) {
+                    Way(Icons.Rounded.WifiCalling3, Color(0xFF0A84FF), stringResource(R.string.call_way_net), stringResource(R.string.call_way_net_about)) {
                         sheet.dismiss()
                         call(context, pair, video = false)
                     }
-                    Way(Icons.Rounded.Videocam, Color(0xFFAF52DE), stringResource(R.string.call_way_video), stringResource(R.string.call_way_net_about, stringResource(R.string.app_name))) {
+                    Way(Icons.Rounded.Videocam, Color(0xFFAF52DE), stringResource(R.string.call_way_video), stringResource(R.string.call_way_net_about)) {
                         sheet.dismiss()
                         call(context, pair, video = true)
                     }

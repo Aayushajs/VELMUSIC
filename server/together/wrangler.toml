@@ -24,10 +24,14 @@ AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 
 # Calls (src/call.js, docs/CALLING.md). Comma-separated. STUN only tells a phone its own public address.
 STUN_URLS = "stun:stun.cloudflare.com:3478"
-# Your own coturn, for the calls that can't go from phone to phone: UDP first, then TCP, then TLS. For example
+# A relay, for the calls that can't go from phone to phone. The easy one is Cloudflare's own (Realtime, TURN Server in
+# the dashboard; the first 1,000 GB a month are free). Its key is two secrets, nothing else is needed:
+#   npx wrangler secret put TURN_KEY_ID -c together/wrangler.toml
+#   npx wrangler secret put TURN_KEY_API_TOKEN -c together/wrangler.toml
+# Or your own coturn, for the calls that can't go from phone to phone: UDP first, then TCP, then TLS. For example
 # "turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp,turns:turn.example.com:443?transport=tcp"
 # Its shared secret is a secret here too: npx wrangler secret put TURN_SECRET -c together/wrangler.toml
-# Without both, a call between two phones that can't reach each other fails, and says so.
+# Without a relay, a call between two phones that can't reach each other fails, and says so.
 TURN_URLS = ""
 # How long a TURN password works, in seconds.
 TURN_TTL_SECONDS = "7200"

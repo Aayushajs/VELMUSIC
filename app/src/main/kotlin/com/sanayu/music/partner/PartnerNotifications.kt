@@ -23,7 +23,9 @@ import com.sanayu.music.together.TogetherRooms
 import com.sanayu.music.together.TogetherSession
 import com.sanayu.music.together.title
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -39,6 +41,7 @@ class PartnerNotifications @Inject constructor(
     private val rooms: TogetherRooms,
     private val chats: ChatNotifications,
     private val calls: dagger.Lazy<CallManager>,
+    private val chat: dagger.Lazy<PartnerChat>,
 ) {
     /** Runs off the main thread: it may fetch the cover. */
     suspend fun onPush(data: Map<String, String>) {
@@ -55,9 +58,14 @@ class PartnerNotifications @Inject constructor(
             "partner_message" -> {
                 val text = summaryOf(context, data["kind"], data["text"].orEmpty())
                 val at = data["at"]?.toLongOrNull() ?: System.currentTimeMillis()
-                repository.keepLast(partner.id, text, mine = false, at = at, unread = true)
-                chats.showPair(partner.id, from, text, at, quiet = data["quiet"] == "1", heartbeat = data["kind"] == Gesture.Miss.kind)
-                data["id"]?.toLongOrNull()?.let { repository.got(partner.id, it) }
+                val id = data["id"]?.toLongOrNull()
+                coroutineScope {
+                    // First of all: the other phone is waiting for its second tick.
+                    if (id != null) launch { repository.got(partner.id, id) }
+                    if (id != null && chat.get().pushed(partner.id, id)) return@coroutineScope
+                    repository.keepLast(partner.id, text, mine = false, at = at, unread = true)
+                    chats.showPair(partner.id, from, text, at, quiet = data["quiet"] == "1", heartbeat = data["kind"] == Gesture.Miss.kind)
+                }
             }
             "partner_playing" -> {
                 val title = data["title"]?.takeIf { it.isNotBlank() } ?: return
@@ -83,9 +91,11 @@ class PartnerNotifications @Inject constructor(
         val room = rooms.find(code) ?: return
         val at = data["at"]?.toLongOrNull() ?: System.currentTimeMillis()
         val text = if (type == "room_request") context.getString(R.string.together_request_text) else data["text"].orEmpty()
-        if (type == "room_message") rooms.heardOf(code, from, text, at)
-        chats.showRoom(code, room.title(context), from, text, at)
-        if (type == "room_message") rooms.gotByPush(room, at)
+        coroutineScope {
+            if (type == "room_message") launch { rooms.gotByPush(room, at) }
+            if (type == "room_message") rooms.heardOf(code, from, text, at)
+            chats.showRoom(code, room.title(context), from, text, at)
+        }
     }
 
     /** Only says that there is a call; what is needed to take it is asked of the server, as this pair. */

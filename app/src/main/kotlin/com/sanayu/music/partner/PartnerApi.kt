@@ -49,6 +49,8 @@ internal class PartnerApi(private val base: () -> String?) {
             .build()
     }
 
+    private val hasty: OkHttpClient by lazy { http.newBuilder().callTimeout(2_500, TimeUnit.MILLISECONDS).build() }
+
     suspend fun create(name: String): PairLink =
         decode(call("POST", "/v1/pairs", null, buildJsonObject { put("name", name) }))
 
@@ -82,9 +84,9 @@ internal class PartnerApi(private val base: () -> String?) {
         call("POST", "/v1/pairs/heard", credential, TogetherJson.encodeToJsonElement(PartnerSong.serializer(), song).jsonObject)
     }
 
-    /** Message [id] reached this phone. */
+    /** Message [id] reached this phone. Given up on soon: a new try gets through faster than one that hangs. */
     suspend fun got(credential: String, id: Long) {
-        call("POST", "/v1/pairs/got", credential, buildJsonObject { put("id", id) })
+        call("POST", "/v1/pairs/got", credential, buildJsonObject { put("id", id) }, hasty)
     }
 
     suspend fun album(credential: String): List<AlbumPhoto> =
@@ -125,7 +127,7 @@ internal class PartnerApi(private val base: () -> String?) {
 
     private fun decode(text: String) = TogetherJson.decodeFromString(PairLink.serializer(), text)
 
-    private suspend fun call(method: String, path: String, credential: String?, body: JsonObject? = null): String =
+    private suspend fun call(method: String, path: String, credential: String?, body: JsonObject? = null, by: OkHttpClient = http): String =
         withContext(Dispatchers.IO) {
             val server = base() ?: throw IOException("No server is set")
             val request = Request.Builder()
@@ -133,7 +135,7 @@ internal class PartnerApi(private val base: () -> String?) {
                 .method(method, body?.toString()?.toRequestBody("application/json".toMediaType()))
                 .apply { if (credential != null) header("Authorization", "Bearer $credential") }
                 .build()
-            http.newCall(request).execute().use { response ->
+            by.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) throw PartnerApiException(response.code)
                 text

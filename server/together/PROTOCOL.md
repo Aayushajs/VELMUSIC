@@ -127,7 +127,7 @@ A pair's own conversation is another socket, `/v1/pairs/socket`, opened with the
 `react {id, emoji}` and `delete {id}`, which answer both phones with the changed `message`, and `dates {theme?, weather?}`
 for the look the two share,
 `got {id}` when a message reached the phone (the other gets `got {id}`, and `got` in its `hello`; after a push it is
-`POST /v1/pairs/got {id}`, with the push's `id`), and `avatar {avatar}`, which the other phone gets as it is and finds in its `hello`. A `song` may carry `scan: true`. `send` with `kind: "film"` and `film {id, title, episode, name?, poster?, durationMs?}` (an Internet Archive title, or with `kind` `youtube` or `file` as in `watch.start`) invites to watch it; its `text` says so for an app that doesn't know the kind. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
+`POST /v1/pairs/got {id}`, with the push's `id`; a phone that has said it before and doesn't within 2.5 s is pushed to although it looks connected), and `avatar {avatar}`, which the other phone gets as it is and finds in its `hello`. A `song` may carry `scan: true`. `send` with `kind: "film"` and `film {id, title, episode, name?, poster?, durationMs?}` (an Internet Archive title, or with `kind` `youtube` or `file` as in `watch.start`) invites to watch it; its `text` says so for an app that doesn't know the kind. Its pictures may be JPEG, PNG, GIF or WebP; one sent as `sticker` stays out of the album.
 
 ## Calls
 

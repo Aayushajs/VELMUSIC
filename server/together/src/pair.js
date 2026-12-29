@@ -29,6 +29,8 @@ const UPSET = ["sorry", "space", "talk"];
 const UPSET_MS = 48 * 60 * 60_000;
 /** Asking for some time is answered with quiet: gestures arrive, but don't ring. */
 const SPACE_MS = 2 * 60 * 60_000;
+/** A phone with a working connection says a message is there well within this. */
+const ARRIVE_MS = 2_500;
 const PHOTO_MAX_BYTES = 700_000;
 /** About three minutes of speech at the rate the app records. */
 const VOICE_MAX_BYTES = 1_200_000;
@@ -161,6 +163,10 @@ export class CouplePair extends DurableObject {
     // Answered without waking the object, so an open chat that says nothing costs nothing.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     this.sent = new Map();
+    /** Who waits to hear that a message arrived, by the phone it went to. */
+    this.waiting = new Map();
+    /** Phones that let the last message go unanswered although their connection looks open. */
+    this.silent = new Set();
   }
 
   // The chat
@@ -290,6 +296,7 @@ export class CouplePair extends DurableObject {
     await this.knowId((request.headers.get("Authorization") ?? "").replace(/^Bearer /, "").split(".")[0]);
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], [s.me.hash]);
+    this.silent.delete(s.me.hash);
     pair[1].send(JSON.stringify({
       t: "hello",
       you: s.me.name,
@@ -315,6 +322,7 @@ export class CouplePair extends DurableObject {
     const me = members.find((m) => m.hash === digest);
     if (!me) return ws.close(4410, "unlinked");
     const partner = members.find((m) => m !== me) ?? null;
+    this.silent.delete(me.hash);
     if (typeof raw !== "string" || raw.length > 8_192) return;
     let msg;
     try {
@@ -385,8 +393,25 @@ export class CouplePair extends DurableObject {
     const upTo = Math.min(Math.floor(id), newest);
     if (!(upTo > (me.got ?? 0))) return;
     me.got = upTo;
-    await this.ctx.storage.put("members", members);
     this.tell(partner, { t: "got", id: upTo });
+    this.waiting.get(me.hash)?.forEach((heard) => heard(upTo));
+    await this.ctx.storage.put("members", members);
+  }
+
+  /** Whether [member] says within [ARRIVE_MS] that message [id] is there. */
+  arrives(member, id) {
+    return new Promise((resolve) => {
+      const waiting = this.waiting.get(member.hash) ?? new Set();
+      this.waiting.set(member.hash, waiting);
+      const done = (there) => {
+        clearTimeout(timer);
+        waiting.delete(heard);
+        resolve(there);
+      };
+      const heard = (upTo) => { if (upTo >= id) done(true); };
+      const timer = setTimeout(done, ARRIVE_MS, false);
+      waiting.add(heard);
+    });
   }
 
   async arrived(secret, id) {
@@ -474,7 +499,18 @@ export class CouplePair extends DurableObject {
       else await this.ctx.storage.delete("mood");
       for (const member of [me, partner]) this.tell(member, { t: "mood", mood: this.moodFor(mood, member) });
     }
-    if (this.socketsOf(partner).length > 0) return this.tell(partner, { t: "message", message: this.messageFor(row, partner) });
+    if (this.socketsOf(partner).length > 0) {
+      // A phone that lost its network looks connected for minutes. One that says when a message arrived, and
+      // doesn't, is pushed to as well; apps from before that never say.
+      const answers = partner.got !== undefined && !this.silent.has(partner.hash);
+      const there = answers ? this.arrives(partner, row.id) : null;
+      this.tell(partner, { t: "message", message: this.messageFor(row, partner) });
+      if (partner.got === undefined || (await there)) return;
+      this.silent.add(partner.hash);
+      // Taken back, or unlinked, in the meantime.
+      partner = ((await this.ctx.storage.get("members")) ?? []).find((m) => m.hash === partner.hash);
+      if (!partner || !sql.exec("SELECT 1 FROM messages WHERE id = ? AND kind != 'deleted'", row.id).toArray().length) return;
+    }
     if (partner.token) {
       const data = { type: "partner_message", id: String(row.id), name: me.name, kind, text: (body || song?.title || "").slice(0, 300), at: String(now) };
       const quiet = open?.kind === "space" && open.by === partner.hash && now - open.at < SPACE_MS;

@@ -43,7 +43,19 @@ npm run together:deploy
 
 **Without a relay some calls can't connect.** Two phones on strict networks (many mobile carriers, offices, hotels) can't reach each other directly. The app then says so instead of ringing for ever. For real use, run one.
 
-A small virtual server with a public address is enough: a relayed voice call takes about 100 kbit/s of traffic in all, a video call up to about 5 Mbit/s.
+**The easy way: Cloudflare's relay.** It costs nothing up to 1,000 GB a month, then $0.05 per GB (as of December 2026). A relayed voice call uses about 45 MB an hour, a video call up to about 2 GB. Cloudflare only sees encrypted packets.
+
+1. In the Cloudflare dashboard open *Realtime → TURN Server* and create a key. The secret is shown once.
+2. In `server/`, give both to the Worker. Each command asks for the value, so it doesn't end up in a file:
+
+   ```bash
+   npx wrangler secret put TURN_KEY_ID -c together/wrangler.toml
+   npx wrangler secret put TURN_KEY_API_TOKEN -c together/wrangler.toml
+   ```
+
+The Worker then asks Cloudflare for a new username and password for each phone when a call is answered. If Cloudflare doesn't answer within two seconds the call goes on without a relay.
+
+**Or your own coturn.** A small virtual server with a public address is enough: a relayed voice call takes about 100 kbit/s of traffic in all, a video call up to about 5 Mbit/s.
 
 1. Point a name at the server, for example `turn.example.com`, and get a certificate for it (`certbot certonly --standalone -d turn.example.com`).
 

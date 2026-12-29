@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -240,9 +241,13 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
         credential(id)?.let { credential -> quietly("heard") { api.heard(credential, song) } }
     }
 
-    /** Tells the one who wrote it that message [message] is on this phone. */
+    /** Tells the one who wrote it that message [message] is on this phone. A phone that was just woken may need a second try. */
     suspend fun got(id: String, message: Long) {
-        credential(id)?.let { credential -> quietly("got") { api.got(credential, message) } }
+        val credential = credential(id) ?: return
+        for (wait in GOT_TRIES_MS) {
+            delay(wait)
+            if (quietly("got") { api.got(credential, message) }) return
+        }
     }
 
     private suspend fun <T> orNull(what: String, block: suspend () -> T): T? = try {
@@ -325,6 +330,7 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
 
     private companion object {
         const val TAG = "Partner"
+        val GOT_TRIES_MS = longArrayOf(0, 400, 1_200)
         val PushToken = stringPreferencesKey("partnerPushToken")
         val LastOpen = stringPreferencesKey("partnerLastOpen")
     }

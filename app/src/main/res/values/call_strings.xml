@@ -9,11 +9,11 @@
     <string name="call_how">Call</string>
     <string name="call_sheet_title">Call %1$s</string>
     <string name="call_way_sim">Normal Call</string>
-    <string name="call_way_sim_to">From your SIM, to %1$s</string>
-    <string name="call_way_sim_no_number">From your SIM. Tap to add the number once.</string>
+    <string name="call_way_sim_to">SIM · %1$s</string>
+    <string name="call_way_sim_no_number">SIM · tap to add the number</string>
     <string name="call_way_net">Internet Call</string>
     <string name="call_way_video">Internet Video Call</string>
-    <string name="call_way_net_about">In %1$s, over Wi-Fi or mobile data</string>
+    <string name="call_way_net_about">Over Wi-Fi or mobile data</string>
     <string name="call_sim_setup">Choose your partner\'s mobile number once. It is kept encrypted on this phone only, and never sent to the server.</string>
     <string name="call_sim_save_and_call">Save &amp; Call</string>
     <string name="call_return">Return to Call</string>
