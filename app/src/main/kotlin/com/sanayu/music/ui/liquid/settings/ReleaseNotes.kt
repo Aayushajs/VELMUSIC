@@ -18,6 +18,18 @@ data class Highlight(val title: String, val text: String, val route: String? = n
  */
 val SanayuReleases: List<Release> = sortReleaseHistory(listOf(
     Release(
+        version = "1.1.4",
+        date = null,
+        summary = "Calls that go through, and your own Phone app back.",
+        improved = listOf(
+            "SIM Call Priority no longer makes Sanayu your Phone app. If you turned it on before, open its page and tap Use my own Phone app again.",
+            "SIM Call Priority says what your phone will ask before you turn it on, and what to do when Android refuses.",
+        ),
+        fixed = listOf(
+            "Voice and video calls no longer end the moment they are answered. Both phones need this update.",
+        ),
+    ),
+    Release(
         version = "1.1.3",
         date = null,
         summary = "Calls for the two of you, and films to watch together.",

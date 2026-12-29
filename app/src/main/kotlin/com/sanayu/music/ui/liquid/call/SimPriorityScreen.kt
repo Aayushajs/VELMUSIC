@@ -78,14 +78,16 @@ class SimPriorityViewModel @Inject constructor(private val repository: PartnerRe
     fun partner(pair: String) = repository.partners.map { all -> all.firstOrNull { it.id == pair } }
     fun saved(pair: String) = numbers.saved.map { it?.get(pair) }
     fun save(pair: String, number: String, then: () -> Unit) { viewModelScope.launch { numbers.save(pair, number); then() } }
-    fun turnOn(pair: String) { viewModelScope.launch { numbers.setOn(pair, true) } }
+
+    /** Android may close the app when it stops being the Phone app, so that comes last. */
+    fun turnOn(pair: String) { viewModelScope.launch { numbers.setOn(pair, true); if (role.answered && role.missing.isEmpty()) role.leavePhoneApp(staying = pair) } }
 
     fun turnOff(pair: String) { viewModelScope.launch { numbers.setOn(pair, false) } }
     fun setHours(pair: String, hours: SimHours?) { viewModelScope.launch { numbers.setHours(pair, hours) } }
     fun remove(pair: String) { viewModelScope.launch { numbers.remove(pair) } }
 
     /** Without this pair there is no reason left to be the Phone app. */
-    fun isLast(pair: String) = role.held && numbers.saved.value.orEmpty().none { (id, saved) -> id != pair && saved.on }
+    fun isLast(pair: String) = role.isPhoneApp && numbers.saved.value.orEmpty().none { (id, saved) -> id != pair && saved.on }
 
     /**
      * Asks the server whether the two are still linked, before anything is built on it. Without a quick answer it goes by
@@ -99,11 +101,11 @@ class SimPriorityViewModel @Inject constructor(private val repository: PartnerRe
         }
     }
 
-    /** The Phone app's part was turned down. */
+    /** Android's question was turned down. */
     fun refused() = numbers.settle()
 }
 
-private enum class Step { Setup, Typing, Sure, Role, Closed, Off, Remove }
+private enum class Step { Setup, Typing, Sure, Role, Closed, Denied, Off, Remove }
 
 /** SIM Call Priority for one pair: on or off, the partner's number, and what the phone allows. */
 @Composable
@@ -115,21 +117,35 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
     val name = partner?.name.orEmpty()
     val supported = remember { viewModel.role.supported }
     var held by remember { mutableStateOf(viewModel.role.held) }
+    var phoneApp by remember { mutableStateOf(viewModel.role.isPhoneApp) }
     var sight by remember { mutableStateOf(viewModel.role.sight()) }
     // The owner went to Android's settings to choose this app there.
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var step by rememberSaveable { mutableStateOf<Step?>(null) }
+    fun denied() { viewModel.refused(); step = Step.Denied }
+    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        held = viewModel.role.held
+        if (viewModel.role.missing.isEmpty()) viewModel.turnOn(pair) else denied()
+    }
+    // Caller ID first, then the permissions; what there is already isn't asked for again.
+    fun afterRole() {
+        val missing = viewModel.role.missing
+        if (!viewModel.role.answered) denied() else if (missing.isEmpty()) viewModel.turnOn(pair) else askPermissions.launch(missing.toTypedArray())
+    }
     LifecycleResumeEffect(Unit) {
         held = viewModel.role.held
+        phoneApp = viewModel.role.isPhoneApp
         sight = viewModel.role.sight()
         if (choosing) {
             choosing = false
-            if (held) viewModel.turnOn(pair) else viewModel.refused()
+            afterRole()
         }
         onPauseOrDispose { }
     }
-    var step by rememberSaveable { mutableStateOf<Step?>(null) }
     var minute by remember { mutableStateOf(minuteNow()) }
-    LaunchedEffect(Unit) { while (true) { minute = minuteNow(); held = viewModel.role.held; delay(5_000) } }
+    LaunchedEffect(Unit) { while (true) { minute = minuteNow(); held = viewModel.role.held; phoneApp = viewModel.role.isPhoneApp; delay(5_000) } }
+    // Only the permissions are missing: they went when Android gave the calls back to the own Phone app.
+    LaunchedEffect(saved?.on == true) { if (saved?.on == true && step == null && !phoneApp && viewModel.role.answered && viewModel.role.missing.isNotEmpty()) step = Step.Role }
     // The number is being chosen because the switch was turned, not only to change it.
     var turningOn by rememberSaveable { mutableStateOf(false) }
     // Not saved with the page: it's a phone number.
@@ -140,10 +156,10 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
     val askRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         held = viewModel.role.held
         when {
-            held -> viewModel.turnOn(pair)
+            viewModel.role.answered -> afterRole()
             // Nobody says no this fast: Android was told not to ask again.
             SystemClock.elapsedRealtime() - askedAt < 700 -> step = Step.Closed
-            else -> viewModel.refused()
+            else -> denied()
         }
     }
     fun turnOn() {
@@ -220,7 +236,12 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
                 }
             }
         } }
-        if (supported && held && sight != SimSight.Full) item {
+        if (supported && phoneApp) item {
+            SettingsSection(footer = stringResource(R.string.sim_keep_own_footer, app)) {
+                SettingsActionRow(stringResource(R.string.sim_keep_own), { step = Step.Role }, divider = false)
+            }
+        }
+        if (supported && phoneApp && sight != SimSight.Full) item {
             SettingsSection(footer = stringResource(if (sight == SimSight.NotOverLock) R.string.sim_sight_lock_message else R.string.sim_sight_off_message, app)) {
                 SettingsActionRow(
                     stringResource(when (sight) { SimSight.AllOff -> R.string.sim_sight_all_off; SimSight.CallsOff -> R.string.sim_sight_calls_off; else -> R.string.sim_sight_lock }),
@@ -231,7 +252,11 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
         item {
             SettingsSection(stringResource(R.string.sim_status)) {
                 SettingsRow(stringResource(R.string.sim_number), value = saved?.let { masked(it.number) } ?: stringResource(R.string.sim_not_set))
-                SettingsValueRow(stringResource(R.string.sim_phone_app), stringResource(if (held) R.string.sim_yes else R.string.sim_no, app))
+                SettingsValueRow(stringResource(R.string.sim_phone_app), stringResource(if (phoneApp) R.string.sim_yes else R.string.sim_your_own, app))
+                if (supported && !phoneApp) {
+                    SettingsValueRow(stringResource(R.string.sim_caller_id), stringResource(if (viewModel.role.answered) R.string.sim_yes else R.string.sim_no, app))
+                    SettingsValueRow(stringResource(R.string.sim_permissions), stringResource(if (viewModel.role.missing.isEmpty()) R.string.sim_allowed else R.string.sim_not_allowed))
+                }
                 SettingsValueRow(stringResource(R.string.sim_control), stringResource(if (supported) R.string.sim_supported else R.string.sim_unsupported), divider = false)
             }
         }
@@ -244,7 +269,7 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
         }
         if (supported) item {
             SettingsSection(footer = stringResource(R.string.sim_phone_app_footer, app)) {
-                if (held) SettingsActionRow(stringResource(R.string.sim_open_keypad), { open(Intent(context, SimDialActivity::class.java)) })
+                if (phoneApp) SettingsActionRow(stringResource(R.string.sim_open_keypad), { open(Intent(context, SimDialActivity::class.java)) })
                 SettingsActionRow(stringResource(R.string.sim_choose_phone_app), { open(viewModel.role.chooser()) }, divider = false)
             }
         }
@@ -275,25 +300,35 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
             )
         }
         Step.Role -> LiquidAlert(
-            title = stringResource(R.string.sim_role_title, app),
-            message = stringResource(R.string.sim_role_message, app),
+            title = stringResource(if (phoneApp) R.string.sim_keep_own else if (viewModel.role.answered) R.string.sim_finish_title else R.string.sim_role_title),
+            message = stringResource(if (phoneApp) R.string.sim_role_message_back else if (viewModel.role.answered) R.string.sim_role_message_rest else R.string.sim_role_message, app),
             confirmLabel = stringResource(R.string.sim_role_go),
             dismissLabel = stringResource(R.string.call_not_now),
             onConfirm = {
                 step = null
-                val ask = if (Build.VERSION.SDK_INT >= 29) viewModel.role.request() else null
-                askedAt = SystemClock.elapsedRealtime()
-                if (ask != null) askRole.launch(ask)
+                if (viewModel.role.answered) afterRole() else {
+                    val ask = if (Build.VERSION.SDK_INT >= 29) viewModel.role.request() else null
+                    askedAt = SystemClock.elapsedRealtime()
+                    if (ask != null) askRole.launch(ask)
+                }
             },
             onDismiss = { step = null },
         )
         Step.Closed -> LiquidAlert(
-            title = stringResource(R.string.sim_role_title, app),
+            title = stringResource(R.string.sim_denied_title),
             message = stringResource(R.string.sim_role_closed, app),
             confirmLabel = stringResource(R.string.sim_left_go),
             dismissLabel = stringResource(R.string.call_not_now),
             onConfirm = { choosing = true; viewModel.role.offer(); open(viewModel.role.chooser()) },
             onDismiss = { step = null; viewModel.refused() },
+        )
+        Step.Denied -> LiquidAlert(
+            title = stringResource(R.string.sim_denied_title),
+            message = stringResource(R.string.sim_denied_message, app),
+            confirmLabel = stringResource(R.string.sim_denied_go),
+            dismissLabel = stringResource(R.string.call_not_now),
+            onConfirm = { open(viewModel.role.aboutApp()) },
+            onDismiss = { step = null },
         )
         // Said before, because Android may close the app the moment it stops being the Phone app.
         Step.Off, Step.Remove -> {

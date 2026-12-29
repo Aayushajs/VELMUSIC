@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="sim_title">SIM Call Priority</string>
-    <string name="sim_footer">When you\'re on a normal SIM call with %1$s and somebody else calls, %1$s\'s call ends by itself so the new one can get through. That goes for every caller, also unknown and unwanted ones. Your mobile operator\'s Call Waiting has to be on: without it the other call never reaches this phone. Calls inside %2$s aren\'t affected.</string>
+    <string name="sim_footer">When you\'re on a normal SIM call with %1$s and somebody else calls, %1$s\'s call ends by itself so the new one can get through. That goes for every caller, also unknown and unwanted ones. Your mobile operator\'s Call Waiting has to be on: without it the other call never reaches this phone. Not when the number is withheld: Android says nothing of those. Calls inside %2$s aren\'t affected.</string>
     <string name="sim_state_on">On</string>
     <string name="sim_state_off">Off</string>
     <string name="sim_on_until">On until %1$s</string>
@@ -12,18 +12,18 @@
     <string name="sim_timer_from">Turns on</string>
     <string name="sim_timer_to">Turns off</string>
     <string name="sim_timer_whole_day">Both times are the same, so it is on all day.</string>
-    <string name="sim_timer_footer">With the timer, no call is ended outside these times. %1$s stays your Phone app all day, because Android asks you anew each time that changes.</string>
+    <string name="sim_timer_footer">With the timer, no call is ended outside these times.</string>
     <string name="sim_hours">%1$s, %2$s – %3$s</string>
     <string name="sim_paused">Paused</string>
     <string name="sim_section">Over your SIM</string>
-    <string name="sim_section_footer">Optional, and off unless you turn it on. When somebody else calls during a normal SIM call with your partner, your partner\'s call ends by itself. %1$s has to be your Phone app for this.</string>
+    <string name="sim_section_footer">Optional, and off unless you turn it on. When somebody else calls during a normal SIM call with your partner, your partner\'s call ends by itself. Your own Phone app stays as it is.</string>
     <string name="sim_no_partner">Link your two phones first</string>
     <string name="sim_sight_all_off">Notifications are off</string>
     <string name="sim_sight_calls_off">Incoming call notifications are off or silent</string>
     <string name="sim_sight_lock">Calls don\'t open over the lock screen</string>
     <string name="sim_sight_off_message">Your phone still rings for SIM calls, but the call won\'t come up on the screen. To answer, you\'d have to open %1$s yourself. Tap to allow the notifications.</string>
     <string name="sim_sight_lock_message">While the phone is locked, a SIM call rings but the screen stays dark. It shows as a notification once you turn the screen on. Tap to let it fill the screen.</string>
-    <string name="sim_state_no_role">Paused: another app is the phone\'s Phone app now</string>
+    <string name="sim_state_no_role">Paused: something is missing. Tap to finish.</string>
     <string name="sim_state_unsupported">Needs a phone with a SIM and Android 10 or later</string>
     <string name="sim_status">Status</string>
     <string name="sim_number">Partner\'s number</string>
@@ -31,9 +31,16 @@
     <string name="sim_phone_app">Phone app</string>
     <string name="sim_yes">%1$s</string>
     <string name="sim_no">Not %1$s</string>
+    <string name="sim_your_own">Your own</string>
+    <string name="sim_caller_id">Caller ID app</string>
+    <string name="sim_permissions">Permissions</string>
+    <string name="sim_allowed">Allowed</string>
+    <string name="sim_not_allowed">Not allowed yet</string>
+    <string name="sim_keep_own">Use my own Phone app again</string>
+    <string name="sim_keep_own_footer">%1$s is your Phone app at the moment, so all SIM calls ring here. That isn\'t needed any more: SIM Call Priority now works beside the Phone app you had.</string>
     <string name="sim_open_keypad">Open keypad</string>
     <string name="sim_choose_phone_app">Default Phone app settings</string>
-    <string name="sim_phone_app_footer">Opens Android\'s list of default apps. When you turn SIM Call Priority off or unlink, %1$s stops being the Phone app, but Android decides which one follows. If it isn\'t the one you had before, choose that there.</string>
+    <string name="sim_phone_app_footer">Opens Android\'s list of default apps. Phone app stays the one you like to use for calls. Only \"Caller ID &amp; spam app\" has to be %1$s.</string>
     <string name="sim_leave_off">Turn off SIM Call Priority?</string>
     <string name="sim_leave_off_go">Turn Off</string>
     <string name="sim_leave_remove">Remove the number?</string>
@@ -59,9 +66,17 @@
     <string name="sim_next">Next</string>
     <string name="sim_sure">Is this your partner\'s SIM number?</string>
     <string name="sim_sure_yes">Yes, save</string>
-    <string name="sim_role_title">Make %1$s your Phone app?</string>
-    <string name="sim_role_message">Android lets only the Phone app see who is on a SIM call and end it. While this is on, all your SIM calls ring and show in %1$s, and Android gives it the permissions for calls, microphone, camera and notifications. When you turn it off again, you may have to choose your old Phone app yourself, in Android\'s settings.</string>
-    <string name="sim_role_closed">Android doesn\'t ask about this any more. Open the default apps, tap Phone app and choose %1$s there.</string>
+    <string name="sim_role_title">Two things to allow first</string>
+    <string name="sim_role_message">Your own Phone app stays, and goes on ringing and showing all calls.\n\n1. Android asks for the caller ID app: choose %1$s. If another app has that now, such as Truecaller, it stops showing who is calling.\n\n2. Then allow phone calls and contacts. They let %1$s know when somebody in your contacts calls, and end your partner\'s call. Your contacts are never read or sent.</string>
+    <string name="sim_role_message_back">Android asks for the caller ID app: choose %1$s. If another app has that now, such as Truecaller, it stops showing who is calling.\n\nYour own Phone app then takes over your calls again, and Android closes %1$s for that. Tap its notification to come back and allow phone calls and contacts.</string>
+    <string name="sim_role_message_rest">Allow contacts and phone calls. They let %1$s know when somebody in your contacts calls, and end your partner\'s call. Your contacts are never read or sent. Until then no call is ended.</string>
+    <string name="sim_finish_title">One step left</string>
+    <string name="sim_finish_message">Your SIM calls are back in your own Phone app. Tap to allow what SIM Call Priority still needs; until then no call is ended.</string>
+    <string name="sim_role_closed">Android doesn\'t ask about this any more. Open the default apps, tap \"Caller ID &amp; spam app\" and choose %1$s there. Leave Phone app as it is.</string>
+    <string name="sim_denied_title">SIM Call Priority is still off</string>
+    <string name="sim_denied_message">Android didn\'t allow everything it needs, so no call will be ended. Turn it on again to retry.\n\nIf Android said that access was denied: open %1$s\'s settings, tap ⋮ at the top right, choose \"Allow restricted settings\", and come back.</string>
+    <string name="sim_denied_go">App settings</string>
+    <string name="sim_made_way_beside">Your SIM call with %1$s was ended, because somebody else was calling.</string>
     <string name="sim_role_go">Continue</string>
 
     <string name="sim_channel_incoming">Incoming SIM calls</string>

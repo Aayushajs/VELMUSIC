@@ -4,26 +4,40 @@
 
 You are on a normal SIM call with your partner and somebody else rings: the partner's call ends by itself, and the new one can get through. This page is for whoever works on the code. It is a separate feature from [calls over the internet](CALLING.md), which it neither uses nor changes.
 
+## Two ways of doing it
+
+**Beside the phone's own Phone app** is what the app offers. The Phone app its owner likes goes on ringing and showing every call; this app only makes the partner's call end.
+
+- `SimRole` asks Android to make this the **caller ID app** (`ROLE_CALL_SCREENING`). Android then tells `SimScreeningService` the number of a call before it rings, and of one that is dialled. Every call is let through.
+- Android lets such an app end the call that is *being talked in* (`TelecomManager.endCall()`), but not point at one. In the sources of Android 10, 13 and 16 that is the active call for as long as there is one, also while another rings. So nothing is ended unless `BesideCalls` is sure that the only call there is, is the partner's.
+- It takes three permissions, asked for when the feature is turned on and not before: `READ_PHONE_STATE` to know that a call is on, `ANSWER_PHONE_CALLS` to end one, and `READ_CONTACTS`, because Android keeps callers who are in the contacts from a caller ID app that may not read them. The app never reads the contacts.
+- Only one app can be the caller ID app. If that was Truecaller, it stops showing who is calling, unless it is the Phone app as well.
+- Both parts, `SimScreeningService` and `SimStateReceiver`, are off in the manifest until the feature is turned on, and off again when no pair uses it.
+
+**As the Phone app itself** is how it worked up to 1.1.3. Whoever turned it on then keeps that until they tap "Use my own Phone app again", and nobody is asked for it any more. See [Being the Phone app](#being-the-phone-app).
+
+| | Beside the Phone app | As the Phone app |
+| --- | --- | --- |
+| Rings and shows calls | the owner's own Phone app | this app |
+| Second caller withholds the number | **nothing is ended**: Android doesn't tell a caller ID app of it | the partner's call ends |
+| After such a call, or a third one | nothing is ended until the phone is idle again | goes by the calls there are |
+| Partner's phone is still ringing after being dialled | the call to them ends too: it can't be told from one being talked in | nothing is ended |
+
 ## What it needs
 
-Android shows a SIM call's number, and lets one particular call be ended, only to the phone's **Phone app** (the default dialler role). So the app has to be that while the feature is on, and then every SIM call rings and shows in it.
-
-- The parts that make the app a Phone app, `SimCallService` and `SimDialActivity`, are switched off in the manifest. `SimRole` switches them on when the owner turns the feature on, just before Android asks them about the role, and off again when no pair uses it any more. The app then stops being the Phone app.
-- **Which Phone app follows is Android's choice**, and need not be the one its owner had before: an app can neither ask who that was nor put it back. So the settings page has a row that opens Android's list of default apps, a dialog says so before the feature is turned off, and a notification says it afterwards, which also covers a pair being unlinked.
-- **Android gives its Phone app permissions, and takes them back.** From Android's own list this app gets those its manifest asks for: calls, microphone, camera and, from Android 13 on, notifications. When the app stops being the Phone app, those its owner hadn't allowed separately go again, and Android closes the app to do that, music included. Seen on Android 16; on Android 10 the app stayed open. That is why the dialog comes first.
-- Nothing else in the app asks for the role, internet calls least of all.
-- It needs a phone with a SIM and Android 10 or later, which is where the role came in. On others the page says so. A caller's name in the *contacts* comes from `getContactDisplayName()`, which is there from Android 11 on. On Android 10 the page shows the partner's name in the app, or else the name the operator sends along (`getCallerDisplayName()`, from Android 6 on), or else the number.
-- It needs **Call Waiting on the SIM of the phone with the app**, the one that gets the second call. The partner's SIM doesn't matter. The mobile operator provides it, and it can be off. Without it a second caller hears busy or goes to voicemail, and the phone, and so the app, never learns of the call. Nothing in an app can change that.
+- A phone with a SIM and Android 10 or later. On others the page says so.
+- **Call Waiting on the SIM of the phone with the app**, the one that gets the second call. The partner's SIM doesn't matter. The mobile operator provides it, and it can be off. Without it a second caller hears busy or goes to voicemail, and the phone, and so the app, never learns of the call. Nothing in an app can change that.
+- For an app that wasn't installed from a store, Android may refuse with "App was denied access". Its owner can allow it: the app's page in Android's settings, ⋮, "Allow restricted settings". The page explains that after a refusal and opens that page. The app doesn't go round it.
 
 ## Setting it up
 
 It is optional and off by default. Settings → Calls lists it, next to the switch for calls over the internet; so does the partner room, under ⋯. Turning it on for the first time asks for the partner's number, once:
 
-1. The system's contact picker returns the one row that was tapped. The app has no permission to read contacts, and doesn't ask for it. The number can be typed instead.
+1. The system's contact picker returns the one row that was tapped. It needs no permission. The number can be typed instead.
 2. The number is put in E.164 form (`+919876543210`), shown masked, and saved only after "Yes, save".
-3. Android asks about the Phone app. Its question lists what a Phone app may be given, contacts and SMS among it; this app's manifest asks for neither, so it gets neither. After "Don't ask again" Android says no by itself, and the page sends its owner to the default apps instead.
+3. A page says what comes next and why, Android asks about the caller ID app, and then about the permissions. If any of it is refused, the switch stays off and a dialog says what is missing. After "Don't ask again" Android says no by itself, and the page sends its owner to the default apps instead.
 
-It isn't asked again until the number is removed, the pair unlinked, or the file can't be read any more. If another app becomes the Phone app, the page says "Paused"; nothing pops up. Each phone needs the *other* one's number, so both people set it up for themselves.
+It isn't asked again until the number is removed, the pair unlinked, or the file can't be read any more. If another app becomes the caller ID app, or a permission is taken back, the page says "Paused"; nothing pops up. Each phone needs the *other* one's number, so both people set it up for themselves.
 
 ## Where the number is
 
@@ -33,9 +47,11 @@ It isn't asked again until the number is removed, the pair unlinked, or the file
 
 Without it the feature is on all the time. With it, on between two times of day, every day, by the phone's clock; `SimHours`, which may go over midnight. It starts as 9:00 to 18:00.
 
-There is no alarm behind it. `SimPhone` looks at the time a second call came in, and ends nothing outside the hours. So it can't be late, survives restarts, and costs no battery. The app **stays the Phone app** outside the hours too: Android gives that role only after asking its owner each time.
+There is no alarm behind it. The app looks at the time a second call came in, and ends nothing outside the hours. So it can't be late, survives restarts, and costs no battery. What Android was asked to allow stays allowed outside the hours.
 
 ## When a call is ended
+
+Beside the Phone app, `BesideCalls` decides ([BesideCalls.kt](../app/src/main/kotlin/com/sanayu/music/sim/BesideCalls.kt), `BesideCallsTest`): the partner's was the first call since the phone was idle, no other has been heard of since, somebody else's comes in, the timer is on, and Android says that a SIM call is being talked in. A silent notification then says why the call ended. The rest of this section, and the next, are about the app as the Phone app.
 
 `partnerCallToEnd` in [SimPriority.kt](../app/src/main/kotlin/com/sanayu/music/sim/SimPriority.kt) decides, and `SimPriorityTest` spells it out. All of this has to be true:
 
@@ -63,6 +79,8 @@ A number that comes without its country is taken to be from the country of the S
 
 ## Being the Phone app
 
+Android gives its Phone app permissions, and takes them back. When the app stops being the Phone app, those its owner hadn't allowed separately go, and Android may close the app to do that, music included. Which Phone app follows is Android's choice, and need not be the one its owner had before: an app can neither ask who that was nor put it back. So a dialog says so before, and a notification afterwards.
+
 `SimPhone` holds the calls and `SimCallScreen` shows them: answering, declining, hold, swap, merge, mute, speaker and headsets, keypad tones, choosing a SIM. `SimDialActivity` is the keypad. Android itself rings, keeps the call log, shows missed calls, and puts emergency calls on its own Phone app's screen. Missing on purpose: contacts, call history, visual voicemail, video calls and blocking; the phone's own apps for these go on working.
 
 ## Trying it on real phones
@@ -83,17 +101,19 @@ The log shows what came when, and whether a call was the partner's, but no numbe
 | The same, but A called B | the same | the same |
 | A answers C | the two hear each other | |
 | A talks to C, B calls | nothing is ended | |
-| C calls with the number withheld | B's call ends | |
-| C isn't in A's contacts | B's call ends | |
+| C calls with the number withheld | nothing is ended (as the Phone app: B's call ends) | |
+| C is in A's contacts, and then isn't | B's call ends both times | |
 | C is a number that Android marks as spam | B's call ends | whether the phone rings for it at all |
 | C is blocked on A | nothing is ended | what C hears |
 | Call Waiting off (`#43#`), C calls | nothing on A | what C hears |
 | 4G calling (VoLTE) on, then off | the same both times | |
 | Two SIMs in A: B on one, C on the other | depends on the phone | whether C's call arrives at all |
 | All of the above with the phones' parts changed: B has the app and A is the partner | the same on B | the same |
-| Feature off, C calls during B's call | the phone's own app, nothing is ended | which Phone app Android chose |
+| Feature off, C calls during B's call | nothing is ended | |
 
 ## What can be seen of a ringing call
+
+Only for the app as the Phone app; otherwise the phone's own Phone app shows its calls.
 
 Android decides that by what the phone's owner allows, and the app doesn't go round it. The phone rings in each case: Android does that itself.
 

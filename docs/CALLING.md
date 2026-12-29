@@ -134,7 +134,7 @@ The `foss` build has no Google code and so no push. Keeping a connection open in
 - The app registers as a *self-managed* calling app with Telecom. It isn't a dialler, and doesn't ask to be one. Android then handles headset and car buttons and keeps app calls and mobile calls apart. On phones where Telecom refuses, the app does its own audio routing.
 - `RECORD_AUDIO` and `CAMERA` are asked for at the first call that needs them. Without the camera a call goes on by voice. `USE_FULL_SCREEN_INTENT` may be off on Android 14 and later; the call then shows as a notification, and the Calls page offers the setting.
 - Music pauses through audio focus while a call rings and lasts, and comes back afterwards. `CallAudioPolicy` is unchanged.
-- [SIM Call Priority](SIM_PRIORITY.md) is something else: it is about calls over the mobile network, and is the only part that ever asks to be the Phone app.
+- [SIM Call Priority](SIM_PRIORITY.md) is something else: it is about calls over the mobile network, and works beside the phone's own Phone app.
 
 ## The WebRTC library
 

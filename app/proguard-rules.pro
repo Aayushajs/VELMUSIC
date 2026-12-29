@@ -186,3 +186,7 @@
 ## Calls: WebRTC's native half finds these by name
 -keep class org.webrtc.** { *; }
 -dontwarn org.webrtc.**
+
+## The same: its native half looks for this package as well, and without it the app stops when a call begins
+-keep class org.jni_zero.** { *; }
+-dontwarn org.jni_zero.**

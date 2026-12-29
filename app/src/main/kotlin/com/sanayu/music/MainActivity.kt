@@ -1550,7 +1550,9 @@ class MainActivity : ComponentActivity() {
 
         if (uri.scheme == "sanayu" && uri.host.equals("partner", ignoreCase = true)) {
             intent.data = null
-            navController.openPartner(uri.getQueryParameter("id"), uri.getQueryParameter("code")?.let(com.sanayu.music.together.TogetherSession::normalizeCode), listen = uri.getQueryParameter("listen") == "1")
+            val id = uri.getQueryParameter("id")
+            if (id != null && uri.getQueryParameter("sim") == "1") return navController.navigate("partner/sim?id=${android.net.Uri.encode(id)}") { launchSingleTop = true }
+            navController.openPartner(id, uri.getQueryParameter("code")?.let(com.sanayu.music.together.TogetherSession::normalizeCode), listen = uri.getQueryParameter("listen") == "1")
             return
         }
 

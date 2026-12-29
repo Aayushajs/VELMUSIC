@@ -2,6 +2,12 @@
 
 The same notes appear in the app under *Settings → About → What's New*. APKs are on the [Releases](https://github.com/Aayushajs/VELMUSIC/releases) page. `scripts/release.sh` publishes the section whose heading is the current version.
 
+## 1.1.4
+
+- **Calls work again:** voice and video calls no longer end the moment they are answered. Both phones need this update.
+- **Keep your own Phone app:** SIM Call Priority no longer makes Sanayu your Phone app. If you turned it on in 1.1.3, open its page and tap *Use my own Phone app again*.
+- **Clearer setup:** SIM Call Priority says what your phone will ask before you turn it on, and what to do when Android refuses.
+
 ## 1.1.3
 
 - **Calls between partners:** talk or see each other over the internet, right from your room.

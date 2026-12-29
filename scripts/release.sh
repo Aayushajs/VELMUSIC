@@ -28,6 +28,11 @@ grep -q "\"com.sanayu.app$suffix\"" app/google-services.json 2>/dev/null || fail
 ./gradlew :app:assembleArm64GmsRelease :app:assembleArmeabiGmsRelease "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
   ${suffix:+"-Psanayu.release.suffix=$suffix"} -Pkotlin.compiler.execution.strategy=in-process --max-workers=4
 
+# Calls stop the app without this class, and only in a minified build: 1.1.3 went out like that.
+for each in app/build/outputs/apk/{arm64,armeabi}Gms/release/*.apk; do
+  unzip -p "$each" 'classes*.dex' | grep -a 'Lorg/jni_zero/JniZero;' >/dev/null || fail "$each lacks a part of the WebRTC library"
+done
+
 mkdir -p build/release
 apk="build/release/Sanayu-$tag.apk"
 # The app looks for "-32bit" on 32-bit phones (pickApk). Up to 1.1.1 it takes the first APK listed, and GitHub
