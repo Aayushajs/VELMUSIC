@@ -23,7 +23,7 @@ val SanayuReleases: List<Release> = sortReleaseHistory(listOf(
         summary = "Videos with your song, made from your own photos.",
         new = listOf(
             "Make a video of 10 to 30 seconds from your photos and videos, with your song playing. The best part of the song is already chosen, and you can pick another.",
-            "Six new templates: music player, record, Polaroid, heart, ticket for two and film scene.",
+            "Six new templates: music player, record, Polaroid, heart, ticket and film scene.",
             "Hearts, petals, sparkle, snow, soft lights or rain over the picture, and pictures and words that move.",
             "Save it to your gallery, or send it to WhatsApp, Instagram and other apps, as a video or a picture.",
         ),
