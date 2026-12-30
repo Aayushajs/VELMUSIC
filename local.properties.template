@@ -27,7 +27,7 @@ GATEWAY_APP_ID=com.community.oneroom
 GATEWAY_BASE_URL=https://api.aoneroom.com
 GATEWAY_REGION=IN
 GATEWAY_KEY_ID=primary
-GATEWAY_SIGNING_ENABLED=false
+GATEWAY_SIGNING_ENABLED=true
 
 # Authorized Guest Authentication Endpoints (relative to GATEWAY_BASE_URL)
 GUEST_AUTH_LOGIN_PATH=/wefeed-mobile-bff/user-api/visitor-login

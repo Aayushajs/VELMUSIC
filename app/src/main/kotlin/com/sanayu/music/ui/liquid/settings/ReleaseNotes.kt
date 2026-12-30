@@ -18,6 +18,27 @@ data class Highlight(val title: String, val text: String, val route: String? = n
  */
 val SanayuReleases: List<Release> = sortReleaseHistory(listOf(
     Release(
+        version = "1.1.4",
+        date = null,
+        summary = "Calls that go through, and your own Phone app back.",
+        new = listOf(
+            "The call button asks how: a normal call from your SIM, or a voice or video call over the internet, which needs no number.",
+            "A normal call made in Sanayu has its own page here. Calls you make in your Phone app stay there.",
+            "Make way for other calls, right where you call from: a normal call with your partner ends by itself when someone else rings. It depends on your phone and operator, so try it once before you count on it. Your operator may still tell the other caller that you're on another call; an internet call keeps your SIM free.",
+            "Each room keeps its own number for your partner. It stays on your phone.",
+            "SIM Call Priority shows when it last ended a call, or why it didn't.",
+        ),
+        improved = listOf(
+            "SIM Call Priority no longer makes Sanayu your Phone app. If you turned it on before, open its page and tap Use my own Phone app again.",
+            "SIM Call Priority says what your phone will ask before you turn it on, and what to do when Android refuses.",
+            "The double tick comes faster when your partner's phone is online.",
+            "A new version is found sooner and shown on the home page, with a notification.",
+        ),
+        fixed = listOf(
+            "Voice and video calls no longer end the moment they are answered. Both phones need this update.",
+        ),
+    ),
+    Release(
         version = "1.1.3",
         date = null,
         summary = "Calls for the two of you, and films to watch together.",

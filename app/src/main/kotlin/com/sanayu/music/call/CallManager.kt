@@ -160,7 +160,8 @@ class CallManager(
         val who = partner(pair) ?: return
         if (!wanted()) return if (call.id in refusals) Unit else turnDown(pair, call.id, call.token, "declined")
         if (live != null) return incoming(pair, call)
-        val left = call.expires - wall()
+        // With a token it comes straight from the server and rings now, whatever this phone's clock says. A push may be late.
+        val left = if (call.token != null) RING_MS else call.expires - wall()
         if (tooSoon.remove(call.id) || (call.expires > 0 && left <= 0)) return host.missed(pair, who.name, call.video, call.at)
         val state = CallState(call.id, pair, who.name, who.avatar, incoming = true, video = call.video, phase = CallPhase.Incoming)
         begin(state)
@@ -489,7 +490,8 @@ class CallManager(
         session.iceAt = clock()
         val media = try {
             medias.create(ice, listenerFor(session))
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Also an Error: that is what a library that can't be loaded gives. The call says so then, and the app goes on.
             Timber.tag(TAG).e(e, "no sound engine")
             return fail(CallEnd.Failed, "media")
         }

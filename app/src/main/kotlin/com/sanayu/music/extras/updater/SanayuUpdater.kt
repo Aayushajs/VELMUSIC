@@ -580,13 +580,13 @@ fun getAutoUpdateCheckSetting(context: Context): Boolean {
 private const val KEY_LAST_STARTUP_CHECK_MS = "last_startup_update_check_ms"
 private const val KEY_UPDATE_OFFERED_VERSION = "update_offered_version"
 private const val KEY_UPDATE_OFFERED_MS = "update_offered_ms"
-private const val OPEN_UPDATE_CHECK_INTERVAL_MS = 3 * 60 * 60 * 1000L
+private const val OPEN_UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000L
 private const val UPDATE_OFFER_INTERVAL_MS = 24 * 60 * 60 * 1000L
 
 private fun within(interval: Long, since: Long, now: Long) = now - since in 0L until interval
 
 /**
- * Whether coming to the app should ask GitHub for a new version. Every few hours is enough, except when
+ * Whether coming to the app should ask GitHub for a new version. Once an hour is enough, except when
  * the background check has already found one ([known]) that nobody has been shown yet.
  */
 internal fun updateCheckDue(now: Long, lastChecked: Long, known: Boolean, lastOffered: Long): Boolean =
@@ -606,12 +606,15 @@ fun saveUpdateChecked(context: Context, now: Long = System.currentTimeMillis()) 
     context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putLong(KEY_LAST_STARTUP_CHECK_MS, now).apply()
 }
 
-/** Whether to show [version] now, remembering that it was. */
-fun claimUpdateOffer(context: Context, version: String, now: Long = System.currentTimeMillis()): Boolean {
+/** Whether [version] is to be shown now; [saveUpdateOffered] once it is on the screen. */
+fun isUpdateOfferDue(context: Context, version: String, now: Long = System.currentTimeMillis()): Boolean {
     val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    if (!shouldOfferUpdate(version, now, prefs.getString(KEY_UPDATE_OFFERED_VERSION, null), prefs.getLong(KEY_UPDATE_OFFERED_MS, 0L))) return false
-    prefs.edit().putString(KEY_UPDATE_OFFERED_VERSION, version).putLong(KEY_UPDATE_OFFERED_MS, now).apply()
-    return true
+    return shouldOfferUpdate(version, now, prefs.getString(KEY_UPDATE_OFFERED_VERSION, null), prefs.getLong(KEY_UPDATE_OFFERED_MS, 0L))
+}
+
+fun saveUpdateOffered(context: Context, version: String, now: Long = System.currentTimeMillis()) {
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        .putString(KEY_UPDATE_OFFERED_VERSION, version).putLong(KEY_UPDATE_OFFERED_MS, now).apply()
 }
 
 fun saveAutoUpdateCheckSetting(context: Context, enabled: Boolean) {

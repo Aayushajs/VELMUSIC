@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -213,6 +214,16 @@ class PartnerChat @Inject constructor(
 
     fun close(by: Any) {
         if (reader === by) close()
+    }
+
+    /**
+     * A push came for message [id] of [pair]. True when that conversation is open, which shows it itself. If it isn't
+     * there yet the connection is dead without having said so, and is made anew.
+     */
+    suspend fun pushed(pair: String, id: Long): Boolean = withContext(Dispatchers.Main) {
+        if (!wanted || _state.value.pair != pair) return@withContext false
+        if (_state.value.connected && _state.value.messages.none { it.id == id }) socket?.cancel()
+        true
     }
 
     private fun close() {

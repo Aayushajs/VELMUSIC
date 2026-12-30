@@ -43,6 +43,17 @@ class SimNumbersTest {
     }
 
     @Test
+    fun `a number belongs to one pair only`() = runTest {
+        val memory = Memory()
+        val all = numbers(memory)
+        all.save("pair-1", "+919876543210")
+        assertEquals("pair-1", all.elsewhere("pair-2", "+919876543210"))
+        assertNull(all.elsewhere("pair-1", "+919876543210"))
+        all.save("pair-2", "+919876543210")
+        assertEquals(setOf("pair-2"), all.saved.value?.keys)
+    }
+
+    @Test
     fun `it goes with the pair, and the next pair starts with none`() = runTest {
         val vault = Memory()
         val all = numbers(vault)

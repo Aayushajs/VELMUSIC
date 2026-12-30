@@ -14,6 +14,8 @@
     "together:test": "node together/test/couple.mjs",
     "together:test:pair": "node together/test/pair.mjs",
     "together:test:call": "node together/test/call.mjs",
+    "together:relay": "node together/relay.mjs",
+    "together:test:turn": "node together/test/turn.mjs",
     "together:test:group": "node together/test/smoke.mjs",
     "together:test:watch": "node together/test/watch.mjs",
     "together:test:lines": "node together/test/lines.mjs",

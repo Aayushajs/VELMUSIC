@@ -16,6 +16,10 @@ const CALL_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const CANDIDATE_RE = /^candidate:[\x20-\x7e]{1,1000}$/;
 const ICE_URL_RE = /^(stun|stuns|turn|turns):[A-Za-z0-9.\-:[\]]{1,255}(\?transport=(udp|tcp))?$/;
 
+const TURN_KEY_URL = "https://rtc.live.cloudflare.com";
+/** Whoever answered waits for the relay's password this long at most. */
+const RELAY_MS = 2_000;
+
 /** How long a phone rings. */
 const RING_MS = 45_000;
 /** From "accept" to the first sound. */
@@ -61,7 +65,8 @@ function same(a, b) {
 
 /**
  * The servers two phones find each other with. A TURN password is made for this one answer and stops working by
- * itself (coturn's `use-auth-secret`), so none is ever kept in the app. Without TURN_SECRET there is only STUN.
+ * itself, so none is ever kept in the app. It comes from Cloudflare's relay with TURN_KEY_ID and TURN_KEY_API_TOKEN,
+ * or is made for an own coturn (`use-auth-secret`) with TURN_SECRET. Without either there is only STUN.
  */
 export async function iceServers(env, now = Date.now()) {
   const servers = [];
@@ -69,13 +74,35 @@ export async function iceServers(env, now = Date.now()) {
   if (stun.length) servers.push({ urls: stun });
   const turn = list(env.TURN_URLS).filter((url) => url.startsWith("turn"));
   const ttl = Math.min(86_400, Math.max(300, num(env.TURN_TTL_SECONDS, 7_200)));
-  if (turn.length && env.TURN_SECRET) {
+  const hired = env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN ? await cloudflareRelay(env, ttl) : null;
+  if (hired) servers.push(hired);
+  else if (turn.length && env.TURN_SECRET) {
     const username = `${Math.floor(now / 1000) + ttl}:${random(6)}`;
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.TURN_SECRET), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
     const signed = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(username)));
     servers.push({ urls: turn, username, credential: btoa(String.fromCharCode(...signed)) });
   }
   return { servers, relay: servers.some((s) => s.credential), policy: env.CALL_ICE_POLICY === "relay" ? "relay" : "all", ttl };
+}
+
+/** Cloudflare's relay with a password for one phone, or null when it can't be had soon: the call then goes on without. */
+async function cloudflareRelay(env, ttl) {
+  try {
+    const res = await fetch(`${env.TURN_KEY_URL || TURN_KEY_URL}/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ttl }),
+      signal: AbortSignal.timeout(RELAY_MS),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const { username, credential, urls } = (await res.json()).iceServers.find((s) => s.credential);
+    const relays = [urls].flat().filter((url) => ICE_URL_RE.test(url) && url.startsWith("turn"));
+    if (!relays.length || !username) throw new Error("no address");
+    return { urls: relays, username, credential };
+  } catch (error) {
+    console.error("no relay:", error.name === "TimeoutError" ? "too slow" : error.message);
+    return null;
+  }
 }
 
 /** /v1/pairs/call/socket and /v1/pairs/calls. Answers a Response, or null when the path is neither. */
@@ -446,8 +473,11 @@ export class CallRoom extends DurableObject {
     call.state = "accepted";
     call.answeredAt = Date.now();
     await this.keep(call);
-    ws.send(JSON.stringify({ t: "call.accepted", call: await this.view(call, side), ...(insteadOf && { insteadOf }) }));
-    this.pass(call.caller, { t: "call.accept", call: call.id, ice: await iceServers(this.env) });
+    const [accepted, ice] = await Promise.all([this.view(call, side), iceServers(this.env)]);
+    // Hung up while the relay was being asked.
+    if ((await this.call())?.id !== call.id) return;
+    ws.send(JSON.stringify({ t: "call.accepted", call: accepted, ...(insteadOf && { insteadOf }) }));
+    this.pass(call.caller, { t: "call.accept", call: call.id, ice });
   }
 
   // The list

@@ -7,12 +7,14 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
+import com.sanayu.music.MainActivity
 import com.sanayu.music.R
 import com.sanayu.music.call.CallPermissions
 import dagger.hilt.android.AndroidEntryPoint
@@ -100,20 +102,48 @@ class SimNotifications @Inject constructor(@ApplicationContext private val conte
 
     /** This app has stopped being the Phone app while its owner was looking elsewhere, as when a pair is unlinked. */
     fun left(choose: Intent) {
-        manager.createNotificationChannel(NotificationChannel(NOTE, context.getString(R.string.sim_title), NotificationManager.IMPORTANCE_DEFAULT))
         val app = context.getString(R.string.app_name)
         val text = context.getString(R.string.sim_left_message, app)
-        val note = NotificationCompat.Builder(context, NOTE)
-            .setSmallIcon(R.drawable.ic_launcher_nobg)
-            .setColor(0xFFB3245F.toInt())
-            .setContentTitle(context.getString(R.string.sim_left_title))
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(PendingIntent.getActivity(context, 14, choose, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            .setAutoCancel(true)
-            .build()
+        note(
+            NotificationCompat.Builder(context, NOTE)
+                .setContentTitle(context.getString(R.string.sim_left_title))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(PendingIntent.getActivity(context, 14, choose, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        )
+    }
+
+    /** Beside the Phone app nothing else would tell why the partner's call has just ended. */
+    fun madeWay(name: String) {
+        val text = context.getString(R.string.sim_made_way_beside, name.ifBlank { context.getString(R.string.call_partner) })
+        note(
+            NotificationCompat.Builder(context, NOTE)
+                .setContentTitle(context.getString(R.string.sim_title))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setSilent(true)
+                .setTimeoutAfter(10 * 60_000L)
+        )
+    }
+
+    /** The own Phone app is back, and the permissions that came with this one being it are gone. */
+    fun finish(pair: String) {
+        val text = context.getString(R.string.sim_finish_message)
+        val page = Intent(Intent.ACTION_VIEW, Uri.parse("sanayu://partner").buildUpon().appendQueryParameter("id", pair).appendQueryParameter("sim", "1").build(), context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        note(
+            NotificationCompat.Builder(context, NOTE)
+                .setContentTitle(context.getString(R.string.sim_finish_title))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(PendingIntent.getActivity(context, 15, page, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        )
+    }
+
+    private fun note(what: NotificationCompat.Builder) {
+        manager.createNotificationChannel(NotificationChannel(NOTE, context.getString(R.string.sim_title), NotificationManager.IMPORTANCE_DEFAULT))
         try {
-            manager.notify(NOTE_ID, note)
+            manager.notify(NOTE_ID, what.setSmallIcon(R.drawable.ic_launcher_nobg).setColor(0xFFB3245F.toInt()).setAutoCancel(true).build())
         } catch (e: RuntimeException) {
             Timber.tag("Sim").w(e, "couldn't notify")
         }

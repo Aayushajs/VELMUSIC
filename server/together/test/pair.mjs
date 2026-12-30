@@ -304,6 +304,40 @@ try {
   check((await ca.next("pong")) !== null, "keep-alive answers");
   ca.send({ t: "history", before: got.message.id });
   check((await ca.next("history"))?.messages.length === 1, "older messages load");
+
+  // The second tick, and a phone that lost its network without saying so
+  while (await cb.next("message", NOTHING));
+  const write = async (key) => {
+    const from = pushes.length, at = Date.now();
+    ca.send({ t: "send", key, text: key });
+    let mine;
+    do mine = await ca.next("message"); while (mine && mine.message.key !== key);
+    return { id: mine.message.id, from, at };
+  };
+  const t1 = await write("t1");
+  await cb.next("message");
+  cb.send({ t: "got", id: t1.id });
+  check((await ca.next("got"))?.id === t1.id, "a phone in the chat says the message is there");
+  const t2 = await write("t2");
+  await cb.next("message");
+  cb.send({ t: "got", id: t2.id });
+  await ca.next("got");
+  console.log(`       second tick after ${Date.now() - t2.at} ms`);
+  await new Promise((r) => setTimeout(r, 3_000));
+  check(pushes.length === t2.from, "one that answers isn't pushed to");
+  const t3 = await write("t3");
+  await until(() => pushes.length > t3.from);
+  check(pushes.at(-1).data.id === String(t3.id) && Date.now() - t3.at < 4_000, "one that looks connected but doesn't answer is pushed to");
+  check((await call("POST", "/v1/pairs/got", b, { id: t3.id })).got === t3.id && (await ca.next("got"))?.id === t3.id, "and its answer to the push gives the tick");
+  const t4 = await write("t4");
+  await until(() => pushes.length > t4.from);
+  check(pushes.at(-1).data.id === String(t4.id) && Date.now() - t4.at < 1_000, "the next one doesn't wait for it again");
+  cb.send({ t: "got", id: t4.id });
+  await ca.next("got");
+  const t5 = await write("t5");
+  ca.send({ t: "delete", id: t5.id });
+  await new Promise((r) => setTimeout(r, 3_000));
+  check(pushes.length === t5.from, "nothing is pushed once it is taken back");
   cb.ws.close();
   check((await ca.next("online"))?.online === false, "leaving is shown");
   const bad = await fetch(`${BASE}/v1/pairs/socket`, { headers: { Authorization: `Bearer ${a.pairId}.wrong` } });

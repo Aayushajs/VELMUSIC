@@ -32,7 +32,15 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <!-- SIM Call Priority (sim/): placing a call from the keypad while this app is the Phone app -->
+    <!--
+        SIM Call Priority (sim/), asked for only when its owner turns it on. To know that a SIM call is on, to end the
+        partner's, and to be told of callers who are in the contacts: Android keeps quiet about those to an app that may
+        not read them. The contacts themselves are never read.
+    -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Placing a call from the keypad while this app is the Phone app -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -353,9 +361,30 @@
             android:exported="false" />
 
         <!--
-            SIM Call Priority. Android lets only the Phone app see and end SIM calls. The two parts that make this app
-            one are off until its owner asks for that (SimRole), so it isn't offered as a Phone app to anybody else.
+            SIM Call Priority, beside the phone's own Phone app: being told of a call before it rings, and whether the
+            phone is in use. Off until its owner asks for that (SimRole). Only Android itself may bind to the one, and send
+            what the other listens for.
         -->
+        <service
+            android:name=".sim.SimScreeningService"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".sim.SimStateReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The same as the phone's Phone app, for whoever chose that up to 1.1.3. Not offered to anybody any more. -->
         <service
             android:name=".sim.SimCallService"
             android:enabled="false"
@@ -398,6 +427,14 @@
             android:theme="@style/Theme.SanayuMusic"
             android:turnScreenOn="true"
             tools:targetApi="o_mr1" />
+
+        <!-- In the app's own task: when the call is over, its owner is back where it was made. -->
+        <activity
+            android:name=".sim.SimOwnCallActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.SanayuMusic" />
 
         <receiver
             android:name=".sim.SimActionReceiver"

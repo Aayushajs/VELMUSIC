@@ -43,7 +43,21 @@ npm run together:deploy
 
 **Without a relay some calls can't connect.** Two phones on strict networks (many mobile carriers, offices, hotels) can't reach each other directly. The app then says so instead of ringing for ever. For real use, run one.
 
-A small virtual server with a public address is enough: a relayed voice call takes about 100 kbit/s of traffic in all, a video call up to about 5 Mbit/s.
+**The easy way: Cloudflare's relay.** It costs nothing up to 1,000 GB a month, then $0.05 per GB (as of December 2026). A relayed voice call uses about 45 MB an hour, a video call up to about 2 GB. Cloudflare only sees encrypted packets.
+
+On Windows, double-click `server/relay.cmd`: it opens the browser once to log in to Cloudflare, creates the key and gives it to the Worker, without showing it. Or by hand:
+
+1. In the Cloudflare dashboard open *Realtime → TURN Server* and create a key. The secret is shown once.
+2. In `server/`, give both to the Worker. Each command asks for the value, so it doesn't end up in a file:
+
+   ```bash
+   npx wrangler secret put TURN_KEY_ID -c together/wrangler.toml
+   npx wrangler secret put TURN_KEY_API_TOKEN -c together/wrangler.toml
+   ```
+
+The Worker then asks Cloudflare for a new username and password for each phone when a call is answered. If Cloudflare doesn't answer within two seconds the call goes on without a relay.
+
+**Or your own coturn.** A small virtual server with a public address is enough: a relayed voice call takes about 100 kbit/s of traffic in all, a video call up to about 5 Mbit/s.
 
 1. Point a name at the server, for example `turn.example.com`, and get a certificate for it (`certbot certonly --standalone -d turn.example.com`).
 
@@ -130,11 +144,12 @@ The `foss` build has no Google code and so no push. Keeping a connection open in
 
 ## Android
 
-- Settings → Calls → Internet calls turns all of this off for one phone (`InternetCallsKey`, on by default). The call buttons go away, and a call from the partner is declined at once: no ringing, no missed call. The server isn't told in advance, so the caller sees "declined".
+- Settings → Calls → Internet calls turns all of this off for one phone (`InternetCallsKey`, on by default). The internet calls go from the call sheet, and a call from the partner is declined at once: no ringing, no missed call. The server isn't told in advance, so the caller sees "declined".
+- The call button in the room and on the Calls page opens a sheet (`CallSheet.kt`): *Normal Call*, *Internet Call* or *Video Call*. The partner's number is asked for in the sheet the first time, and *Make way for other calls* there is the switch of SIM Call Priority. A normal call isn't one of the calls described here. Android places it over the SIM (`TelecomManager.placeCall`) and always has the owner's own Phone app show it. Sanayu's page for it (`SimOwnCallActivity`) then comes back in front, twice at most in the first eight seconds, and closes when the call ends or somebody else rings. Android doesn't tell it when the call is answered and gives it no microphone or speaker, so it has *End Call* and a way to the Phone app. A call made in the Phone app stays there. It needs `CALL_PHONE`, `READ_PHONE_STATE` and `ANSWER_PHONE_CALLS`, asked as one at the first call; after a no, that Phone app opens with the number in it. The number is the one SIM Call Priority uses ([SIM_PRIORITY.md](SIM_PRIORITY.md)): asked once, kept encrypted on the phone, and never sent. Saving it doesn't turn SIM Call Priority on.
 - The app registers as a *self-managed* calling app with Telecom. It isn't a dialler, and doesn't ask to be one. Android then handles headset and car buttons and keeps app calls and mobile calls apart. On phones where Telecom refuses, the app does its own audio routing.
 - `RECORD_AUDIO` and `CAMERA` are asked for at the first call that needs them. Without the camera a call goes on by voice. `USE_FULL_SCREEN_INTENT` may be off on Android 14 and later; the call then shows as a notification, and the Calls page offers the setting.
 - Music pauses through audio focus while a call rings and lasts, and comes back afterwards. `CallAudioPolicy` is unchanged.
-- [SIM Call Priority](SIM_PRIORITY.md) is something else: it is about calls over the mobile network, and is the only part that ever asks to be the Phone app.
+- [SIM Call Priority](SIM_PRIORITY.md) is something else: it is about calls over the mobile network, and works beside the phone's own Phone app.
 
 ## The WebRTC library
 
