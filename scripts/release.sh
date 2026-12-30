@@ -18,6 +18,7 @@ notes=$(awk -v v="## $version" '$0 == v {on=1; next} /^## / {on=0} on' docs/RELE
 
 fail() { echo "Not released: $1" >&2; exit 1; }
 [ -n "$notes" ] || fail "docs/RELEASE_INFO.md has no \"## $version\" section"
+grep -q "\"version\": \"$version\"" docs/changelog.json || fail "docs/changelog.json, which the update message in the app shows, is not about $version"
 [ -z "$(git status --porcelain)" ] || fail "commit or discard your changes first"
 git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "push this commit to main first"
@@ -40,8 +41,8 @@ apk="build/release/Sanayu-$tag.apk"
 old="build/release/Sanayu32-$tag-32bit.apk"
 cp app/build/outputs/apk/arm64Gms/release/*.apk "$apk"
 cp app/build/outputs/apk/armeabiGms/release/*.apk "$old"
-gh release create "$tag" "$apk" "$old" --draft --target "$(git rev-parse HEAD)" --title "Sanayu $version" --notes "$notes"
-first=$(gh release view "$tag" --json assets -q '.assets[0].name')
+gh release create "$tag" "$apk" "$old" docs/changelog.json --draft --target "$(git rev-parse HEAD)" --title "Sanayu $version" --notes "$notes"
+first=$(gh release view "$tag" --json assets -q '[.assets[].name | select(endswith(".apk"))][0]')
 [ "$first" = "$(basename "$apk")" ] || fail "$tag is still a draft: GitHub lists $first first, and 1.1.1 would install it on every phone"
 gh release edit "$tag" --draft=false --latest
 echo "Released $tag"
