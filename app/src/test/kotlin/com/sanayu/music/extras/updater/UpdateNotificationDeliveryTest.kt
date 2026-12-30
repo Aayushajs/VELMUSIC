@@ -111,17 +111,17 @@ class UpdateNotificationDeliveryTest {
     private val now = 1_000 * hour
 
     @Test
-    fun `coming back to the app checks every few hours`() {
+    fun `coming back to the app checks once an hour`() {
         assertTrue(updateCheckDue(now, lastChecked = 0, known = false, lastOffered = 0))
-        assertFalse(updateCheckDue(now, lastChecked = now - hour, known = false, lastOffered = 0))
-        assertTrue(updateCheckDue(now, lastChecked = now - 3 * hour, known = false, lastOffered = 0))
+        assertFalse(updateCheckDue(now, lastChecked = now - hour / 2, known = false, lastOffered = 0))
+        assertTrue(updateCheckDue(now, lastChecked = now - hour, known = false, lastOffered = 0))
         assertTrue("a clock set back doesn't stop it", updateCheckDue(now, lastChecked = now + hour, known = false, lastOffered = 0))
     }
 
     @Test
     fun `an update found in the background is offered on the next visit, once`() {
-        assertTrue(updateCheckDue(now, lastChecked = now - hour, known = true, lastOffered = 0))
-        assertFalse(updateCheckDue(now, lastChecked = now - hour, known = true, lastOffered = now - hour))
+        assertTrue(updateCheckDue(now, lastChecked = now - hour / 2, known = true, lastOffered = 0))
+        assertFalse(updateCheckDue(now, lastChecked = now - hour / 2, known = true, lastOffered = now - hour))
     }
 
     @Test

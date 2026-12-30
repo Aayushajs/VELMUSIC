@@ -4,11 +4,33 @@ The same notes appear in the app under *Settings → About → What's New*. APKs
 
 ## 1.1.4
 
-- **Calls work again:** voice and video calls no longer end the moment they are answered. Both phones need this update.
-- **Normal or internet call:** the call button now asks how. A normal call goes out from your SIM and has its own page in Sanayu, with your Phone app one tap away for mute, speaker and keypad; a voice or video call goes over the internet. Your partner's number is asked once and stays on your phone. The same sheet has the switch that ends that normal call when someone else rings.
-- **Faster second tick:** it shows as soon as a message is on the other phone, also when that phone had just lost its connection.
+![A phone on a voice call in Sanayu](https://raw.githubusercontent.com/Aayushajs/VELMUSIC/main/assets/calls-phone.webp)
+
+Calls that go through, and your own Phone app back. **Both phones need this update for calls to work.**
+
+**New**
+
+- **Normal, internet or video:** the call button now asks how. A normal call goes out from your SIM; an internet or video call needs no number at all.
+- **A page for normal calls:** a normal call made in Sanayu has its own page here, with your Phone app one tap away for mute, speaker and keypad. Calls you make in your Phone app stay there.
+- **Make way for other calls:** turn it on right where you call from. When someone else rings during a normal call with your partner, that call ends by itself to let the new one in. It depends on your phone and operator, so try it once before you count on it.
+- **A number for each room:** your partner's number is asked once per room and stays on your phone. One number can't end up in two rooms.
+- **Last call in between:** SIM Call Priority shows when it last ended a call, or why it didn't.
+
+**Improved**
+
 - **Keep your own Phone app:** SIM Call Priority no longer makes Sanayu your Phone app. If you turned it on in 1.1.3, open its page and tap *Use my own Phone app again*.
-- **Clearer setup:** SIM Call Priority says what your phone will ask before you turn it on, and what to do when Android refuses.
+- **Clearer setup:** it says what your phone will ask before you turn it on, and what to do when Android refuses.
+- **Faster second tick:** it shows as soon as a message is on the other phone.
+- **Updates on the home page:** a new version is found sooner and shown on the home page, with a notification.
+
+**Fixed**
+
+- Internet voice and video calls no longer end the moment they are answered.
+
+**Good to know**
+
+- During a normal call, your operator may still tell the other caller that you're on another call. No app can switch that off. An internet call keeps your SIM free.
+- Internet calls connect directly between the two phones. On some mobile networks that isn't possible yet; Wi-Fi helps.
 
 ## 1.1.3
 

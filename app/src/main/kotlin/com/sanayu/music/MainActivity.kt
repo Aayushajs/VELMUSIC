@@ -646,7 +646,7 @@ class MainActivity : ComponentActivity() {
                         saveUpdateAvailableState(context, isAvailable)
                         com.sanayu.music.extras.updater.saveUpdateChecked(context)
 
-                        if (isAvailable && com.sanayu.music.extras.updater.claimUpdateOffer(context, latestVersion)) {
+                        if (isAvailable && com.sanayu.music.extras.updater.isUpdateOfferDue(context, latestVersion)) {
                             availableUpdateVersion = latestVersion
                             availableUpdateChangelog = changelog
                             availableUpdateDescription = description
@@ -757,17 +757,6 @@ class MainActivity : ComponentActivity() {
 
                 setSystemBarAppearance(useDarkTheme)
             }
-        }
-
-        if (showUpdateDialog) {
-            com.sanayu.music.ui.liquid.UpdateSheet(
-                version = availableUpdateVersion,
-                description = availableUpdateDescription,
-                changelog = availableUpdateChangelog,
-                onDismiss = { showUpdateDialog = false },
-                apkUrl = availableUpdateApk,
-                size = availableUpdateSize,
-            )
         }
 
         com.sanayu.music.export.AudioExportHost()
@@ -900,6 +889,25 @@ class MainActivity : ComponentActivity() {
                 val hasMedia = liveMediaMetadata != null
                 val showLiquidTabs = shouldShowNavigationBar && !showRail
                 val routePath = currentRoute?.substringBefore('?')
+                // A new version is told on the home tabs, not over a chat, a room or a film. Its own page says it already.
+                if (showUpdateDialog && routePath == "update") {
+                    LaunchedEffect(Unit) {
+                        com.sanayu.music.extras.updater.saveUpdateOffered(context, availableUpdateVersion)
+                        showUpdateDialog = false
+                    }
+                } else if (showUpdateDialog && currentRoute in navigationItemRoutes) {
+                    LaunchedEffect(availableUpdateVersion) {
+                        com.sanayu.music.extras.updater.saveUpdateOffered(context, availableUpdateVersion)
+                    }
+                    com.sanayu.music.ui.liquid.UpdateSheet(
+                        version = availableUpdateVersion,
+                        description = availableUpdateDescription,
+                        changelog = availableUpdateChangelog,
+                        onDismiss = { showUpdateDialog = false },
+                        apkUrl = availableUpdateApk,
+                        size = availableUpdateSize,
+                    )
+                }
                 val chromeHidden = routePath == "update" ||
                     routePath == com.sanayu.music.ui.liquid.together.ROOM_ROUTE ||
                     routePath == "partner" ||
