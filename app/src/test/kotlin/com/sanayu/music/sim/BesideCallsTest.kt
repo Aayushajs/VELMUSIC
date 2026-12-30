@@ -45,5 +45,22 @@ class BesideCallsTest {
 
     @Test fun `not when another call was added by hand`() = assertNull(answered.dialled(null).makesWay(null, Talking))
 
+    @Test fun `a call made in this app is known without being announced`() {
+        assertEquals("p", none.owned("p").makesWay(null, Talking))
+        assertEquals("p", none.owned("p").dialled("p").makesWay("other", Talking))
+        assertEquals("p", none.dialled("p").owned("p").makesWay(null, Talking))
+        // Somebody else was dialled instead, when Android asked which SIM to use.
+        assertNull(none.dialled(null).owned("p").makesWay(null, Talking))
+    }
+
+    @Test fun `an unannounced call counts while the partner is talked to, once`() {
+        assertEquals("p", none.owned("p").makesWayUnannounced())
+        assertEquals("p", answered.makesWayUnannounced())
+        assertNull(answered.now(Ringing).makesWayUnannounced())
+        assertNull(none.comes("p", Idle).now(Ringing).makesWayUnannounced())
+        assertNull(none.comes(null, Idle).now(Talking).makesWayUnannounced())
+        assertNull(none.makesWayUnannounced())
+    }
+
     @Test fun `what is left from an earlier call counts for nothing`() = assertNull(answered.comes(null, Idle).makesWay(null, Talking))
 }

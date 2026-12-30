@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,7 +53,7 @@ internal class PartnerNumber(val setup: () -> Unit, val contacts: () -> Unit, va
  * [message] is what it is for, [yes] what happens next.
  */
 @Composable
-internal fun rememberPartnerNumber(message: String, yes: String, onGivenUp: () -> Unit = {}, onNumber: (String) -> Unit): PartnerNumber {
+internal fun rememberPartnerNumber(message: String, yes: String, onGivenUp: () -> Unit = {}, takenBy: suspend (String) -> String? = { null }, onNumber: (String) -> Unit): PartnerNumber {
     val context = LocalContext.current
     var step by rememberSaveable { mutableStateOf<Asking?>(null) }
     var wrong by rememberSaveable { mutableStateOf(false) }
@@ -93,13 +94,13 @@ internal fun rememberPartnerNumber(message: String, yes: String, onGivenUp: () -
         Asking.Sure -> when (val number = found) {
             // Gone with the page, if that was made anew.
             null -> step = null
-            else -> LiquidAlert(
+            else -> { val other by produceState<String?>(null, number) { value = takenBy(number) }; LiquidAlert(
                 title = stringResource(R.string.sim_sure),
-                message = masked(number),
+                message = other?.let { stringResource(R.string.sim_taken_moves, masked(number), it) } ?: masked(number),
                 confirmLabel = yes,
                 onConfirm = { onNumber(number) },
                 onDismiss = { step = null; found = null },
-            )
+            ) }
         }
         null -> Unit
     }

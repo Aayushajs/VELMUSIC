@@ -13,11 +13,13 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.telecom.PhoneAccount
 import android.telecom.TelecomManager
+import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,11 +49,13 @@ import javax.inject.Inject
 class SimOwnCallActivity : ComponentActivity() {
     @Inject lateinit var numbers: SimNumbers
     @Inject lateinit var repository: PartnerRepository
+    @Inject lateinit var beside: SimBeside
 
     private val telecom by lazy { getSystemService(TelecomManager::class.java) }
     private val telephony by lazy { getSystemService(TelephonyManager::class.java) }
     private val audio by lazy { getSystemService(AudioManager::class.java) }
     private var phase by mutableStateOf(SimPhase.Dialing)
+    private var forAnother by mutableStateOf(false)
 
     /** Since when something else is in front of this page. */
     private var coveredAt = 0L
@@ -69,15 +73,18 @@ class SimOwnCallActivity : ComponentActivity() {
             val partners by repository.partners.collectAsState(emptyList())
             val partner = partners.firstOrNull { it.id == pair }
             SanayuTheme(darkTheme = true) {
-                SimOwnCallScreen(partner?.name.orEmpty(), partner?.avatar, phase, onPhoneApp = ::phoneApp, onEnd = ::end)
+                SimOwnCallScreen(partner?.name.orEmpty(), partner?.avatar, phase, forAnother, onPhoneApp = ::phoneApp, onEnd = ::end)
             }
         }
         lifecycleScope.launch {
             if (savedInstanceState == null) {
                 val number = numbers.saved.filterNotNull().first()[pair]?.number
-                if (number == null || !place(number)) return@launch finish()
+                if (number == null) return@launch finish()
+                if (state() == TelephonyManager.CALL_STATE_IDLE) { beside.dialling(); mine = true; quiet = audio.mode == AudioManager.MODE_NORMAL }
+                if (!place(number)) return@launch finish()
             }
-            follow(again = savedInstanceState != null)
+            if (Build.VERSION.SDK_INT >= 31) listen()
+            follow(pair, again = savedInstanceState != null)
         }
     }
 
@@ -85,34 +92,71 @@ class SimOwnCallActivity : ComponentActivity() {
     private fun place(number: String) = runCatching { telecom.placeCall(Uri.fromParts(PhoneAccount.SCHEME_TEL, number, null), Bundle()) }
         .onFailure { Timber.tag("Sim").w("couldn't dial: %s", it.javaClass.simpleName) }.isSuccess
 
-    /** From dialling until the call is over, or until somebody else rings: that is for the Phone app to show. */
-    private suspend fun follow(again: Boolean) {
+    /** Not to lose the time until [follow] looks again. */
+    @RequiresApi(31)
+    private fun listen() {
+        val news = object : TelephonyCallback(), TelephonyCallback.CallStateListener {
+            override fun onCallStateChanged(state: Int) {
+                if (state == TelephonyManager.CALL_STATE_RINGING && mine && phase == SimPhase.Active) lifecycleScope.launch { beside.changed(PhoneBusy.Ringing) }
+            }
+        }
+        runCatching { telephony.registerTelephonyCallback(mainExecutor, news) }.onSuccess { unlisten = { telephony.unregisterTelephonyCallback(news) } }
+    }
+
+    private var unlisten: () -> Unit = {}
+
+    /** Nothing else was going on when it was dialled. */
+    private var mine = false
+
+    /** Not even a call of another app. */
+    private var quiet = false
+
+    /** From dialling until the call is over. That somebody else rings doesn't end it by itself: [SimBeside] has to. */
+    private suspend fun follow(pair: String, again: Boolean) {
         // Android closed the app meanwhile, and the call is long over.
         if (again && state() == TelephonyManager.CALL_STATE_IDLE) return finish()
         if (again) phase = SimPhase.Active
         val from = SystemClock.elapsedRealtime()
+        val dialled = System.currentTimeMillis()
         var began = if (again) from else 0L
+        var rang = false
+        var heard = false
         var returns = if (again) 0 else RETURNS
         while (true) {
             val now = SystemClock.elapsedRealtime()
             val front = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
             when (state()) {
-                TelephonyManager.CALL_STATE_RINGING -> return finish()
+                TelephonyManager.CALL_STATE_RINGING -> {
+                    if (began == 0L) return finish()
+                    // On a phone that didn't say so before, this is the first there is to know of it.
+                    if (!rang) { rang = true; if (mine) beside.changed(PhoneBusy.Ringing) }
+                    if (!heard) return finish()
+                    if (!beside.heard) return over(another = true)
+                }
                 TelephonyManager.CALL_STATE_OFFHOOK -> {
-                    if (began == 0L) { began = now; phase = SimPhase.Active }
+                    // Whose call is on now, only the Phone app knows.
+                    if (rang) return finish()
+                    if (began == 0L) { began = now; phase = SimPhase.Active; if (mine) beside.owned(pair) }
+                    if (quiet && !heard && now - began > 1_000) beside.sounds(audio.mode)
+                    if (beside.heard) heard = true
                     if (!front && !aside && returns > 0 && now - began < SETTLED_MS && now - coveredAt > 300) { returns--; comeBack() }
                 }
                 // Still nothing: Android may be asking which SIM to use, in front of this page. Not for ever, though.
                 else -> if (began != 0L || now - from > (if (front) 6_000 else 60_000)) {
-                    phase = SimPhase.Ended
-                    ear(false)
-                    delay(1_200)
-                    return finish()
+                    return over(another = beside.last.value.let { it != null && it.at > dialled && it.how == MadeWay.BeforeRinging })
                 }
             }
             ear(front && phase == SimPhase.Active && !audio.isSpeakerphoneOn)
-            delay(250)
+            delay(if (Build.VERSION.SDK_INT >= 31) 250 else 100)
         }
+    }
+
+    private suspend fun over(another: Boolean) {
+        forAnother = another
+        phase = SimPhase.Ended
+        ear(false)
+        delay(if (another) 2_000 else 1_200)
+        finish()
     }
 
     private fun comeBack() {
@@ -144,6 +188,7 @@ class SimOwnCallActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        unlisten()
         ear(false)
         super.onDestroy()
     }

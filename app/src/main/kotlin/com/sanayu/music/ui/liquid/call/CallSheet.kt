@@ -145,7 +145,7 @@ internal fun rememberCallSheet(pair: String, name: String, viewModel: SimPriorit
             ) {
                 when (val callAfter = entering) {
                     null -> {
-                        Who(name, partner?.avatar, saved.takeIf { sim }) { entering = false }
+                        Who(name, partner?.avatar)
                         Row(Modifier.fillMaxWidth().padding(top = 22.dp)) {
                             // The colour a phone's own call button has: this one leaves the app for it.
                             if (sim) Way(Icons.Rounded.Call, stringResource(R.string.call_way_sim), Liquid.colors.green, Color.White) {
@@ -156,14 +156,18 @@ internal fun rememberCallSheet(pair: String, name: String, viewModel: SimPriorit
                                 Way(Icons.Rounded.Videocam, stringResource(R.string.call_way_video)) { leave { call(context, pair, video = true) } }
                             }
                         }
-                        // While Sanayu still is the Phone app itself, its page has more to say than fits here.
-                        saved?.takeIf { sim && viewModel.role.supported && !switch.phoneApp }?.let { now ->
-                            MakeWay(now, switch.held) { want ->
-                                if (want) viewModel.ifLinked(pair, switch.turnOn) else viewModel.turnOff(pair)
+                        // Only about the normal call, and only once it has been made: a call over the internet needs no number.
+                        saved?.takeIf { sim }?.let { now ->
+                            Column(Modifier.padding(top = 20.dp).fillMaxWidth().liquidPanel()) {
+                                Number(now) { entering = false }
+                                // While Sanayu still is the Phone app itself, its page has more to say than fits here.
+                                if (viewModel.role.supported && !switch.phoneApp) MakeWay(now, switch.held) { want ->
+                                    if (want) viewModel.ifLinked(pair, switch.turnOn) else viewModel.turnOff(pair)
+                                }
                             }
                         }
                     }
-                    else -> NumberForm(name, stringResource(if (callAfter) R.string.call_sim_save_and_call else R.string.call_sim_save)) { number ->
+                    else -> NumberForm(name, stringResource(if (callAfter) R.string.call_sim_save_and_call else R.string.call_sim_save), { viewModel.takenBy(pair, it) }) { number ->
                         viewModel.save(pair, number) { if (callAfter) leave { callSim(number) } else entering = null }
                     }
                 }
@@ -173,17 +177,24 @@ internal fun rememberCallSheet(pair: String, name: String, viewModel: SimPriorit
     return { focus.clearFocus(); open = true }
 }
 
-/** Who it is about, and which number a normal call goes to. */
 @Composable
-private fun Who(name: String, face: String?, saved: SimPartner?, onChange: () -> Unit) {
-    val colors = Liquid.colors
+private fun Who(name: String, face: String?) {
     Monogram(name.ifBlank { " " }, size = 72.dp, face = face)
-    Text(name, style = LiquidTypography.title2, color = colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
-    if (saved != null) Row(
-        Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = stringResource(R.string.sim_change_contact), onClick = onChange).padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Text(name, style = LiquidTypography.title2, color = Liquid.colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
+}
+
+/** Which number a normal call from this room goes to. */
+@Composable
+private fun Number(saved: SimPartner, onChange: () -> Unit) {
+    val colors = Liquid.colors
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(R.string.sim_change_contact), onClick = onChange).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(masked(saved.number), style = LiquidTypography.subheadline, color = colors.secondaryLabel)
+        Column(Modifier.weight(1f).padding(end = 14.dp)) {
+            Text(stringResource(R.string.call_number_for), style = LiquidTypography.body, color = colors.label)
+            Text(masked(saved.number), style = LiquidTypography.footnote, color = colors.secondaryLabel, modifier = Modifier.padding(top = 3.dp))
+        }
         Text(stringResource(R.string.call_number_change), style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.Medium), color = colors.accent)
     }
 }
@@ -206,7 +217,7 @@ private fun MakeWay(saved: SimPartner, allowed: Boolean, onChange: (Boolean) -> 
     val on = saved.on && allowed
     val hours = saved.hours
     Row(
-        Modifier.padding(top = 20.dp).fillMaxWidth().liquidPanel().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 14.dp)) {
@@ -226,23 +237,33 @@ private fun MakeWay(saved: SimPartner, allowed: Boolean, onChange: (Boolean) -> 
 
 /** The partner's number, typed or taken from one contact, and looked at in full before it is kept. */
 @Composable
-private fun NumberForm(name: String, action: String, onNumber: (String) -> Unit) {
+private fun NumberForm(name: String, action: String, takenBy: suspend (String) -> String?, onNumber: (String) -> Unit) {
     val colors = Liquid.colors
     val context = LocalContext.current
     // Not saved with the page: it's a phone number.
     var text by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     val field = remember { FocusRequester() }
-    fun done() { val number = e164(context, text); if (number == null) wrong = true else onNumber(number) }
+    val scope = rememberCoroutineScope()
+    // Another room's number, and whose; said once before it is taken from there.
+    var taken by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun done() {
+        val number = e164(context, text)
+        if (number == null) { wrong = true; return }
+        scope.launch {
+            val whose = if (taken?.first == number) null else takenBy(number)
+            if (whose == null) onNumber(number) else taken = number to whose
+        }
+    }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        result.data?.data?.takeIf { result.resultCode == Activity.RESULT_OK }?.let { text = numberOf(context, it).orEmpty(); wrong = false }
+        result.data?.data?.takeIf { result.resultCode == Activity.RESULT_OK }?.let { text = numberOf(context, it).orEmpty(); wrong = false; taken = null }
     }
     LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
     Text(stringResource(R.string.call_number_title, name), style = LiquidTypography.title3, color = colors.label, textAlign = TextAlign.Center)
     Row(Modifier.padding(top = 18.dp).fillMaxWidth().height(56.dp).liquidPanel(CircleShape).padding(start = 20.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicTextField(
             value = text,
-            onValueChange = { new -> text = new.filter { it.isDigit() || it in "+ -()" }.take(24); wrong = false },
+            onValueChange = { new -> text = new.filter { it.isDigit() || it in "+ -()" }.take(24); wrong = false; taken = null },
             singleLine = true,
             textStyle = LiquidTypography.body.copy(color = colors.label),
             cursorBrush = SolidColor(colors.accent),
@@ -268,8 +289,8 @@ private fun NumberForm(name: String, action: String, onNumber: (String) -> Unit)
         ) { Icon(Icons.Rounded.Contacts, stringResource(R.string.sim_choose_contact), tint = colors.accent, modifier = Modifier.size(22.dp)) }
     }
     Text(
-        stringResource(if (wrong) R.string.sim_type_wrong else R.string.call_number_stays),
-        style = LiquidTypography.footnote, color = if (wrong) colors.destructive else colors.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp, bottom = 18.dp),
+        taken?.takeIf { !wrong }?.let { stringResource(R.string.sim_taken, it.second) } ?: stringResource(if (wrong) R.string.sim_type_wrong else R.string.call_number_stays),
+        style = LiquidTypography.footnote, color = if (wrong || taken != null) colors.destructive else colors.secondaryLabel, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp, bottom = 18.dp),
     )
     LiquidButton(action, ::done, Modifier.fillMaxWidth(), tone = ButtonTone.Filled, enabled = text.isNotBlank())
 }

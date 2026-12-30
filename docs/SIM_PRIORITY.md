@@ -41,7 +41,7 @@ It isn't asked again until the number is removed, the pair unlinked, or the file
 
 ## Where the number is
 
-`SimNumbers` keeps it under the permanent pair id, never the code of a listening room. The file is encrypted with a key in the Android Keystore and lies outside backups. It isn't sent to the server, put in a push or written to a log. `PartnerRepository.forget`, through which every unlinking goes, removes it.
+`SimNumbers` keeps it under the permanent pair id, never the code of a listening room. A number belongs to one pair: entering another room's number says whose it is, and moves it only after a second tap. The file is encrypted with a key in the Android Keystore and lies outside backups. It isn't sent to the server, put in a push or written to a log. `PartnerRepository.forget`, through which every unlinking goes, removes it.
 
 ## The daily timer
 
@@ -51,7 +51,13 @@ There is no alarm behind it. The app looks at the time a second call came in, an
 
 ## When a call is ended
 
-Beside the Phone app, `BesideCalls` decides ([BesideCalls.kt](../app/src/main/kotlin/com/sanayu/music/sim/BesideCalls.kt), `BesideCallsTest`): the partner's was the first call since the phone was idle, no other has been heard of since, somebody else's comes in, the timer is on, and Android says that a SIM call is being talked in. A silent notification then says why the call ended. The rest of this section, and the next, are about the app as the Phone app.
+Beside the Phone app, `BesideCalls` decides ([BesideCalls.kt](../app/src/main/kotlin/com/sanayu/music/sim/BesideCalls.kt), `BesideCallsTest`): the partner's was the first call since the phone was idle, no other has been heard of since, somebody else's comes in, the timer is on, and Android says that a SIM call is being talked in. A silent notification then says why the call ended, and *Last call in between* on the feature's page says what became of the last one, also when nothing was ended and why.
+
+The order goes out as soon as Android announces the new call, before the phone rings, and Android is kept waiting until the partner's call is really over, for up to three tries. A call made from this app's own sheet (`SimOwnCallActivity`) is known to be the partner's without Android announcing it. If the new call wasn't announced either, the partner's is ended when the phone rings.
+
+**What the caller hears isn't up to the app.** When the new call reaches the phone, the operator already knows that the line is in use, and may say so. Only a call over the internet leaves the line free.
+
+ The rest of this section, and the next, are about the app as the Phone app.
 
 `partnerCallToEnd` in [SimPriority.kt](../app/src/main/kotlin/com/sanayu/music/sim/SimPriority.kt) decides, and `SimPriorityTest` spells it out. All of this has to be true:
 

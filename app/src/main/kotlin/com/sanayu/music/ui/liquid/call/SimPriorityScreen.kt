@@ -4,6 +4,7 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.text.format.DateFormat
+import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,6 +22,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.sanayu.music.R
 import com.sanayu.music.partner.PartnerRepository
+import com.sanayu.music.sim.MadeWay
+import com.sanayu.music.sim.SimBeside
 import com.sanayu.music.sim.SimDialActivity
 import com.sanayu.music.sim.SimHours
 import com.sanayu.music.sim.SimNumbers
@@ -46,12 +49,15 @@ import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 @HiltViewModel
-class SimPriorityViewModel @Inject constructor(private val repository: PartnerRepository, private val numbers: SimNumbers, val role: SimRole) : ViewModel() {
+class SimPriorityViewModel @Inject constructor(private val repository: PartnerRepository, private val numbers: SimNumbers, val role: SimRole, beside: SimBeside) : ViewModel() {
+    val last = beside.last
     fun partner(pair: String) = repository.partners.map { all -> all.firstOrNull { it.id == pair } }
     fun saved(pair: String) = numbers.saved.map { it?.get(pair) }
 
     /** Once the numbers have been read; null without one. */
     fun withNumber(pair: String, then: (String?) -> Unit) { viewModelScope.launch { then(numbers.saved.filterNotNull().first()[pair]?.number) } }
+    /** Whose number this already is, in another room; null when it is free. */
+    suspend fun takenBy(pair: String, number: String): String? = numbers.elsewhere(pair, number)?.let { other -> repository.partners.first().firstOrNull { it.id == other }?.name.orEmpty() }
     fun save(pair: String, number: String, then: () -> Unit) { viewModelScope.launch { numbers.save(pair, number); then() } }
 
     /**
@@ -97,6 +103,7 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
     val app = stringResource(R.string.app_name)
     val partner by remember(pair) { viewModel.partner(pair) }.collectAsState(null)
     val saved by remember(pair) { viewModel.saved(pair) }.collectAsState(null)
+    val last by viewModel.last.collectAsState()
     val name = partner?.name.orEmpty()
     val supported = remember { viewModel.role.supported }
     val switch = rememberSimSwitch(pair, viewModel)
@@ -118,6 +125,7 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
         message = stringResource(R.string.sim_setup_message, app),
         yes = stringResource(R.string.sim_sure_yes),
         onGivenUp = { turningOn = false },
+        takenBy = { viewModel.takenBy(pair, it) },
     ) { viewModel.save(pair, it) { if (turningOn) switch.turnOn(); turningOn = false } }
     SettingsPage(stringResource(R.string.sim_title), navController) {
         item {
@@ -184,7 +192,10 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
                     SettingsValueRow(stringResource(R.string.sim_caller_id), stringResource(if (viewModel.role.answered) R.string.sim_yes else R.string.sim_no, app))
                     SettingsValueRow(stringResource(R.string.sim_permissions), stringResource(if (viewModel.role.missing.isEmpty()) R.string.sim_allowed else R.string.sim_not_allowed))
                 }
-                SettingsValueRow(stringResource(R.string.sim_control), stringResource(if (supported) R.string.sim_supported else R.string.sim_unsupported), divider = false)
+                SettingsValueRow(stringResource(R.string.sim_control), stringResource(if (supported) R.string.sim_supported else R.string.sim_unsupported), divider = !phoneApp && last != null)
+                last?.takeIf { !phoneApp }?.let {
+                    SettingsRow(stringResource(R.string.sim_last_at, DateUtils.formatDateTime(context, it.at, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)), subtitle = stringResource(it.how.text()), divider = false)
+                }
             }
         }
         if (supported && partner?.joined == true) item {
@@ -218,6 +229,18 @@ fun SimPriorityScreen(navController: NavController, pair: String, viewModel: Sim
         }
         null -> Unit
     }
+}
+
+private fun MadeWay.text() = when (this) {
+    MadeWay.BeforeRinging -> R.string.sim_last_before
+    MadeWay.WhileRinging -> R.string.sim_last_ringing
+    MadeWay.OverBefore -> R.string.sim_last_over
+    MadeWay.Off -> R.string.sim_last_off
+    MadeWay.Timer -> R.string.sim_last_timer
+    MadeWay.NotTheirs -> R.string.sim_last_not_theirs
+    MadeWay.OtherSound -> R.string.sim_last_other_sound
+    MadeWay.Refused -> R.string.sim_last_refused
+    MadeWay.StillThere -> R.string.sim_last_still_there
 }
 
 internal fun minuteNow() = LocalTime.now().let { it.hour * 60 + it.minute }

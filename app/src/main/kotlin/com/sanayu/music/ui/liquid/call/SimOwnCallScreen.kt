@@ -39,7 +39,7 @@ import com.sanayu.music.ui.liquid.together.Monogram
 
 /** A normal call made from here. What only the Phone app can do is one tap away in the Phone app. */
 @Composable
-internal fun SimOwnCallScreen(name: String, face: String?, phase: SimPhase, onPhoneApp: () -> Unit, onEnd: () -> Unit) = CompositionLocalProvider(LocalLiquidColors provides liquidDarkColors()) {
+internal fun SimOwnCallScreen(name: String, face: String?, phase: SimPhase, forAnother: Boolean, onPhoneApp: () -> Unit, onEnd: () -> Unit) = CompositionLocalProvider(LocalLiquidColors provides liquidDarkColors()) {
     Box(Modifier.fillMaxSize().background(Night)) {
         Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -47,8 +47,8 @@ internal fun SimOwnCallScreen(name: String, face: String?, phase: SimPhase, onPh
                 Monogram(name.ifBlank { " " }, size = 128.dp, face = face)
                 Text(name, style = LiquidTypography.title1, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 18.dp))
                 Text(
-                    stringResource(when (phase) { SimPhase.Dialing -> R.string.call_calling; SimPhase.Ended -> R.string.call_ended; else -> R.string.call_way_sim }),
-                    style = LiquidTypography.body, color = Color.White.copy(alpha = 0.86f), modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    stringResource(when (phase) { SimPhase.Dialing -> R.string.call_calling; SimPhase.Ended -> if (forAnother) R.string.sim_own_for_another else R.string.call_ended; else -> R.string.call_way_sim }),
+                    style = LiquidTypography.body, color = Color.White.copy(alpha = 0.86f), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
             if (phase != SimPhase.Ended) Column(Modifier.padding(horizontal = 28.dp).padding(bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {

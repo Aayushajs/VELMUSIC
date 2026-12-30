@@ -25,7 +25,10 @@ data class BesideCalls(
     }
 
     /** A call was dialled here, to the partner of [pair] or to somebody else. */
-    fun dialled(pair: String?): BesideCalls = if (this == BesideCalls() && pair != null) BesideCalls(pair, talking = true) else UNCLEAR
+    fun dialled(pair: String?): BesideCalls = if (pair != null && (this == BesideCalls() || this == BesideCalls(pair, talking = true))) BesideCalls(pair, talking = true) else UNCLEAR
+
+    /** This app dialled the partner of [pair] itself, on an idle phone, and now the phone is in use. Some phones never announce that call. */
+    fun owned(pair: String): BesideCalls = if (this == BesideCalls()) BesideCalls(pair, talking = true) else this
 
     /** A call comes in, from the partner of [pair] or from somebody else, while the phone is in [state]. */
     fun comes(pair: String?, state: PhoneBusy): BesideCalls = when {
@@ -35,6 +38,12 @@ data class BesideCalls(
 
     /** The pair whose partner's call makes way for one that comes in from somebody else, or null. */
     fun makesWay(from: String?, state: PhoneBusy): String? = pair?.takeIf { !unclear && state == PhoneBusy.Talking && from != it }
+
+    /**
+     * The same for one that rings although nobody announced it: withheld, or a phone that keeps that to itself. The
+     * partner is being talked to, so it can't be them.
+     */
+    fun makesWayUnannounced(): String? = pair?.takeIf { !unclear && talking }
 
     companion object {
         val UNCLEAR = BesideCalls(unclear = true)

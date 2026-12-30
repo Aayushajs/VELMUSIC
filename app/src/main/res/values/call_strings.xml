@@ -9,13 +9,14 @@
     <string name="call_way_sim">Normal Call</string>
     <string name="call_way_net">Internet Call</string>
     <string name="call_way_video">Video Call</string>
+    <string name="call_number_for">Number for Normal Call</string>
     <string name="call_number_change">Change</string>
     <string name="call_number_title">What\'s %1$s\'s mobile number?</string>
     <string name="call_number_stays">You only add it once. It stays on this phone.</string>
     <string name="call_sim_save">Save</string>
     <string name="call_sim_save_and_call">Save and Call</string>
     <string name="call_make_way">Make way for other calls</string>
-    <string name="call_make_way_about">Your normal call ends when someone else rings. Needs Call Waiting on your SIM.</string>
+    <string name="call_make_way_about">Your normal call ends when someone else rings. Needs Call Waiting. They may still hear that you\'re busy first; during an Internet Call they don\'t.</string>
     <string name="call_return">Return to Call</string>
     <string name="call_back">Call Back</string>
     <string name="call_again">Call Again</string>

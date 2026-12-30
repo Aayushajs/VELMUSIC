@@ -21,6 +21,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -51,6 +54,10 @@ class SimBeside @Inject constructor(
     private val audio = context.getSystemService(AudioManager::class.java)
     private val lock = Mutex()
 
+    // At hand before it is needed: when a call comes in, the first thing to happen is that the other one ends.
+    private var names: Map<String, String>? = null
+    init { scope.launch { repository.partners.collect { all -> names = all.filter { it.joined }.associate { it.id to it.name.orEmpty() } } } }
+
     // Android may stop the app during a long call. No numbers in here, only the pair's id.
     private val file = context.getSharedPreferences("sim_beside", Context.MODE_PRIVATE)
     private var calls: BesideCalls
@@ -63,7 +70,8 @@ class SimBeside @Inject constructor(
         if (!role.beside) return@withLock
         // Before anything that takes time: the other call goes on meanwhile.
         val state = phoneState()
-        val before = calls
+        // With no call on, whatever is left is from one whose end this phone never told of.
+        val before = if (state == PhoneBusy.Idle) BesideCalls() else calls
         val number = details.handle?.takeIf { it.scheme == PhoneAccount.SCHEME_TEL }?.schemeSpecificPart
         val known = withTimeoutOrNull(2_000) { Whose(pairOf(number)) }
         val pair = known?.pair
@@ -75,20 +83,73 @@ class SimBeside @Inject constructor(
         calls = before.comes(pair, state)
         log("comes while $state", pair)
         // Not being able to look the numbers up in time says nothing about who this is.
-        if (away == null || known == null || emergency(number)) return@withLock
-        val saved = numbers.saved.value?.get(away) ?: return@withLock
-        val name = linked(away) ?: return@withLock
-        // Android's own word for a call by SIM being talked in. Another app's, over the internet, has another mode.
-        if (!saved.at(minuteNow()) || audio.mode != AudioManager.MODE_IN_CALL || phoneState() != PhoneBusy.Talking) return@withLock
-        if (end()) {
-            Timber.tag(TAG).d("the partner's call makes way")
-            notifications.madeWay(name)
+        if (known == null || emergency(number)) return@withLock
+        if (away == null) {
+            if (state == PhoneBusy.Talking && before.pair == null) keep(MadeWay.NotTheirs)
+            return@withLock
         }
+        val how = makeWay(away, ringing = false)
+        keep(how)
+        // There is another chance once it rings.
+        if (how.again) calls = before
     }
 
+    /** The phone is about to dial the partner by itself: whatever is left from before counts for nothing. */
+    internal suspend fun dialling() = lock.withLock { calls = BesideCalls(); sound = AudioManager.MODE_IN_CALL }
+
+    /** Over Wi-Fi, some phones give a SIM call the sound of an internet call. This one is known to be over the SIM: nothing else was on. */
+    internal fun sounds(mode: Int) { if (mode == AudioManager.MODE_IN_COMMUNICATION) sound = mode }
+
+    /** What Android calls the sound of a SIM call. Another app's call, over the internet, has another. */
+    @Volatile private var sound = AudioManager.MODE_IN_CALL
+
+    /** A SIM call is being talked in. */
+    internal val heard get() = audio.mode == sound
+
+    /** It did, and is in use. */
+    internal suspend fun owned(pair: String) = lock.withLock { calls = calls.owned(pair) }
+
     internal suspend fun changed(state: PhoneBusy) = lock.withLock {
+        val away = if (state == PhoneBusy.Ringing) calls.makesWayUnannounced() else null
         calls = calls.now(state)
+        if (state == PhoneBusy.Idle) sound = AudioManager.MODE_IN_CALL
         log("phone: $state", null)
+        if (away != null) keep(makeWay(away, ringing = true))
+    }
+
+    private val latest = MutableStateFlow(file.getString("last", null)?.let { name -> MadeWay.entries.firstOrNull { it.name == name } }?.let { LastWay(it, file.getLong("lastAt", 0)) })
+
+    /** What became of the last call that came in between. */
+    val last: StateFlow<LastWay?> get() = latest
+
+    private fun keep(how: MadeWay) {
+        Timber.tag(TAG).d("making way: %s", how)
+        val now = LastWay(how, System.currentTimeMillis())
+        file.edit { putString("last", how.name).putLong("lastAt", now.at) }
+        latest.value = now
+    }
+
+    /**
+     * Ends the partner's call and sees to it that it is over. Before the other one rings, Android waits for this, so it can
+     * be tried again. When it already [ringing]s only once: the next to be ended would be that one.
+     */
+    private suspend fun makeWay(away: String, ringing: Boolean): MadeWay {
+        val saved = numbers.saved.filterNotNull().first()[away]
+        if (saved?.on != true) return MadeWay.Off
+        if (!saved.at(minuteNow())) return MadeWay.Timer
+        val name = linked(away) ?: return MadeWay.NotTheirs
+        if (!heard) return MadeWay.OtherSound
+        fun over() = if (ringing) !heard else phoneState() != PhoneBusy.Talking
+        var taken = false
+        repeat(if (ringing) 1 else 3) {
+            if (over()) return@repeat
+            taken = end() || taken
+            withTimeoutOrNull(600) { while (!over()) delay(5) }
+        }
+        if (!over()) return if (taken) MadeWay.StillThere else MadeWay.Refused
+        if (!taken) return MadeWay.OverBefore
+        notifications.madeWay(name)
+        return if (ringing) MadeWay.WhileRinging else MadeWay.BeforeRinging
     }
 
     private fun log(what: String, pair: String?) = Timber.tag(TAG).d("%s%s", what, if (pair != null) " (partner)" else "")
@@ -102,7 +163,7 @@ class SimBeside @Inject constructor(
         return all.entries.singleOrNull { (_, saved) -> saved.on && saved.number == whole }?.key?.takeIf { linked(it) != null }
     }
 
-    private suspend fun linked(pair: String): String? = repository.partners.first().firstOrNull { it.id == pair && it.joined }?.let { it.name.orEmpty() }
+    private suspend fun linked(pair: String): String? = names.let { now -> if (now != null) now[pair] else repository.partners.first().firstOrNull { it.id == pair && it.joined }?.let { it.name.orEmpty() } }
 
     /** Not being able to tell counts as one. */
     @RequiresApi(29)
@@ -130,6 +191,14 @@ class SimBeside @Inject constructor(
         val PERMISSIONS = arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CONTACTS)
     }
 }
+
+/**
+ * What became of the partner's call when somebody else called. With [again], it is worth another try when the phone rings.
+ * Not when Android had taken the order: it may be carried out any moment, and the next to be ended would be the new call.
+ */
+enum class MadeWay(val again: Boolean = false) { BeforeRinging, WhileRinging, OverBefore, Off, Timer, NotTheirs, OtherSound(true), Refused(true), StillThere }
+
+data class LastWay(val how: MadeWay, val at: Long)
 
 /** Where Android tells of a call before it rings. Every one is let through. Switched off until [SimRole] is asked for. */
 @RequiresApi(29)

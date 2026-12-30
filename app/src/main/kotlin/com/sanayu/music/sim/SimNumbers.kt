@@ -81,10 +81,14 @@ class SimNumbers internal constructor(private val vault: SimVault, private val n
         scope.launch { lock.withLock { load() }; settle() }
     }
 
+    /** A number belongs to one pair: saved for this one, it is no longer another's. */
     suspend fun save(pair: String, number: String) {
         require(pair.isNotEmpty() && isE164(number))
-        change { it + (pair to (it[pair]?.copy(number = number) ?: SimPartner(number))) }
+        change { all -> val it = all.filter { (id, saved) -> id == pair || saved.number != number }; it + (pair to (it[pair]?.copy(number = number) ?: SimPartner(number))) }
     }
+
+    /** The other pair that has this number now, or null. */
+    suspend fun elsewhere(pair: String, number: String): String? = lock.withLock { load() }.entries.firstOrNull { (id, saved) -> id != pair && saved.number == number }?.key
 
     suspend fun setOn(pair: String, on: Boolean) = change { now -> now[pair]?.let { now + (pair to it.copy(on = on)) } ?: now }
 
@@ -108,6 +112,8 @@ class SimNumbers internal constructor(private val vault: SimVault, private val n
 
     private fun load(): Map<String, SimPartner> = all.value ?: runCatching { vault.read()?.let { Json.decodeFromString(FORMAT, it) } }.getOrNull().orEmpty()
         .filterValues { isE164(it.number) }
+        // Up to 1.1.4 two pairs could have the same one, and calling one partner reached the other. The first keeps it.
+        .let { read -> val seen = HashSet<String>(); read.filterValues { seen.add(it.number) } }
         .also { all.value = it }
 
     /** Nobody's calls make way any more: no reason left to be the Phone app. */
