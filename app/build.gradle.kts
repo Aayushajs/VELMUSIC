@@ -467,6 +467,9 @@ dependencies {
     implementation(libs.media3)
     implementation(libs.media3.session)
     implementation(libs.media3.ui)
+    // Puts a photo or video, the words and a song together into one video (Studio).
+    implementation(libs.media3.transformer)
+    implementation(libs.media3.effect)
     implementation(libs.media3.okhttp)
 
     // HTTP/3 (QUIC) for stream traffic, through the Cronet that Play Services ships

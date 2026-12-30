@@ -1,6 +1,9 @@
 package com.sanayu.music.ui.liquid.together
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,11 +14,14 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -23,7 +29,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
@@ -44,15 +54,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.music.innertube.YouTube
@@ -69,12 +85,12 @@ import com.sanayu.music.reels.ReelsViewModel
 import com.sanayu.music.together.TogetherSession
 import com.sanayu.music.ui.liquid.ActivityIndicator
 import com.sanayu.music.ui.liquid.Artwork
-import com.sanayu.music.ui.liquid.ButtonTone
 import com.sanayu.music.ui.liquid.Liquid
 import com.sanayu.music.ui.liquid.LiquidButton
+import com.sanayu.music.ui.liquid.LiquidPullDownMenu
 import com.sanayu.music.ui.liquid.LiquidSearchField
-import com.sanayu.music.ui.liquid.LiquidSegmentedControl
 import com.sanayu.music.ui.liquid.LiquidTypography
+import com.sanayu.music.ui.liquid.MenuAction
 import com.sanayu.music.ui.liquid.ScopeCapsule
 import com.sanayu.music.ui.liquid.SkeletonBlock
 import com.sanayu.music.ui.liquid.Spacing
@@ -85,8 +101,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /** Where a picked song goes: on now for everyone, straight after this one, or at the end. */
-private enum class PickMode(@param:androidx.annotation.StringRes val label: Int) {
-    Now(R.string.together_add_now), Next(R.string.together_add_next), Last(R.string.together_add_end), Chat(R.string.together_add_chat)
+private enum class PickMode(@param:androidx.annotation.StringRes val label: Int, @param:androidx.annotation.StringRes val short: Int, val icon: ImageVector) {
+    Now(R.string.together_add_now, R.string.play, Icons.Rounded.PlayArrow), Next(R.string.together_add_next, R.string.next, Icons.AutoMirrored.Rounded.PlaylistPlay),
+    Last(R.string.together_add_end, R.string.together_add_songs, Icons.AutoMirrored.Rounded.PlaylistAdd), Chat(R.string.together_add_chat, R.string.pick_send, Icons.AutoMirrored.Rounded.Chat)
 }
 
 /** What the list shows before anything is typed: the person's own songs, or a [ReelsKind] by its name. */
@@ -104,10 +121,10 @@ internal fun artistsIn(songs: List<MediaMetadata>, max: Int = 12): List<String> 
 
 /**
  * Picking songs without leaving the session: your own favourites first — the songs you'd put on
- * anyway — then what is trending by language and mood, or a search. A tap opens a song, to hear a
- * bit of it and then confirm. Whoever may drive the room (the host, or a guest the host lets) can
- * play a pick for everyone right away; anyone can put it next or last in the shared queue, with
- * their name on it. [focusSearch] opens it ready to type.
+ * anyway — then what is trending by language and mood, or a search. A tap on a song lets this phone
+ * hear a bit of it; the button beside it does it. Whoever may drive the room (the host, or a guest the
+ * host lets) can play a pick for everyone right away; anyone can put it next or last in the shared
+ * queue, with their name on it, from the menu beside the button. [focusSearch] opens it ready to type.
  */
 @Composable
 fun ColumnScope.TogetherAddSongs(
@@ -140,12 +157,10 @@ fun ColumnScope.TogetherAddSongs(
     val modes = if (offline != null) listOf(PickMode.Now) else if (canPlay) listOf(PickMode.Now, PickMode.Next, PickMode.Last) else listOf(PickMode.Last, PickMode.Next)
     val choices = if (onlyChat) listOf(PickMode.Chat) else if (sendInChat != null) modes + PickMode.Chat else modes
     var query by rememberSaveable { mutableStateOf("") }
-    var chosenMode by rememberSaveable { mutableStateOf(if (startWithChat && sendInChat != null) PickMode.Chat else if (canPlay) PickMode.Now else PickMode.Last) }
     // The host can take driving away while the sheet is open.
-    val mode = chosenMode.takeIf { it in choices } ?: choices.first()
+    val main = if (startWithChat && PickMode.Chat in choices) PickMode.Chat else choices.first()
     var chosenSource by rememberSaveable { mutableStateOf<String?>(null) }
     var artist by rememberSaveable { mutableStateOf<String?>(null) }
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val added = remember { mutableStateListOf<String>() }
     val focusRequester = remember { FocusRequester() }
     if (focusSearch) {
@@ -233,12 +248,11 @@ fun ColumnScope.TogetherAddSongs(
 
     val list = rememberLazyListState()
     LaunchedEffect(text, source, byArtist) {
-        selected = null
         preview.stop()
         list.scrollToItem(0)
     }
 
-    fun confirm(song: MediaMetadata) {
+    fun pick(song: MediaMetadata, mode: PickMode) {
         if (song.id in added) return
         preview.stop()
         when (mode) {
@@ -254,20 +268,27 @@ fun ColumnScope.TogetherAddSongs(
             PickMode.Last -> session.add(listOf(song), next = false)
         }
         added += song.id
-        selected = null
     }
+
+    val label = stringResource(if (main == PickMode.Chat) chatAction else main.short)
+    val others = choices - main
+    val playing = state.room?.playback?.track?.takeIf { !onlyChat && !startWithChat && state.isLive }
 
     // The sheet already keeps its content off the edges.
     Column(Modifier.padding(top = 6.dp)) {
-        Text(stringResource(R.string.together_add_title), style = LiquidTypography.title3, color = colors.label)
+        Text(stringResource(if (playing != null && canPlay) R.string.together_change_title else R.string.together_add_title), style = LiquidTypography.title2, color = colors.label)
         Text(
             when {
                 connection.isOffline -> stringResource(R.string.pick_offline)
                 connection.isWeak -> stringResource(R.string.pick_weak)
-                else -> stringResource(if (onlyChat) chatHint else R.string.together_add_subtitle)
+                onlyChat || startWithChat -> stringResource(chatHint)
+                playing != null -> stringResource(R.string.pick_playing_now, playing.title)
+                else -> stringResource(R.string.together_add_subtitle)
             },
             style = LiquidTypography.footnote,
             color = colors.secondaryLabel,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
         )
         LiquidSearchField(
@@ -276,12 +297,6 @@ fun ColumnScope.TogetherAddSongs(
             placeholder = stringResource(R.string.together_add_search),
             focusRequester = focusRequester,
             modifier = Modifier.fillMaxWidth(),
-        )
-        if (choices.size > 1) LiquidSegmentedControl(
-            items = choices.map { stringResource(it.label) },
-            selectedIndex = choices.indexOf(mode),
-            onSelect = { chosenMode = choices[it] },
-            modifier = Modifier.padding(top = Spacing.Tight).fillMaxWidth(),
         )
         if (text.isEmpty()) LazyRow(Modifier.padding(top = Spacing.Gap), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
             fun choose(key: String) {
@@ -295,28 +310,32 @@ fun ColumnScope.TogetherAddSongs(
                 ScopeCapsule(stringResource(if (it == ReelsKind.All) R.string.pick_trending else it.label), it == kind, { choose(it.name) })
             }
         }
-        if (artists.size > 1) LazyRow(Modifier.padding(top = Spacing.Tight), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
-            items(artists, key = { it }) { name -> ArtistChip(name, name == byArtist) { artist = name.takeIf { it != byArtist } } }
-        }
     }
 
-    LazyColumn(Modifier.fillMaxWidth().weight(1f).imePadding(), state = list, contentPadding = PaddingValues(top = Spacing.Tight, bottom = Spacing.Section)) {
-        shown.forEachIndexed { index, part ->
-            if (!part.title.isNullOrEmpty()) item(key = "h$index") { Caption(part.title) }
-            items(part.songs, key = { "$index ${it.id}" }) { song ->
-                PickRow(
-                    song = song,
-                    selected = song.id == selected,
-                    added = song.id in added,
-                    preview = preview,
-                    action = stringResource(if (mode == PickMode.Chat) chatAction else mode.label),
-                    onSelect = {
-                        preview.stop()
-                        selected = song.id.takeIf { it != selected }
-                    },
-                    onConfirm = { confirm(song) },
-                )
+    // The person's own songs come as covers: they are known by sight. Everything else is a list to read.
+    val shelf = shown.firstOrNull()?.songs.orEmpty().take(ShelfSize).takeIf { text.isEmpty() && source == ForYou && byArtist == null && it.size >= 4 && !picks.isNullOrEmpty() }.orEmpty()
+    @Composable fun PickActions(song: MediaMetadata, onCover: Boolean = false) =
+        Actions(song.id in added, label, others, onCover, onMain = { pick(song, main) }, onOther = { pick(song, it) })
+
+    LazyColumn(Modifier.fillMaxWidth().weight(1f).imePadding(), state = list, contentPadding = PaddingValues(top = Spacing.Gap, bottom = Spacing.Section)) {
+        if (shelf.isNotEmpty()) {
+            item(key = "shelf title") { Caption(picksTitle) }
+            item(key = "shelf") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    items(shelf, key = { it.id }) { song -> PickCard(song, preview) { PickActions(song, onCover = true) } }
+                }
             }
+        }
+        if (artists.size > 1) item(key = "artists") {
+            LazyRow(Modifier.padding(top = if (shelf.isEmpty()) 0.dp else Spacing.Gap, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
+                items(artists, key = { it }) { name -> ArtistChip(name, name == byArtist) { artist = name.takeIf { it != byArtist } } }
+            }
+        }
+        shown.forEachIndexed { index, part ->
+            val songs = if (index == 0) part.songs.drop(shelf.size) else part.songs
+            val title = if (index == 0 && shelf.isNotEmpty()) null else part.title
+            if (songs.isNotEmpty() && !title.isNullOrEmpty()) item(key = "h$index") { Caption(title) }
+            items(songs, key = { "$index ${it.id}" }) { song -> PickRow(song, preview) { PickActions(song) } }
         }
         when {
             loading && shown.isEmpty() -> items(7, key = { "skeleton $it" }) { SkeletonRow() }
@@ -341,6 +360,8 @@ fun ColumnScope.TogetherAddSongs(
         }
     }
 }
+
+private const val ShelfSize = 10
 
 @Composable
 private fun Caption(text: String) {
@@ -376,7 +397,7 @@ private fun ArtistChip(name: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SkeletonRow() {
     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        SkeletonBlock(Modifier.size(48.dp))
+        SkeletonBlock(Modifier.size(56.dp))
         Column(Modifier.padding(start = Spacing.Gap)) {
             SkeletonBlock(Modifier.size(width = 170.dp, height = 14.dp))
             Spacer(Modifier.height(7.dp))
@@ -385,58 +406,85 @@ private fun SkeletonRow() {
     }
 }
 
-/** One song. Chosen, it opens up: the whole cover and title, a listen, and the button that does it. */
+/** The button that does it, and the other ways behind a menu. Once a song is in the queue it says so. */
 @Composable
-private fun PickRow(
-    song: MediaMetadata,
-    selected: Boolean,
-    added: Boolean,
-    preview: SongPreview,
-    action: String,
-    onSelect: () -> Unit,
-    onConfirm: () -> Unit,
-) {
+private fun Actions(added: Boolean, label: String, others: List<PickMode>, onCover: Boolean, onMain: () -> Unit, onOther: (PickMode) -> Unit) {
     val colors = Liquid.colors
-    val open = selected && !added
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (open) colors.tertiaryFill else Color.Transparent)
-            .clickable(enabled = !added, onClick = onSelect)
-            .semantics { this.selected = selected }
-            .animateContentSize()
-            .padding(horizontal = if (open) Spacing.Gap else 0.dp, vertical = if (open) Spacing.Gap else 7.dp),
+    if (added) return Row(Modifier.heightIn(min = 36.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Check, null, tint = colors.green, modifier = Modifier.size(20.dp))
+        Text(stringResource(R.string.pick_added), style = LiquidTypography.footnote.copy(fontWeight = FontWeight.SemiBold), color = colors.green, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            (if (onCover) Modifier.weight(1f) else Modifier).height(34.dp).clip(CircleShape).background(colors.accent).clickable(role = Role.Button, onClick = onMain).padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text(label, style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.SemiBold), color = colors.onAccent, maxLines = 1) }
+        if (others.isNotEmpty()) Box {
+            var open by remember { mutableStateOf(false) }
+            Icon(
+                Icons.Rounded.MoreVert, stringResource(R.string.more_options), tint = colors.secondaryLabel,
+                modifier = Modifier.padding(start = 2.dp).size(34.dp).clip(CircleShape).clickable(role = Role.Button) { open = true }.padding(6.dp),
+            )
+            LiquidPullDownMenu(expanded = open, onDismiss = { open = false }, entries = others.map { mode -> MenuAction(stringResource(mode.label), mode.icon) { onOther(mode) } })
+        }
+    }
+}
+
+/** A cover that plays a bit of its song when it is touched, with a ring that shows how much of it is left. */
+@Composable
+private fun ListenCover(song: MediaMetadata, preview: SongPreview, corner: Dp, modifier: Modifier) {
+    val here = preview.song == song.id
+    val heard = remember { Animatable(0f) }
+    LaunchedEffect(here, preview.loading) {
+        heard.snapTo(0f)
+        if (here && !preview.loading) heard.animateTo(1f, tween(SongPreview.LengthMs.toInt(), easing = LinearEasing))
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Artwork(model = song.thumbnailUrl, shape = RoundedCornerShape(corner), modifier = Modifier.fillMaxSize())
+        Box(
+            Modifier.size(32.dp).background(Color(0x99000000), CircleShape).drawBehind {
+                if (here) drawArc(Color.White, -90f, 360f * heard.value, false, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (here && preview.loading) ActivityIndicator(color = Color.White, size = 16.dp)
+            else Icon(if (here) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun Modifier.listens(song: MediaMetadata, preview: SongPreview): Modifier =
+    clickable(onClickLabel = stringResource(if (preview.song == song.id) R.string.pick_stop else R.string.pick_listen), role = Role.Button) { preview.toggle(song.id) }
+
+@Composable
+private fun PickRow(song: MediaMetadata, preview: SongPreview, actions: @Composable () -> Unit) {
+    val colors = Liquid.colors
+    val here = preview.song == song.id
+    val ground by animateColorAsState(if (here) colors.tertiaryFill else Color.Transparent, label = "pick")
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ground).listens(song, preview).padding(vertical = 7.dp, horizontal = if (here) 7.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Artwork(model = song.thumbnailUrl, shape = RoundedCornerShape(if (open) 12.dp else 8.dp), modifier = Modifier.size(if (open) 84.dp else 48.dp))
-            Column(Modifier.weight(1f).padding(horizontal = Spacing.Gap)) {
-                Text(song.title, style = if (open) LiquidTypography.headline else LiquidTypography.body, color = colors.label, maxLines = if (open) 3 else 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    song.artists.joinToString { it.name },
-                    style = LiquidTypography.subheadline,
-                    color = colors.secondaryLabel,
-                    maxLines = if (open) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (added) Icon(Icons.Rounded.Check, stringResource(R.string.pick_added), tint = colors.green, modifier = Modifier.size(24.dp))
+        ListenCover(song, preview, 10.dp, Modifier.size(56.dp))
+        Column(Modifier.weight(1f).padding(horizontal = Spacing.Gap)) {
+            Text(song.title, style = LiquidTypography.body.copy(fontWeight = FontWeight.Medium), color = if (here) colors.accent else colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (preview.failed == song.id) stringResource(R.string.pick_listen_failed) else song.artists.joinToString { it.name },
+                style = LiquidTypography.footnote, color = colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
+            )
         }
-        if (open) {
-            Row(Modifier.padding(top = Spacing.Gap), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
-                val here = preview.song == song.id
-                LiquidButton(
-                    text = stringResource(if (here && preview.loading) R.string.player_loading else if (here) R.string.pick_stop else R.string.pick_listen),
-                    onClick = { preview.toggle(song.id) },
-                    icon = if (here) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                    height = 42.dp,
-                    modifier = Modifier.weight(1f),
-                )
-                LiquidButton(text = action, onClick = onConfirm, tone = ButtonTone.Filled, height = 42.dp, modifier = Modifier.weight(1f))
-            }
-            if (preview.failed == song.id) {
-                Text(stringResource(R.string.pick_listen_failed), style = LiquidTypography.footnote, color = colors.secondaryLabel, modifier = Modifier.padding(top = Spacing.Tight))
-            }
-        }
+        actions()
+    }
+}
+
+@Composable
+private fun PickCard(song: MediaMetadata, preview: SongPreview, actions: @Composable () -> Unit) {
+    val colors = Liquid.colors
+    Column(Modifier.width(138.dp)) {
+        ListenCover(song, preview, 14.dp, Modifier.size(138.dp).clip(RoundedCornerShape(14.dp)).listens(song, preview))
+        Text(song.title, style = LiquidTypography.subheadline.copy(fontWeight = FontWeight.SemiBold), color = if (preview.song == song.id) colors.accent else colors.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(song.artists.joinToString { it.name }, style = LiquidTypography.footnote, color = colors.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp, bottom = 8.dp))
+        actions()
     }
 }

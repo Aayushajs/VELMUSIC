@@ -261,12 +261,12 @@ internal suspend fun readCover(context: Context, url: String): ImageBitmap? {
 }
 
 /** No larger than a card needs: a camera's full picture would be hundreds of megabytes in memory. */
-internal suspend fun readPhoto(context: Context, uri: Uri): ImageBitmap? = withContext(Dispatchers.IO) {
+internal suspend fun readPhoto(context: Context, uri: Uri, most: Int = 1920): ImageBitmap? = withContext(Dispatchers.IO) {
     runCatching {
         val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val scale = maxOf(info.size.width, info.size.height) / 1920f
+                val scale = maxOf(info.size.width, info.size.height) / most.toFloat()
                 if (scale > 1f) decoder.setTargetSize((info.size.width / scale).roundToInt(), (info.size.height / scale).roundToInt())
             }
         } else {
@@ -277,13 +277,17 @@ internal suspend fun readPhoto(context: Context, uri: Uri): ImageBitmap? = withC
     }.onFailure(::reportException).getOrNull()
 }
 
-internal suspend fun saveCard(context: Context, image: ImageBitmap): File = withContext(Dispatchers.IO) {
+/** A new file to send. Only the last few are of any use; the app they went to has its own copy. */
+internal fun freshCard(context: Context, ending: String): File {
     val folder = File(context.cacheDir, "cards").apply { mkdirs() }
-    // Only the last few are of any use; the app they went to has its own copy.
     folder.listFiles().orEmpty().sortedByDescending { it.lastModified() }.drop(3).forEach { it.delete() }
+    return File(folder, "sanayu-${System.currentTimeMillis()}.$ending")
+}
+
+internal suspend fun saveCard(context: Context, image: ImageBitmap): File = withContext(Dispatchers.IO) {
     val source = image.asAndroidBitmap()
     val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
-    File(folder, "sanayu-${System.currentTimeMillis()}.jpg").also { file ->
+    freshCard(context, "jpg").also { file ->
         file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 94, it)) { "The card could not be saved" } }
     }
 }
@@ -293,7 +297,7 @@ internal enum class CardPlace { WhatsApp, Instagram, Anywhere }
 internal fun sendCard(context: Context, file: File, text: String?, place: CardPlace) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", file)
     val send = Intent(Intent.ACTION_SEND)
-        .setType("image/jpeg")
+        .setType(if (file.extension == "mp4") "video/mp4" else "image/jpeg")
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     if (text != null) send.putExtra(Intent.EXTRA_TEXT, text)

@@ -1,6 +1,18 @@
 package com.sanayu.music.studio
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -113,7 +125,26 @@ internal enum class StudioDesign(
     Postcard(R.string.studio_design_postcard, StudioFont.Hand, Color(0xFF3B2A24), 26f, 0.79f, 260.dp, takesPhoto = true),
     Film(R.string.studio_design_film, StudioFont.Hand, Color(0xFFFFE2A8), 26f, 0.855f, 262.dp, takesPhoto = true),
     Photo(R.string.studio_design_photo, StudioFont.Bold, Color.White, 31f, 0.76f, takesPhoto = true),
+    Player(R.string.studio_design_player, StudioFont.Hand, Color.White, 22f, 0.9f, 288.dp, takesPhoto = true),
+    Record(R.string.studio_design_record, StudioFont.Royal, Color(0xFFFFE6C7), 25f, 0.865f, 296.dp, takesPhoto = true),
+    Polaroid(R.string.studio_design_polaroid, StudioFont.Hand, Color(0xFF33272B), 24f, 0.755f, 252.dp, takesPhoto = true),
+    Heart(R.string.studio_design_heart, StudioFont.Royal, Color(0xFF9E1B3C), 30f, 0.77f, 290.dp, takesPhoto = true),
+    Ticket(R.string.studio_design_ticket, StudioFont.Royal, Color(0xFF4A1526), 23f, 0.795f, 250.dp, takesPhoto = true),
+    Movie(R.string.studio_design_movie, StudioFont.Clean, Color(0xFFFFE066), 21f, 0.815f, 310.dp, takesPhoto = true);
+
+    /** The song is part of the design, so it needs no tag of its own. */
+    val showsSong: Boolean get() = this == Player || this == Record || this == Ticket
 }
+
+/** The line that fills up as the song plays, in the page's dp. */
+internal fun barOf(design: StudioDesign, shape: StudioShape): android.graphics.RectF? =
+    if (design != StudioDesign.Player) null
+    else (if (shape == StudioShape.Status) 497f else 349f).let { android.graphics.RectF(42f, it - 2f, 318f, it + 2f) }
+
+/** Where the record turns: its middle and how wide it is, in the page's dp. */
+internal fun recordAt(design: StudioDesign, shape: StudioShape): Rect? =
+    if (design != StudioDesign.Record) null
+    else if (shape == StudioShape.Status) Rect(Offset(96f, 434f), 66f) else Rect(Offset(82f, 314f), 50f)
 
 /** The designs that suit a topic first, then every other one. */
 internal fun designsFor(topic: Topic, month: Int = LocalDate.now().monthValue): List<StudioDesign> {
@@ -121,13 +152,13 @@ internal fun designsFor(topic: Topic, month: Int = LocalDate.now().monthValue): 
         Topic.Morning -> listOf(StudioDesign.Sunrise, StudioDesign.Paper)
         Topic.Night -> listOf(StudioDesign.Moon, StudioDesign.Lanterns)
         Topic.Suvichar -> listOf(StudioDesign.Paper, StudioDesign.Sunrise)
-        Topic.Shayari -> listOf(StudioDesign.Velvet, StudioDesign.Moon)
-        Topic.Love -> listOf(StudioDesign.Lanterns, StudioDesign.Velvet)
-        Topic.Travel -> listOf(StudioDesign.Postcard, StudioDesign.Film, StudioDesign.Photo)
+        Topic.Shayari -> listOf(StudioDesign.Velvet, StudioDesign.Moon, StudioDesign.Movie)
+        Topic.Love -> listOf(StudioDesign.Heart, StudioDesign.Player, StudioDesign.Record, StudioDesign.Lanterns, StudioDesign.Velvet)
+        Topic.Travel -> listOf(StudioDesign.Postcard, StudioDesign.Film, StudioDesign.Movie, StudioDesign.Photo)
         Topic.Festival -> if (month == 12 || month == 1) listOf(StudioDesign.Winter, StudioDesign.Toran) else listOf(StudioDesign.Toran, StudioDesign.Party)
-        Topic.Birthday -> listOf(StudioDesign.Party, StudioDesign.Photo)
-        Topic.Attitude -> listOf(StudioDesign.Poster, StudioDesign.Photo)
-        Topic.Friends -> listOf(StudioDesign.Film, StudioDesign.Postcard)
+        Topic.Birthday -> listOf(StudioDesign.Party, StudioDesign.Polaroid, StudioDesign.Photo)
+        Topic.Attitude -> listOf(StudioDesign.Poster, StudioDesign.Movie, StudioDesign.Photo)
+        Topic.Friends -> listOf(StudioDesign.Polaroid, StudioDesign.Ticket, StudioDesign.Film, StudioDesign.Postcard)
     }
     return first + (StudioDesign.entries - first.toSet())
 }
@@ -151,6 +182,9 @@ internal enum class PhotoLook(@param:StringRes val label: Int, matrix: ColorMatr
     Mono(R.string.studio_look_mono, ColorMatrix().apply { setToSaturation(0f) });
 
     val filter: ColorFilter? = matrix?.let(ColorFilter::colorMatrix)
+
+    /** Four rows of five, as [ColorMatrix] keeps them. */
+    val rows: FloatArray? = matrix?.values
 }
 
 internal data class StudioContent(
@@ -185,26 +219,97 @@ internal class StudioTouch(
     val movePhoto: (Offset, Float) -> Unit,
 )
 
-@Composable
-internal fun StudioCard(design: StudioDesign, shape: StudioShape, content: StudioContent, modifier: Modifier = Modifier, touch: StudioTouch? = null) {
-    Box(modifier.size(StudioWidth, shape.height)) {
-        when (design) {
-            StudioDesign.Postcard -> PostcardGround(content, shape, touch)
-            StudioDesign.Film -> FilmGround(content, touch)
-            StudioDesign.Photo -> {
-                Photo(content, Modifier.fillMaxSize(), touch)
-                Canvas(Modifier.fillMaxSize()) { drawRect(Brush.verticalGradient(0f to Color(0x40000000), 0.25f to Color.Transparent, 0.50f to Color.Transparent, 1f to Color(0xD9140C12))) }
-            }
-            else -> Canvas(Modifier.fillMaxSize()) { design.scene?.invoke(this) }
-        }
-        Words(design, shape, content, touch)
-        SongTag(design, shape, content, touch)
-        Foot(design, content, shape)
+/** A page is drawn whole, or as the layers a video of it is put together from. */
+internal enum class PagePart { All, Picture, Ground, Song, Words }
+
+/** What makes a page move while it is on the screen. All of it is read while drawing. */
+internal class StudioLive(
+    val seconds: () -> Float,
+    val move: () -> Move,
+    val pose: () -> Pose,
+    val painter: FxPainter,
+    val record: ImageBitmap?,
+    /** Drawn where the photo goes, instead of it. */
+    val video: (@Composable BoxScope.() -> Unit)? = null,
+)
+
+internal class Stage(val part: PagePart, val live: StudioLive?, val frame: PageFrame?) {
+    val decor = part == PagePart.All || part == PagePart.Ground
+}
+
+/** Where on the page the photo is, once it has been laid out. */
+internal class PageFrame {
+    internal var page: LayoutCoordinates? = null
+    internal var photo: LayoutCoordinates? = null
+
+    /** In the page's own pixels. The whole page for a design without a photo. */
+    fun rect(): Rect? {
+        val page = page?.takeIf { it.isAttached } ?: return null
+        val photo = photo?.takeIf { it.isAttached } ?: return Rect(Offset.Zero, Size(page.size.width.toFloat(), page.size.height.toFloat()))
+        return page.localBoundingBoxOf(photo, clipBounds = false)
     }
 }
 
 @Composable
-private fun BoxScope.Words(design: StudioDesign, shape: StudioShape, content: StudioContent, touch: StudioTouch?) {
+internal fun StudioCard(
+    design: StudioDesign, shape: StudioShape, content: StudioContent, modifier: Modifier = Modifier, touch: StudioTouch? = null,
+    part: PagePart = PagePart.All, live: StudioLive? = null, frame: PageFrame? = null,
+) {
+    val stage = remember(part, live, frame) { Stage(part, live, frame) }
+    // A layer of its own, so that the hole for the photo is cut into this page and nothing behind it.
+    val own = if (part == PagePart.Ground) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier
+    Box(modifier.onGloballyPositioned { frame?.page = it }.then(own).size(StudioWidth, shape.height).clipToBounds()) {
+        if (part != PagePart.Words && part != PagePart.Song) when (design) {
+            StudioDesign.Postcard -> PostcardGround(content, shape, touch, stage)
+            StudioDesign.Film -> FilmGround(content, touch, stage)
+            StudioDesign.Photo -> {
+                Photo(content, Modifier.fillMaxSize(), touch, stage)
+                if (stage.decor) Canvas(Modifier.fillMaxSize()) { drawRect(Brush.verticalGradient(0f to Color(0x40000000), 0.25f to Color.Transparent, 0.50f to Color.Transparent, 1f to Color(0xD9140C12))) }
+            }
+            StudioDesign.Player -> PlayerGround(content, shape, touch, stage)
+            StudioDesign.Record -> RecordGround(content, shape, touch, stage)
+            StudioDesign.Polaroid -> PolaroidGround(content, shape, touch, stage)
+            StudioDesign.Heart -> HeartGround(content, shape, touch, stage)
+            StudioDesign.Ticket -> TicketGround(content, shape, touch, stage)
+            StudioDesign.Movie -> MovieGround(content, touch, stage)
+            else -> if (part != PagePart.Ground) Canvas(Modifier.fillMaxSize().moving(live)) { design.scene?.invoke(this) }
+        }
+        if (stage.decor) Foot(design, content, shape)
+        if (part == PagePart.All) Moving(design, shape, content, live)
+        if ((part == PagePart.All || part == PagePart.Song) && !design.showsSong) SongTag(design, shape, content, touch)
+        if (part == PagePart.All || part == PagePart.Words) Words(design, shape, content, touch, live)
+    }
+}
+
+private fun Modifier.moving(live: StudioLive?): Modifier = if (live == null) this else graphicsLayer {
+    val move = live.move()
+    scaleX = move.scale
+    scaleY = move.scale
+    translationX = move.x * size.width
+    translationY = move.y * size.height
+}
+
+/** The record, what falls over the page and the song's line. On a still page they are at their beginning. */
+@Composable
+private fun Moving(design: StudioDesign, shape: StudioShape, content: StudioContent, live: StudioLive?) {
+    val still = remember(design, shape) { if (live != null) null else FxPainter(StudioFx.None, 1f, barOf(design, shape)) }
+    val painter = live?.painter ?: still
+    val at = recordAt(design, shape)
+    if (at != null) {
+        val cover = content.song?.cover
+        val record = live?.record ?: remember(cover) { recordOf(cover?.asAndroidBitmap(), 400).asImageBitmap() }
+        Image(
+            record, null, filterQuality = FilterQuality.High,
+            modifier = Modifier.offset(at.left.dp, at.top.dp).size(at.width.dp).graphicsLayer { rotationZ = (live?.seconds?.invoke() ?: 0f) * RecordTurn },
+        )
+    }
+    if (painter?.draws == true) Canvas(Modifier.fillMaxSize()) {
+        drawIntoCanvas { painter.draw(it.nativeCanvas, live?.seconds?.invoke() ?: 0.38f, size.width, size.height) }
+    }
+}
+
+@Composable
+private fun BoxScope.Words(design: StudioDesign, shape: StudioShape, content: StudioContent, touch: StudioTouch?, live: StudioLive?) {
     if (content.words.isBlank()) return
     val ink = content.ink ?: design.ink
     val font = content.font ?: design.font
@@ -217,7 +322,7 @@ private fun BoxScope.Words(design: StudioDesign, shape: StudioShape, content: St
         (room / widest.coerceAtLeast(1)).coerceAtMost(1f).takeIf { it >= 0.64f } ?: 0.85f
     }
     val size = plain * snug * content.scale
-    val onPhoto = design == StudioDesign.Photo
+    val onPhoto = design == StudioDesign.Photo || design == StudioDesign.Movie
     val hands by rememberUpdatedState(touch)
     // Centred on wordsAt however many lines there are.
     val fromMiddle = shape.height * (design.wordsAt - 0.5f)
@@ -246,6 +351,15 @@ private fun BoxScope.Words(design: StudioDesign, shape: StudioShape, content: St
                         }
                     },
             )
+            .then(
+                if (live == null) Modifier else Modifier.graphicsLayer {
+                    val pose = live.pose()
+                    alpha = pose.alpha
+                    scaleX = pose.scale
+                    scaleY = pose.scale
+                    translationY = pose.rise.dp.toPx()
+                },
+            )
             .width(design.wordsWidth),
     )
 }
@@ -255,6 +369,9 @@ private val StudioDesign.songAt: Float get() = when (this) {
     StudioDesign.Photo -> 0.10f
     StudioDesign.Film -> 0.69f
     StudioDesign.Postcard -> 0.56f
+    StudioDesign.Polaroid -> 0.58f
+    StudioDesign.Heart -> 0.67f
+    StudioDesign.Movie -> 0.21f
     StudioDesign.Paper -> 0.68f
     else -> 0.73f
 }
@@ -303,6 +420,9 @@ private fun BoxScope.Foot(design: StudioDesign, content: StudioContent, shape: S
         StudioDesign.Winter -> Color(0xFF1D4E4A)
         StudioDesign.Postcard -> Color(0xFF6B5140)
         StudioDesign.Poster -> Color(0xFF1C1712)
+        StudioDesign.Polaroid -> Color(0xFF6E4A52)
+        StudioDesign.Movie -> Color.White
+        StudioDesign.Ticket -> Color(0xFFFFE6C7)
         else -> content.ink ?: design.ink
     }
     val lift = when (design) { StudioDesign.Paper -> 128.dp; StudioDesign.Velvet -> 40.dp; StudioDesign.Poster -> 34.dp; else -> 13.dp }
@@ -317,14 +437,21 @@ private fun BoxScope.Foot(design: StudioDesign, content: StudioContent, shape: S
     }
 }
 
-/** The person's picture, or mountains until there is one. Never smaller than its frame. */
+/** The person's picture, or mountains until there is one. Never smaller than its frame, which has the form of [outline]. */
 @Composable
-private fun Photo(content: StudioContent, modifier: Modifier, touch: StudioTouch?) {
+internal fun Photo(content: StudioContent, modifier: Modifier, touch: StudioTouch?, stage: Stage, outline: Shape = RectangleShape) {
     val hands by rememberUpdatedState(touch)
     val picture = content.photo
+    val placed = modifier.onGloballyPositioned { stage.frame?.photo = it }
+    if (stage.part == PagePart.Ground) {
+        // The page with a hole where the photo or the video will show through.
+        return Canvas(placed) { drawOutline(outline.createOutline(size, layoutDirection, this), Color.Black, blendMode = BlendMode.Clear) }
+    }
+    val live = stage.live
     Box(
-        modifier
-            .clipToBounds()
+        placed
+            // For a video the picture moves behind the hole, so it goes right up to the edges.
+            .clip(if (stage.part == PagePart.Picture) RectangleShape else outline)
             .then(
                 if (touch == null) Modifier else Modifier
                     .pointerInput(picture == null) { detectTapGestures { if (picture == null) hands?.tapPhoto?.invoke() } }
@@ -334,19 +461,19 @@ private fun Photo(content: StudioContent, modifier: Modifier, touch: StudioTouch
                         }
                     },
             ),
+        contentAlignment = Alignment.Center,
     ) {
-        if (picture == null) {
-            Canvas(Modifier.fillMaxSize()) { mountains() }
-        } else {
-            Image(
-                picture, null, contentScale = ContentScale.Crop, colorFilter = content.look.filter,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    scaleX = content.zoom
-                    scaleY = content.zoom
-                    translationX = content.pan.x * size.width
-                    translationY = content.pan.y * size.height
-                },
-            )
+        val moved = Modifier.fillMaxSize().graphicsLayer {
+            val move = live?.move?.invoke() ?: Move()
+            scaleX = content.zoom * move.scale
+            scaleY = content.zoom * move.scale
+            translationX = (content.pan.x * move.scale + move.x) * size.width
+            translationY = (content.pan.y * move.scale + move.y) * size.height
+        }
+        when {
+            live?.video != null -> Box(moved, contentAlignment = Alignment.Center, content = live.video)
+            picture == null -> Canvas(Modifier.fillMaxSize().moving(live)) { mountains() }
+            else -> Image(picture, null, contentScale = ContentScale.Crop, colorFilter = content.look.filter, modifier = moved)
         }
     }
 }
@@ -359,8 +486,8 @@ internal fun keepInFrame(pan: Offset, zoom: Float): Offset {
 }
 
 @Composable
-private fun BoxScope.PostcardGround(content: StudioContent, shape: StudioShape, touch: StudioTouch?) {
-    Canvas(Modifier.fillMaxSize()) {
+private fun BoxScope.PostcardGround(content: StudioContent, shape: StudioShape, touch: StudioTouch?, stage: Stage) {
+    if (stage.decor) Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.verticalGradient(listOf(Color(0xFFDCC4A0), Color(0xFFC3A47B))))
         // The grain of brown paper.
         val random = kotlin.random.Random(3)
@@ -373,12 +500,12 @@ private fun BoxScope.PostcardGround(content: StudioContent, shape: StudioShape, 
     Box(
         Modifier.align(Alignment.Center).offset(y = if (post) (-6).dp else (-8).dp).rotate(-1.4f)
             .size(320.dp, shape.height - if (post) 56.dp else 82.dp)
-            .shadow(16.dp).background(Color(0xFFFFFBF2)),
+            .then(if (stage.decor) Modifier.shadow(16.dp).background(Color(0xFFFFFBF2)) else Modifier),
     ) {
-        Canvas(Modifier.fillMaxSize()) { airmailEdge(Rect(Offset.Zero, size), 8.dp.toPx()) }
-        Photo(content, Modifier.align(Alignment.TopCenter).padding(top = 20.dp).size(280.dp, if (post) 236.dp else 360.dp), touch)
+        if (stage.decor) Canvas(Modifier.fillMaxSize()) { airmailEdge(Rect(Offset.Zero, size), 8.dp.toPx()) }
+        Photo(content, Modifier.align(Alignment.TopCenter).padding(top = 20.dp).size(280.dp, if (post) 236.dp else 360.dp), touch, stage)
         // The stamp, and the postmark half over it.
-        Canvas(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp).size(96.dp, 78.dp)) {
+        if (stage.decor) Canvas(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp).size(96.dp, 78.dp)) {
             val stamp = Rect(Offset(size.width - 58.dp.toPx(), 0f), Size(58.dp.toPx(), 70.dp.toPx()))
             drawRect(Color.White, stamp.topLeft, stamp.size)
             for (i in 0..7) for (y in listOf(stamp.top, stamp.bottom)) drawCircle(Color(0x3D8A6A48), 2.2.dp.toPx(), Offset(stamp.left + stamp.width * i / 7, y))
@@ -395,8 +522,8 @@ private fun BoxScope.PostcardGround(content: StudioContent, shape: StudioShape, 
 }
 
 @Composable
-private fun BoxScope.FilmGround(content: StudioContent, touch: StudioTouch?) {
-    Canvas(Modifier.fillMaxSize()) {
+private fun BoxScope.FilmGround(content: StudioContent, touch: StudioTouch?, stage: Stage) {
+    if (stage.decor) Canvas(Modifier.fillMaxSize()) {
         drawRect(Color(0xFF141012))
         val hole = Size(13.dp.toPx(), 17.dp.toPx())
         var y = 10.dp.toPx()
@@ -407,6 +534,6 @@ private fun BoxScope.FilmGround(content: StudioContent, touch: StudioTouch?) {
     }
     // Taller pages get a taller frame; the words always keep their strip below.
     Box(Modifier.fillMaxSize().padding(start = 33.dp, end = 33.dp, top = 22.dp)) {
-        Photo(content, Modifier.fillMaxWidth().align(Alignment.TopCenter).fillMaxHeight(0.755f), touch)
+        Photo(content, Modifier.fillMaxWidth().align(Alignment.TopCenter).fillMaxHeight(0.755f), touch, stage)
     }
 }

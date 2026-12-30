@@ -160,4 +160,6 @@
     <string name="together_settings_test">Test Connection</string>
     <string name="together_settings_test_ok">Listen Together server is reachable</string>
     <string name="together_settings_test_failed">Couldn\'t reach the Listen Together server</string>
+    <string name="together_change_title">Change the song</string>
+    <string name="pick_playing_now">Playing now: %1$s</string>
 </resources>
