@@ -23,10 +23,13 @@ val SanayuReleases: List<Release> = sortReleaseHistory(listOf(
         summary = "Calls that go through, and your own Phone app back.",
         new = listOf(
             "The call button asks how: a normal call from your SIM, or a voice or video call over the internet. Your partner's number is asked once and stays on your phone.",
+            "Make way for other calls, right where you call from: a normal call with your partner ends when someone else rings.",
+            "A normal call made in Sanayu has its own page here. Calls you make in your Phone app stay there.",
         ),
         improved = listOf(
             "SIM Call Priority no longer makes Sanayu your Phone app. If you turned it on before, open its page and tap Use my own Phone app again.",
             "SIM Call Priority says what your phone will ask before you turn it on, and what to do when Android refuses.",
+            "The double tick comes faster when your partner's phone is online.",
         ),
         fixed = listOf(
             "Voice and video calls no longer end the moment they are answered. Both phones need this update.",

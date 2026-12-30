@@ -5,7 +5,7 @@ The same notes appear in the app under *Settings → About → What's New*. APKs
 ## 1.1.4
 
 - **Calls work again:** voice and video calls no longer end the moment they are answered. Both phones need this update.
-- **Normal or internet call:** the call button now asks how. A normal call goes out from your SIM through your own Phone app; a voice or video call goes over the internet. Your partner's number is asked once and stays on your phone.
+- **Normal or internet call:** the call button now asks how. A normal call goes out from your SIM and has its own page in Sanayu, with your Phone app one tap away for mute, speaker and keypad; a voice or video call goes over the internet. Your partner's number is asked once and stays on your phone. The same sheet has the switch that ends that normal call when someone else rings.
 - **Faster second tick:** it shows as soon as a message is on the other phone, also when that phone had just lost its connection.
 - **Keep your own Phone app:** SIM Call Priority no longer makes Sanayu your Phone app. If you turned it on in 1.1.3, open its page and tap *Use my own Phone app again*.
 - **Clearer setup:** SIM Call Priority says what your phone will ask before you turn it on, and what to do when Android refuses.

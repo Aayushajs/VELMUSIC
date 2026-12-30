@@ -107,7 +107,7 @@ internal fun rememberPartnerNumber(message: String, yes: String, onGivenUp: () -
 }
 
 /** The one row that was picked: the picker lends the right to read it, so the contacts themselves stay closed. */
-private fun numberOf(context: Context, row: Uri): String? = runCatching {
+internal fun numberOf(context: Context, row: Uri): String? = runCatching {
     val phone = ContactsContract.CommonDataKinds.Phone.NUMBER
     val world = ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER
     context.contentResolver.query(row, arrayOf(world, phone), null, null, null)?.use { if (it.moveToFirst()) it.getString(0)?.ifBlank { null } ?: it.getString(1) else null }

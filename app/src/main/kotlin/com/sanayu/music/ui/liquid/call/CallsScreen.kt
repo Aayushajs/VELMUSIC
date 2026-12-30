@@ -4,7 +4,6 @@ import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -122,11 +121,8 @@ fun CallsScreen(navController: NavController, pair: String, viewModel: CallsView
                 Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Monogram(name.ifBlank { " " }, size = 92.dp, face = partner?.avatar)
                     Text(name, style = LiquidTypography.title2, color = colors.label, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val live = ongoing?.live == true
-                        LiquidButton(stringResource(if (live) R.string.call_return else R.string.call_how), { if (live) call(context, pair, false) else askHow() }, Modifier.weight(1f), Icons.Rounded.Call, ButtonTone.Filled, enabled = partner?.joined == true)
-                        if (!live) LiquidButton(stringResource(R.string.call_video), { call(context, pair, true) }, Modifier.weight(1f), Icons.Rounded.Videocam, enabled = partner?.joined == true)
-                    }
+                    val live = ongoing?.live == true
+                    LiquidButton(stringResource(if (live) R.string.call_return else R.string.call_how), { if (live) call(context, pair, false) else askHow() }, Modifier.fillMaxWidth(), Icons.Rounded.Call, ButtonTone.Filled, enabled = partner?.joined == true)
                 }
             }
             if (!fullScreen) item {

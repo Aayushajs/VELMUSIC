@@ -45,7 +45,6 @@ import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -323,10 +322,6 @@ internal fun ColumnScope.PartnerRoom(
         // One that is on can still be gone back to.
         if (internetCalls || calling || simCalls) {
             GlassIconButton(Icons.Rounded.Call, { if (calling) call(context, pair, video = false) else askHow() }, contentDescription = stringResource(if (calling) R.string.call_return else R.string.call_how))
-            Spacer(Modifier.width(8.dp))
-        }
-        if (internetCalls || calling) {
-            GlassIconButton(Icons.Rounded.Videocam, { call(context, pair, video = true) }, contentDescription = stringResource(if (calling) R.string.call_return else R.string.call_video))
             Spacer(Modifier.width(8.dp))
         }
         PairMenu(partner, viewModel, navController) { naming = true }

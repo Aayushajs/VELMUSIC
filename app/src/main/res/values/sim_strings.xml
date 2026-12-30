@@ -23,12 +23,13 @@
     <string name="sim_sight_lock">Calls don\'t open over the lock screen</string>
     <string name="sim_sight_off_message">Your phone still rings for SIM calls, but the call won\'t come up on the screen. To answer, you\'d have to open %1$s yourself. Tap to allow the notifications.</string>
     <string name="sim_sight_lock_message">While the phone is locked, a SIM call rings but the screen stays dark. It shows as a notification once you turn the screen on. Tap to let it fill the screen.</string>
-    <string name="sim_state_no_role">Paused: something is missing. Tap to finish.</string>
+    <string name="sim_state_no_role">Paused. Tap to allow what is missing.</string>
     <string name="sim_state_unsupported">Needs a phone with a SIM and Android 10 or later</string>
     <string name="sim_status">Status</string>
     <string name="sim_number">Partner\'s number</string>
     <string name="sim_not_set">Not set</string>
     <string name="sim_phone_app">Phone app</string>
+    <string name="sim_own_more">Mute, speaker and keypad are in your Phone app.</string>
     <string name="sim_yes">%1$s</string>
     <string name="sim_no">Not %1$s</string>
     <string name="sim_your_own">Your own</string>
@@ -66,8 +67,8 @@
     <string name="sim_next">Next</string>
     <string name="sim_sure">Is this your partner\'s SIM number?</string>
     <string name="sim_sure_yes">Yes, save</string>
-    <string name="sim_role_title">Two things to allow first</string>
-    <string name="sim_role_message">Your own Phone app stays, and goes on ringing and showing all calls.\n\n1. Android asks for the caller ID app: choose %1$s. If another app has that now, such as Truecaller, it stops showing who is calling.\n\n2. Then allow phone calls and contacts. They let %1$s know when somebody in your contacts calls, and end your partner\'s call. Your contacts are never read or sent.</string>
+    <string name="sim_role_title">Android will ask twice</string>
+    <string name="sim_role_message">1. Choose %1$s as caller ID app. That is how it learns that someone else is ringing.\n\n2. Allow phone calls and contacts. Your contacts are never read or sent.\n\nYour own Phone app stays. If Truecaller is your caller ID app now, it stops showing names.</string>
     <string name="sim_role_message_back">Android asks for the caller ID app: choose %1$s. If another app has that now, such as Truecaller, it stops showing who is calling.\n\nYour own Phone app then takes over your calls again, and Android closes %1$s for that. Tap its notification to come back and allow phone calls and contacts.</string>
     <string name="sim_role_message_rest">Allow contacts and phone calls. They let %1$s know when somebody in your contacts calls, and end your partner\'s call. Your contacts are never read or sent. Until then no call is ended.</string>
     <string name="sim_finish_title">One step left</string>

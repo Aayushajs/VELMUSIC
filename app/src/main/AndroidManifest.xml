@@ -428,6 +428,14 @@
             android:turnScreenOn="true"
             tools:targetApi="o_mr1" />
 
+        <!-- In the app's own task: when the call is over, its owner is back where it was made. -->
+        <activity
+            android:name=".sim.SimOwnCallActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.SanayuMusic" />
+
         <receiver
             android:name=".sim.SimActionReceiver"
             android:exported="false" />
