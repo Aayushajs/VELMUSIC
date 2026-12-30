@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -337,7 +338,7 @@ private fun ColumnScope.Room(
     }
     fun pickSong(forChat: Boolean) {
         focus.clearFocus()
-        sheet.show {
+        sheet.show(tall = true) {
             TogetherAddSongs(
                 session = session,
                 onDismiss = sheet::dismiss,
@@ -479,7 +480,7 @@ private fun ColumnScope.Room(
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StripPill(stringResource(R.string.together_up_next), onClick = { focus.clearFocus(); sheet.show { QueueSheet(session, onAdd = { pickSong(false) }) } }, icon = Icons.AutoMirrored.Rounded.QueueMusic, modifier = Modifier.weight(1f))
-                if (state.canAdd) StripPill(stringResource(R.string.rooms_add_song), onClick = { pickSong(false) }, icon = Icons.Rounded.Add, strong = true, modifier = Modifier.weight(1f))
+                if (state.canAdd) StripPill(stringResource(if (state.canControl) R.string.together_change_title else R.string.rooms_add_song), onClick = { pickSong(false) }, icon = if (state.canControl) Icons.Rounded.MusicNote else Icons.Rounded.Add, strong = true, modifier = Modifier.weight(1f))
             }
             ReactionBar(onReact = session::react, keyColor = Color.White.copy(alpha = 0.12f), keySize = 40.dp, modifier = Modifier.padding(top = 10.dp))
             StripPill(stringResource(R.string.rooms_stop_listening), onClick = { session.park() }, icon = Icons.Rounded.Stop, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))

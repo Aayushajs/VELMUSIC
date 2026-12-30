@@ -61,7 +61,12 @@ class MenuState(
     var isVisible by mutableStateOf(isVisible)
     var content by mutableStateOf(content)
 
-    fun show(content: @Composable ColumnScope.() -> Unit) {
+    /** Opens all the way at once, for a sheet that is a page of its own. */
+    var tall by mutableStateOf(false)
+        private set
+
+    fun show(tall: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+        this.tall = tall
         isVisible = true
         this.content = content
     }
@@ -132,7 +137,7 @@ fun BottomSheetMenu(
     background: Color = BottomSheetDefaults.ContainerColor,
 ) {
     val focusManager = LocalFocusManager.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = state.tall)
     val liquid = Liquid.colors
     // flat dark sheet, the colour wash from the artwork made every menu look different
     val sheetColor = if (background == BottomSheetDefaults.ContainerColor) menuSurface() else background

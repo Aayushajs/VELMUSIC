@@ -2,6 +2,28 @@
 
 The same notes appear in the app under *Settings → About → What's New*. APKs are on the [Releases](https://github.com/Aayushajs/VELMUSIC/releases) page. `scripts/release.sh` publishes the section whose heading is the current version.
 
+## 1.1.5
+
+Videos with your song, made from your own photos.
+
+**New**
+
+- **Videos from your photos:** put up to 10 photos and videos together with a song and get a video of 10, 15, 20 or 30 seconds. Open *Make a video or picture* on Home.
+- **The best part of the song:** it is already chosen. Slide the strip to pick another.
+- **Six new templates:** music player, record, Polaroid, heart, ticket and film scene, beside the twelve that were there.
+- **Effects:** hearts, petals, sparkle, snow, soft lights or rain, with pictures and words that move.
+- **Save or share:** keep it in your gallery, or send it to WhatsApp, Instagram and other apps, as a video or a picture.
+
+**Improved**
+
+- **Changing the song in a room:** the list opens fully, with your own songs first as large covers. Tap a cover to hear a bit of the song, and *Play* puts it on for everyone. *Play Next*, *Play Last* and *In Chat* are in the menu beside it.
+
+**Good to know**
+
+- Making a video can take a minute, longer on older phones. Keep Sanayu open until it is done.
+- Instagram, YouTube and others may mute songs that are under copyright.
+- In a chat inside Sanayu you can send a picture, not yet a video.
+
 ## 1.1.4
 
 ![A phone on a voice call in Sanayu](https://raw.githubusercontent.com/Aayushajs/VELMUSIC/main/assets/calls-phone.webp)

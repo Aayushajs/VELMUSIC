@@ -100,8 +100,8 @@ internal class SongPreview(private val context: Context, private val scope: Coro
         loading = false
     }
 
-    private companion object {
-        const val StartMs = 40_000L
+    companion object {
+        private const val StartMs = 40_000L
         const val LengthMs = 30_000L
     }
 }

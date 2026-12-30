@@ -45,8 +45,8 @@ android {
         applicationId = "com.sanayu.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 169
-        versionName = "1.1.4"
+        versionCode = 170
+        versionName = "1.1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -467,6 +467,9 @@ dependencies {
     implementation(libs.media3)
     implementation(libs.media3.session)
     implementation(libs.media3.ui)
+    // Puts a photo or video, the words and a song together into one video (Studio).
+    implementation(libs.media3.transformer)
+    implementation(libs.media3.effect)
     implementation(libs.media3.okhttp)
 
     // HTTP/3 (QUIC) for stream traffic, through the Cronet that Play Services ships
