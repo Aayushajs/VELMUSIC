@@ -261,7 +261,7 @@ internal fun ColumnScope.PartnerRoom(
     val viralTitle = stringResource(R.string.reels_title)
     fun pickSong(forChat: Boolean = false) {
         focus.clearFocus()
-        sheet.show {
+        sheet.show(tall = true) {
             TogetherAddSongs(
                 session = session,
                 onDismiss = sheet::dismiss,

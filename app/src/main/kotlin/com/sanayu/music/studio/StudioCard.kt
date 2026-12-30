@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -139,12 +140,29 @@ internal enum class StudioDesign(
 /** The line that fills up as the song plays, in the page's dp. */
 internal fun barOf(design: StudioDesign, shape: StudioShape): android.graphics.RectF? =
     if (design != StudioDesign.Player) null
-    else (if (shape == StudioShape.Status) 497f else 349f).let { android.graphics.RectF(42f, it - 2f, 318f, it + 2f) }
+    else (if (shape == StudioShape.Status) 455f else 303f).let { android.graphics.RectF(42f, it - 2f, 318f, it + 2f) }
 
 /** Where the record turns: its middle and how wide it is, in the page's dp. */
 internal fun recordAt(design: StudioDesign, shape: StudioShape): Rect? =
     if (design != StudioDesign.Record) null
     else if (shape == StudioShape.Status) Rect(Offset(96f, 434f), 66f) else Rect(Offset(82f, 314f), 50f)
+
+/** The empty place a design with a picture keeps for the words, in the page's dp: its middle and how high it is. */
+internal fun wordsRoom(design: StudioDesign, shape: StudioShape): Pair<Float, Float>? {
+    val tall = shape == StudioShape.Status
+    return when (design) {
+        StudioDesign.Postcard -> if (tall) 505f to 130f else 352f to 100f
+        StudioDesign.Film -> if (tall) 552f to 104f else 384f to 72f
+        StudioDesign.Photo -> if (tall) 486f to 200f else 342f to 150f
+        StudioDesign.Player -> if (tall) 554f to 92f else 386f to 66f
+        StudioDesign.Record -> if (tall) 554f to 96f else 394f to 54f
+        StudioDesign.Polaroid -> if (tall) 481f to 80f else 349f to 76f
+        StudioDesign.Heart -> if (tall) 532f to 128f else 376f to 88f
+        StudioDesign.Ticket -> if (tall) 503f to 124f else 347f to 96f
+        StudioDesign.Movie -> if (tall) 506f to 84f else 354f to 62f
+        else -> null
+    }
+}
 
 /** The designs that suit a topic first, then every other one. */
 internal fun designsFor(topic: Topic, month: Int = LocalDate.now().monthValue): List<StudioDesign> {
@@ -315,17 +333,31 @@ private fun BoxScope.Words(design: StudioDesign, shape: StudioShape, content: St
     val font = content.font ?: design.font
     val plain = fittedSize(design.size, content.words) * if (shape == StudioShape.Post) 0.86f else 1f
     val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current.density
     val room = with(LocalDensity.current) { design.wordsWidth.toPx() }
     // A row that is only a little too long gets smaller, so it doesn't leave one word on its own.
     val snug = remember(content.words, font, plain, room) {
         val widest = measurer.measure(content.words, font.style.copy(fontSize = plain.sp, letterSpacing = 0.sp), softWrap = false).size.width
         (room / widest.coerceAtLeast(1)).coerceAtMost(1f).takeIf { it >= 0.64f } ?: 0.85f
     }
-    val size = plain * snug * content.scale
+    val place = wordsRoom(design, shape)
+    // Then as small as it takes for all of the rows to stay clear of what is above and below them.
+    val fitted = remember(content.words, font, plain, snug, room, place) {
+        var size = plain * snug
+        val most = place?.second ?: return@remember size
+        for (turn in 0 until 12) {
+            val style = font.style.copy(fontSize = size.sp, lineHeight = (size * font.lineHeight).sp, letterSpacing = 0.sp, lineBreak = LineBreak.Heading)
+            val high = measurer.measure(content.words, style, constraints = Constraints(maxWidth = room.toInt())).size.height
+            if (high <= most * density) break
+            size *= 0.92f
+        }
+        size
+    }
+    val size = fitted * content.scale
     val onPhoto = design == StudioDesign.Photo || design == StudioDesign.Movie
     val hands by rememberUpdatedState(touch)
     // Centred on wordsAt however many lines there are.
-    val fromMiddle = shape.height * (design.wordsAt - 0.5f)
+    val fromMiddle = (place?.first?.dp ?: (shape.height * design.wordsAt)) - shape.height / 2
     Text(
         text = content.words,
         style = font.style.copy(

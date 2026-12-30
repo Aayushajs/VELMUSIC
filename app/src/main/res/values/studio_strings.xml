@@ -47,14 +47,14 @@
     <string name="studio_look_mono">Black and white</string>
     <string name="studio_saved">Saved in Pictures, Sanayu</string>
     <string name="studio_saved_video">Video saved in Movies, Sanayu</string>
-    <string name="studio_tool_templates">Templates</string>
+    <string name="studio_tool_templates">Template</string>
     <string name="studio_tool_media">Photos</string>
     <string name="studio_tool_song">Song</string>
     <string name="studio_tool_words">Words</string>
     <string name="studio_tool_effects">Effects</string>
     <string name="studio_done">Done</string>
     <string name="studio_your_song">Your song</string>
-    <string name="studio_ticket_two">for two</string>
+    <string name="studio_ticket_two">seats</string>
     <string name="studio_design_player">Music player</string>
     <string name="studio_design_record">Record</string>
     <string name="studio_design_polaroid">Polaroid</string>
@@ -70,7 +70,7 @@
     <string name="studio_song_loading">Getting the song…</string>
     <string name="studio_song_failed">The song couldn\'t be loaded.</string>
     <string name="studio_change">Change</string>
-    <string name="studio_seconds">%1$d sec</string>
+    <string name="studio_seconds">%1$d s</string>
     <string name="studio_part">Part of the song</string>
     <string name="studio_fx_title">On top</string>
     <string name="studio_motion_title">Picture</string>

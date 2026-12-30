@@ -323,7 +323,7 @@ fun StudioScreen(navController: NavController, inApp: InAppShareViewModel = hilt
     }
     fun askForSong() {
         focus.clearFocus()
-        if (session != null) sheet.show {
+        if (session != null) sheet.show(tall = true) {
             TogetherAddSongs(
                 session = session,
                 onDismiss = sheet::dismiss,

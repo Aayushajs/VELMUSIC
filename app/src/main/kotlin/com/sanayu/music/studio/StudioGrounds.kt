@@ -94,11 +94,11 @@ internal fun BoxScope.PlayerGround(content: StudioContent, shape: StudioShape, t
     val haze = rememberHaze(content.photo)
     if (stage.decor) Canvas(Modifier.fillMaxSize()) { haze(haze, Color(0x8A120C14)) }
     val round = RoundedCornerShape(22.dp)
-    val photo = if (shape.tall) place(70.dp, 276.dp, 352.dp) else place(26.dp, 276.dp, 250.dp)
+    val photo = if (shape.tall) place(38.dp, 276.dp, 340.dp) else place(18.dp, 276.dp, 214.dp)
     if (stage.decor) Box(photo.shadow(22.dp, round).background(Color(0xFF1A1418), round))
     Photo(content, photo, touch, stage, round)
     if (!stage.decor) return
-    val from = if (shape.tall) 434.dp else 286.dp
+    val from = if (shape.tall) 392.dp else 240.dp
     Row(place(from, 276.dp, 52.dp), verticalAlignment = Alignment.CenterVertically) {
         SongLines(content.song, Color.White, Modifier.weight(1f))
         Icon(Icons.Rounded.Favorite, null, tint = Color(0xFFFF4D6D), modifier = Modifier.padding(start = 12.dp).size(26.dp))
@@ -218,7 +218,7 @@ internal fun BoxScope.TicketGround(content: StudioContent, shape: StudioShape, t
     Row(if (shape.tall) place(338.dp, 262.dp, 70.dp) else place(218.dp, 256.dp, 58.dp), verticalAlignment = Alignment.CenterVertically) {
         SongLines(content.song, ink, Modifier.weight(1f), large = if (shape.tall) 21f else 17f)
         Column(Modifier.padding(start = 12.dp).width(64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("2", style = StudioFont.Royal.style.copy(fontSize = 34.sp, lineHeight = 36.sp), color = Color(0xFFB3203F))
+            Text("2", style = StudioFont.Royal.style.copy(fontSize = 30.sp, lineHeight = 32.sp), color = Color(0xFFB3203F))
             Text(stringResource(R.string.studio_ticket_two), style = LiquidTypography.caption1, color = ink.copy(alpha = 0.72f), maxLines = 1)
         }
     }

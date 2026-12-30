@@ -425,7 +425,7 @@
     <string name="pick_stop">Stop</string>
     <string name="pick_listen_failed">This song can\'t be played here right now.</string>
     <string name="pick_send">Send</string>
-    <string name="pick_use">Use This Song</string>
+    <string name="pick_use">Use</string>
     <string name="pick_added">Added</string>
     <string name="pick_offline">No internet. Your own songs are still here.</string>
     <string name="pick_weak">Slow internet. Songs may take a moment.</string>

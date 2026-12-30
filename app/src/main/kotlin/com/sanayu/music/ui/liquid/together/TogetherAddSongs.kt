@@ -1,5 +1,7 @@
 package com.sanayu.music.ui.liquid.together
 
+import com.sanayu.music.ui.liquid.PageMargin
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -119,6 +121,13 @@ internal fun artistsIn(songs: List<MediaMetadata>, max: Int = 12): List<String> 
     songs.distinctBy { it.id }.flatMap { song -> song.artists.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct() }
         .groupingBy { it }.eachCount().filterValues { it > 1 }.entries.sortedByDescending { it.value }.take(max).map { it.key }
 
+/** A row that scrolls sideways runs out at the sheet's edge, not a little before it. */
+private fun Modifier.toTheEdges() = layout { measurable, constraints ->
+    val more = PageMargin.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + more * 2, maxWidth = constraints.maxWidth + more * 2))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-more, 0) }
+}
+
 /**
  * Picking songs without leaving the session: your own favourites first — the songs you'd put on
  * anyway — then what is trending by language and mood, or a search. A tap on a song lets this phone
@@ -189,6 +198,14 @@ fun ColumnScope.TogetherAddSongs(
     val reels = hiltViewModel<ReelsViewModel>(key = "picker")
     val trending by reels.state.collectAsState()
     LaunchedEffect(kind) { if (kind != null) reels.show(kind) }
+    // The first try often fails right after the phone comes back online; the second one works.
+    var triedAgain by remember(kind) { mutableStateOf(false) }
+    LaunchedEffect(kind, trending.failed) {
+        if (kind == null || trending.kind != kind || !trending.failed || triedAgain) return@LaunchedEffect
+        delay(1200)
+        triedAgain = true
+        reels.retry(kind)
+    }
 
     var attempt by remember { mutableIntStateOf(0) }
     var searching by remember { mutableStateOf(false) }
@@ -298,14 +315,15 @@ fun ColumnScope.TogetherAddSongs(
             focusRequester = focusRequester,
             modifier = Modifier.fillMaxWidth(),
         )
-        if (text.isEmpty()) LazyRow(Modifier.padding(top = Spacing.Gap), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
+        if (text.isEmpty()) LazyRow(Modifier.padding(top = Spacing.Gap).toTheEdges(), contentPadding = PaddingValues(horizontal = PageMargin), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
             fun choose(key: String) {
                 chosenSource = key
                 artist = null
             }
-            item(ForYou) { ScopeCapsule(stringResource(R.string.pick_for_you), source == ForYou, { choose(ForYou) }) }
-            item(Recent) { ScopeCapsule(stringResource(R.string.pick_recent), source == Recent, { choose(Recent) }) }
-            item(Liked) { ScopeCapsule(stringResource(R.string.pick_liked), source == Liked, { choose(Liked) }) }
+            // Places that would be empty aren't offered.
+            if (!nothingOwn) item(ForYou) { ScopeCapsule(stringResource(R.string.pick_for_you), source == ForYou, { choose(ForYou) }) }
+            if (!recent.isNullOrEmpty()) item(Recent) { ScopeCapsule(stringResource(R.string.pick_recent), source == Recent, { choose(Recent) }) }
+            if (!liked.isNullOrEmpty()) item(Liked) { ScopeCapsule(stringResource(R.string.pick_liked), source == Liked, { choose(Liked) }) }
             items(ReelsKind.entries, key = { it.name }) {
                 ScopeCapsule(stringResource(if (it == ReelsKind.All) R.string.pick_trending else it.label), it == kind, { choose(it.name) })
             }
@@ -321,13 +339,13 @@ fun ColumnScope.TogetherAddSongs(
         if (shelf.isNotEmpty()) {
             item(key = "shelf title") { Caption(picksTitle) }
             item(key = "shelf") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = PageMargin), modifier = Modifier.padding(top = 4.dp).toTheEdges()) {
                     items(shelf, key = { it.id }) { song -> PickCard(song, preview) { PickActions(song, onCover = true) } }
                 }
             }
         }
         if (artists.size > 1) item(key = "artists") {
-            LazyRow(Modifier.padding(top = if (shelf.isEmpty()) 0.dp else Spacing.Gap, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
+            LazyRow(Modifier.padding(top = if (shelf.isEmpty()) 0.dp else Spacing.Gap, bottom = 4.dp).toTheEdges(), contentPadding = PaddingValues(horizontal = PageMargin), horizontalArrangement = Arrangement.spacedBy(Spacing.Tight)) {
                 items(artists, key = { it }) { name -> ArtistChip(name, name == byArtist) { artist = name.takeIf { it != byArtist } } }
             }
         }

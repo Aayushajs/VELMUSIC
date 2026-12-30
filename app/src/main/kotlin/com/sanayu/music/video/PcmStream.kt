@@ -36,9 +36,11 @@ internal object StreamPcmDecoder {
         uri: Uri,
         key: String,
         limitUs: Long,
+        /** How many bytes there are, when that is known: a file on the phone doesn't say so by itself. */
+        bytes: Long = C.LENGTH_UNSET.toLong(),
         onPcm: (pcm: ShortBuffer, channels: Int, sampleRate: Int, presentationUs: Long) -> Unit,
     ): Outcome {
-        val source = Media3MediaDataSource(factory, uri, key)
+        val source = Media3MediaDataSource(factory, uri, key, bytes)
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -117,10 +119,10 @@ private class Media3MediaDataSource(
     private val factory: DataSource.Factory,
     private val uri: Uri,
     private val key: String,
+    private var length: Long,
 ) : MediaDataSource() {
     private var source: DataSource? = null
     private var position = 0L
-    private var length = C.LENGTH_UNSET.toLong()
     private var ended = false
 
     override fun readAt(offset: Long, buffer: ByteArray, bufferOffset: Int, size: Int): Int {

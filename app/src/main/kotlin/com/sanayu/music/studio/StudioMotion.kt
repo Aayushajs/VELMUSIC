@@ -34,7 +34,7 @@ internal enum class StudioMotion(@param:StringRes val label: Int) {
     fun at(seconds: Float, part: Float): Move = when (this) {
         Still -> Move()
         ZoomIn -> Move(1f + 0.18f * part.coerceIn(0f, 1f))
-        ZoomOut -> Move(1.18f - 0.18f * part.coerceIn(0f, 1f))
+        ZoomOut -> Move(1f + 0.18f * (1f - part.coerceIn(0f, 1f)))
         Drift -> Move(1.16f, 0.07f - 0.14f * part.coerceIn(0f, 1f), 0.02f * sin(part * PI.toFloat() * 2f))
         Pulse -> Move(1.02f + 0.07f * exp(-7f * (seconds % PulseEvery)))
     }

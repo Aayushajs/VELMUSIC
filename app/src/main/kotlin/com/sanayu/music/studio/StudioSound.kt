@@ -40,15 +40,13 @@ internal const val LoudStep = 0.25f
 internal fun bestStart(loud: FloatArray, length: Float): Float {
     val window = (length / LoudStep).roundToInt()
     if (loud.size <= window) return 0f
-    var sum = 0f
-    for (i in 0 until window) sum += loud[i]
-    var best = sum
-    var at = 0
-    for (i in 1..loud.size - window) {
-        sum += loud[i + window - 1] - loud[i - 1]
-        // Clearly louder, so that the first of several choruses wins.
-        if (sum > best * 1.02f) { best = sum; at = i }
-    }
+    val sums = FloatArray(loud.size - window + 1)
+    for (i in 0 until window) sums[0] += loud[i]
+    for (i in 1..sums.lastIndex) sums[i] = sums[i - 1] + loud[i + window - 1] - loud[i - 1]
+    // The first of several choruses about as loud as each other, and there its loudest moment.
+    val enough = sums.max() * 0.98f
+    var at = sums.indexOfFirst { it >= enough }.coerceAtLeast(0)
+    while (at < sums.lastIndex && sums[at + 1] > sums[at] + 1e-3f) at++
     return at * LoudStep
 }
 
@@ -116,7 +114,7 @@ internal object StudioSounds {
         if (known.exists()) runCatching { known.readText().split(' ').map { it.toFloat() }.toFloatArray() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
         val sums = ArrayList<Double>()
         val counts = ArrayList<Int>()
-        StreamPcmDecoder.decode(FileDataSource.Factory(), Uri.fromFile(file), file.name, Long.MAX_VALUE) { pcm, channels, rate, timeUs ->
+        StreamPcmDecoder.decode(FileDataSource.Factory(), Uri.fromFile(file), file.name, Long.MAX_VALUE, bytes = file.length()) { pcm, channels, rate, timeUs ->
             val slot = ((timeUs.coerceAtLeast(0L) / 1_000_000f) / LoudStep).toInt()
             while (sums.size <= slot) { sums.add(0.0); counts.add(0) }
             // Every eighth sample is plenty to know how loud it is.
