@@ -141,7 +141,7 @@
      "url": "https://github.com/rsms/inter",
      "spdx": ["OFL-1.1"],
      "copyright": ["Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)"],
-     "description": "res/font/inter_variable.ttf: the unmodified InterVariable.ttf of the Inter 4.1 release. No Reserved Font Name.",
+     "description": "res/font/inter_variable.ttf: InterVariable.ttf of the Inter 4.1 release, cut down to the scripts, symbols and features the app shows (Latin, Greek, Cyrillic, Vietnamese). No Reserved Font Name.",
      "noticeFiles": ["licenses/notices/inter-LICENSE.txt"]
     },
     {
@@ -150,7 +150,7 @@
      "url": "https://github.com/google/fonts/tree/main/ofl/kalam",
      "spdx": ["OFL-1.1"],
      "copyright": ["Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com)"],
-     "description": "res/font/kalam_bold.ttf: the unmodified font from Google Fonts, used on the pages of the status maker. No Reserved Font Name.",
+     "description": "res/font/kalam_bold.ttf: the font from Google Fonts without its hinting, used on the pages of the status maker. No Reserved Font Name.",
      "noticeFiles": ["licenses/notices/kalam-OFL.txt"]
     },
     {
@@ -159,7 +159,7 @@
      "url": "https://github.com/google/fonts/tree/main/ofl/rozhaone",
      "spdx": ["OFL-1.1"],
      "copyright": ["Copyright (c) 2014, Indian Type Foundry (info@indiantypefoundry.com)"],
-     "description": "res/font/rozha_one.ttf: the unmodified font from Google Fonts, used on the pages of the status maker. No Reserved Font Name.",
+     "description": "res/font/rozha_one.ttf: the font from Google Fonts without its hinting, used on the pages of the status maker. No Reserved Font Name.",
      "noticeFiles": ["licenses/notices/rozha-one-OFL.txt"]
     }
    ]
@@ -168,13 +168,14 @@
    "title": "Native libraries",
    "components": [
     {
-     "id": "llvm-libcxx",
-     "name": "LLVM libc++ (libc++_shared.so)",
-     "url": "https://llvm.org",
-     "spdx": ["Apache-2.0 WITH LLVM-exception"],
-     "copyright": ["The LLVM Project contributors"],
-     "description": "The C++ runtime packaged inside ffmpeg-kit-audio. The licence text shown is the LLVM section of the Android NDK 27 toolchain NOTICE.",
-     "noticeFiles": ["licenses/notices/llvm-ndk27-NOTICE-excerpt.txt"]
+     "id": "lame",
+     "name": "LAME (libmp3.so)",
+     "version": "3.100",
+     "url": "https://lame.sourceforge.io",
+     "spdx": ["LGPL-2.0-or-later"],
+     "copyright": ["Copyright (c) 1999-2017 The LAME Project and its contributors (named in the header of each file)"],
+     "description": "mp3/src/main/cpp/lame: the unmodified encoder source of LAME 3.100, built with mp3.c into a library of its own. It writes MP3 files when a song is exported.",
+     "noticeFiles": ["licenses/notices/lame-3.100-COPYING.txt"]
     }
    ]
   }

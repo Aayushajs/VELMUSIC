@@ -102,7 +102,7 @@ class LicenseInventoryTest {
     @Test
     fun `the notice says the work is modified and the licence is the GPL`() {
         // GPL-3.0 section 5(a): the work states that it was modified, and when.
-        assertTrue(File(root, "NOTICE").readText().contains("The Shiny Project has modified the code base since"))
+        assertTrue(File(root, "NOTICE").readText().contains("The SANAYU Project has modified the code base since"))
         assertTrue(File(root, "LICENSE").readText().contains("GNU GENERAL PUBLIC LICENSE"))
     }
 }

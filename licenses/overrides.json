@@ -50,10 +50,6 @@
    "evidence": "WebRTC itself is BSD-3-Clause (the POM says so too); the repository LICENSE at tag v150.7871.10, for the packaging, is MIT. The notice file is that LICENSE followed by the repository's Licenses/WEBRTC.md at the same tag, verbatim: WebRTC's licence and those of everything built into it. The AAR carries none of them.",
    "noticeFiles": ["licenses/notices/webrtc-150.7871.10-LICENSES.md"]
   },
-  "com.arthenica:ffmpeg-kit-audio": {
-   "evidence": "POM says LGPL v3. The native libraries' configure string and the FFmpegKit licence page give the bundled libraries' licences.",
-   "noticeFiles": ["licenses/notices/ffmpeg-kit-audio.md"]
-  },
   "org.tukaani:xz": {
     "name": "XZ for Java",
     "spdx": ["0BSD"],

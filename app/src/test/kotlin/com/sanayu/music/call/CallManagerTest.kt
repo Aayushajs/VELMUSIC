@@ -1,6 +1,7 @@
 package com.sanayu.music.call
 
 import com.sanayu.music.together.TogetherJson
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +22,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 /** One phone's side of a call, with the server, WebRTC and Android played by stand-ins. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -129,6 +131,10 @@ class CallManagerTest {
 
     private var wanted = true
 
+    /** The part that is fetched before the first call, when it isn't there yet. */
+    private var library: CompletableDeferred<Unit>? = null
+    private var fetches = 0
+
     private fun phone(block: suspend Phone.() -> Unit) = runTest {
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
         val wire = Wire()
@@ -136,7 +142,13 @@ class CallManagerTest {
         val medias = ArrayList<Media>()
         var made = 0
         val calls = CallManager(
-            scope, wire, { ice, listener -> Media(ice, listener).also { medias += it } }, host,
+            scope, wire,
+            object : CallMediaFactory {
+                override fun create(ice: IceInfo, listener: CallMedia.Listener) = Media(ice, listener).also { medias += it }
+                override fun ready() = library?.let { it.isCompleted && it.getCompletionExceptionOrNull() == null } ?: true
+                override suspend fun prepare() { fetches++; library?.await() }
+            },
+            host,
             partner = { pair -> if (pair == "p") CallPartner("p", "Asha") else null },
             clock = { testScheduler.currentTime },
             wall = { NOW + testScheduler.currentTime },
@@ -696,6 +708,78 @@ class CallManagerTest {
         test.runCurrent()
         assertFalse(state!!.camera)
         assertTrue(state!!.mic)
+    }
+
+    @Test
+    fun `an answered call waits for the call library and then connects`() = phone {
+        library = CompletableDeferred()
+        rung()
+        calls.answer(false)
+        hears("""{"t":"call.accepted","call":{"id":"c9","token":"tk","state":"accepted","ice":$ICE}}""")
+        hears("""{"t":"call.offer","call":"c9","round":1,"sdp":"theirs"}""")
+        assertEquals(CallPhase.Connecting, state!!.phase)
+        assertEquals(0, medias.size)
+        pass(5_000)
+        library!!.complete(Unit)
+        test.runCurrent()
+        assertEquals(1, medias.size)
+        // The offer that came too early is asked for again.
+        assertEquals(1, wire.count("call.reconnect"))
+        hears("""{"t":"call.offer","call":"c9","round":2,"sdp":"theirs again"}""")
+        assertEquals(listOf("theirs again"), media.answers)
+        media.listener.onLink(CallLink.Connected)
+        test.runCurrent()
+        assertNotNull(state!!.connectedAt)
+    }
+
+    @Test
+    fun `a placed call waits for the call library and makes one offer`() = phone {
+        library = CompletableDeferred()
+        placed().answered().answered()
+        assertEquals(0, wire.count("call.offer"))
+        library!!.complete(Unit)
+        test.runCurrent()
+        assertEquals(1, medias.size)
+        assertEquals(1, wire.count("call.offer"))
+        talking()
+        assertNotNull(state!!.connectedAt)
+    }
+
+    @Test
+    fun `the call library is tried again while there is time, and no longer`() = phone {
+        library = CompletableDeferred<Unit>().apply { completeExceptionally(IOException("offline")) }
+        fetches = 0
+        placed().answered()
+        pass(6_000)
+        assertTrue(fetches in 3..6)
+        assertEquals(CallPhase.Connecting, state!!.phase)
+        library = CompletableDeferred(Unit)
+        pass(2_000)
+        assertEquals(1, medias.size)
+        calls.hangUp()
+        pass(10_000)
+
+        library = CompletableDeferred<Unit>().apply { completeExceptionally(IOException("offline")) }
+        assertTrue(calls.place("p", false))
+        test.runCurrent()
+        hears("""{"t":"call.invited","call":{"id":"c2","token":"tk","mine":true,"state":"inviting"}}""")
+        hears("""{"t":"call.accept","call":"c2","ice":$ICE}""")
+        pass(CallManager.SETUP_MS)
+        assertEquals(CallEnd.NoConnection, state!!.end)
+        val asked = fetches
+        pass(30_000)
+        assertEquals(asked, fetches)
+        assertEquals(1, medias.size)
+    }
+
+    @Test
+    fun `hanging up while the call library is on its way leaves nothing`() = phone {
+        library = CompletableDeferred()
+        placed().answered()
+        calls.hangUp()
+        library!!.complete(Unit)
+        pass(5_000)
+        assertEquals(0, medias.size)
     }
 
     private companion object {

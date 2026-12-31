@@ -1,21 +1,12 @@
 {
- "version": "1.1.5",
- "description": "Videos with your song, made from your own photos.",
+ "version": "1.1.6",
+ "description": "The same Sanayu in less than half the size.",
  "changelog": [
-  {
-   "title": "New",
-   "items": [
-    "**Videos from your photos:** up to 10 photos and videos with a song, 10 to 30 seconds long. Open Make a video or picture on Home.",
-    "**The best part of the song** is already chosen, and you can pick another.",
-    "**Six new templates:** music player, record, Polaroid, heart, ticket and film scene.",
-    "**Effects:** hearts, petals, sparkle, snow, soft lights or rain.",
-    "**Save or share** to your gallery, WhatsApp, Instagram and other apps."
-   ]
-  },
   {
    "title": "Improved",
    "items": [
-    "**Changing the song in a room:** the list opens fully, your own songs come first as covers, a tap plays a bit of one, and Play puts it on for everyone."
+    "**A much smaller app:** about 13 MB instead of 31 MB, with every feature still there.",
+    "**Internet calls** fetch the 4 MB they need by themselves, once. Open the app once after updating, so it is ready before a call."
    ]
   }
  ]

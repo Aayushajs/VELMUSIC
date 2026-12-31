@@ -35,6 +35,7 @@ include(
     ":lyrics",
     ":playback",
     ":cinema",
+    ":mp3",
     ":baselineprofile"
 )
 

@@ -65,6 +65,7 @@ class CallManager(
         val talking = Mutex()
         var token: String? = null
         var media: CallMedia? = null
+        var preparing = false
         var offers = false
         var rung = false
         /** The server has this call. */
@@ -488,6 +489,30 @@ class CallManager(
         }
         session.ice = ice
         session.iceAt = clock()
+        if (medias.ready()) return join(session, ice)
+        if (session.preparing) return
+        session.preparing = true
+        // The other side says its offer again until it is answered.
+        session.scope.launch {
+            // Tried for as long as both sides have to find each other.
+            while (!medias.ready()) {
+                try {
+                    medias.prepare()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "the call library isn't here yet")
+                    delay(PREPARE_AGAIN_MS)
+                }
+            }
+            join(session, session.ice ?: ice)
+            if (!session.offers) lookAgain(session)
+        }
+    }
+
+    private fun join(session: Session, ice: IceInfo) {
+        val call = live ?: return
+        if (this.session !== session || session.media != null) return
         val media = try {
             medias.create(ice, listenerFor(session))
         } catch (e: Throwable) {
@@ -743,6 +768,7 @@ class CallManager(
         private const val BLIP_MS = 2_000L
         private const val NETWORK_SETTLE_MS = 700L
         private const val UNANSWERED_MS = 7_000L
+        private const val PREPARE_AGAIN_MS = 1_500L
         private const val OFFER_GAP_MS = 1_500L
         private const val MAX_CANDIDATES = 40
     }

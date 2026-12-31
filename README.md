@@ -281,7 +281,7 @@ Sanayu is a modified open-source app under the [GNU General Public License v3.0]
 | **[Kyant0/backdrop](https://github.com/Kyant0/AndroidLiquidGlass)** | The Liquid Glass material, vendored and modified (Apache-2.0) |
 | **[compose-floating-tab-bar](https://github.com/elyesmansour/compose-floating-tab-bar)** | The floating tab bar, vendored and modified (Apache-2.0) |
 | **[yt-dlp/ejs](https://github.com/yt-dlp/ejs)**, **[meriyah](https://github.com/meriyah/meriyah)** and **[astring](https://github.com/davidbonnet/astring)** | The JavaScript solver for stream signatures |
-| **[FFmpegKit](https://github.com/arthenica/ffmpeg-kit)** | Audio conversion for MP3 export (LGPL-3.0) |
+| **[LAME](https://lame.sourceforge.io)** | MP3 export (LGPL-2.0-or-later) |
 | **[Better Lyrics](https://better-lyrics.boidu.dev/)**, **[SimpMusic](https://github.com/maxrave-dev/SimpMusic)** and **[LRCLIB](https://lrclib.net)** | Lyrics services |
 
 </details>

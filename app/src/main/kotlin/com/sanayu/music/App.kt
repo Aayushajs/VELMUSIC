@@ -152,6 +152,7 @@ class App : Application(), SingletonImageLoader.Factory {
                 callManager.get()
                 callLines.get().start()
             }
+            com.sanayu.music.call.CallLibrary.fetchInTime(this@App)
         }
 
         applicationScope.launch(Dispatchers.IO) {
