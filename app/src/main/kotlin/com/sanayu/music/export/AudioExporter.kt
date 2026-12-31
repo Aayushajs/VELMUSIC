@@ -14,21 +14,20 @@ import android.util.Size
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
-import com.arthenica.ffmpegkit.FFmpegKit
-import com.arthenica.ffmpegkit.FFmpegKitConfig
-import com.arthenica.ffmpegkit.FFmpegSession
-import com.arthenica.ffmpegkit.ReturnCode
 import android.net.ConnectivityManager
 import androidx.datastore.preferences.core.edit
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.datasource.PlaceholderDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.music.innertube.YouTube
+import com.sanayu.mp3.Mp3Encoder
+import com.sanayu.mp3.mp3Tags
 import com.sanayu.music.constants.AudioQuality
 import com.sanayu.music.constants.ExportedSongIdsKey
 import com.sanayu.music.db.MusicDatabase
@@ -41,6 +40,7 @@ import com.sanayu.music.ui.utils.resize
 import com.sanayu.music.utils.YTPlayerUtils
 import com.sanayu.music.utils.dataStore
 import com.sanayu.music.utils.isLocalMediaId
+import com.sanayu.music.video.StreamPcmDecoder
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -102,7 +102,6 @@ object AudioExporter {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
-    @Volatile private var ffmpegSessionId: Long? = null
 
     private var lastRequest: Request? = null
 
@@ -124,14 +123,13 @@ object AudioExporter {
 
     suspend fun makeRingtoneClip(source: File, startSeconds: Float): File = withContext(Dispatchers.IO) {
         val output = File(source.parentFile, "ringtone-${System.nanoTime()}.mp3")
-        val args = arrayOf(
-            "-y", "-ss", startSeconds.coerceAtLeast(0f).toString(), "-i", source.absolutePath,
-            "-t", "15", "-vn", "-c:a", "libmp3lame", "-q:a", "2",
-            "-metadata", "title=Ringtone", output.absolutePath,
-        )
-        val session = FFmpegSession.create(args)
-        FFmpegKitConfig.ffmpegExecute(session)
-        if (!ReturnCode.isSuccess(session.returnCode) || !output.exists() || output.length() == 0L) {
+        val startUs = (startSeconds.coerceAtLeast(0f) * 1_000_000).toLong()
+        try {
+            encode(source, output, mp3Tags(mapOf("TIT2" to "Ringtone")), vbrQuality = 2, startUs = startUs, endUs = startUs + RINGTONE_US)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(TAG).w(e, "No ringtone")
             output.delete()
             throw ExportException("The 15-second ringtone couldn't be created.")
         }
@@ -198,7 +196,6 @@ object AudioExporter {
     }
 
     fun cancel() {
-        ffmpegSessionId?.let { runCatching { FFmpegKit.cancel(it) } }
         job?.cancel()
         _state.value = State.Idle
     }
@@ -335,40 +332,40 @@ object AudioExporter {
 
     /** Converts [input] to a tagged MP3 at [output], with [cover] as its artwork. */
     private suspend fun transcode(input: File, cover: File?, tags: Tags, request: Request, output: File) {
-        val args = buildList {
-            addAll(listOf("-y", "-i", input.absolutePath))
-            if (cover != null) addAll(listOf("-i", cover.absolutePath))
-            addAll(listOf("-map", "0:a:0"))
-            if (cover != null) {
-                addAll(listOf("-map", "1:v:0", "-c:v", "mjpeg", "-disposition:v", "attached_pic"))
-                addAll(listOf("-metadata:s:v", "title=Album cover", "-metadata:s:v", "comment=Cover (front)"))
-            }
-            // VBR V0: transparent for almost everything, about 245 kbit/s.
-            addAll(listOf("-c:a", "libmp3lame", "-q:a", "0", "-id3v2_version", "3", "-map_metadata", "0"))
-            tags.title?.let { addAll(listOf("-metadata", "title=$it")) }
-            tags.artist?.let { addAll(listOf("-metadata", "artist=$it")) }
-            tags.album?.let { addAll(listOf("-metadata", "album=$it")) }
-            tags.albumArtist?.let { addAll(listOf("-metadata", "album_artist=$it")) }
-            tags.year?.let { addAll(listOf("-metadata", "date=$it")) }
-            tags.track?.let { addAll(listOf("-metadata", "track=$it")) }
-            if (tags.title == null) addAll(listOf("-metadata", "title=${request.title}"))
-            if (tags.artist == null && request.artist.isNotBlank()) addAll(listOf("-metadata", "artist=${request.artist}"))
-            if (tags.album == null && !request.album.isNullOrBlank()) addAll(listOf("-metadata", "album=${request.album}"))
-            add(output.absolutePath)
+        val text = buildMap {
+            (tags.title ?: request.title).let { put("TIT2", it) }
+            (tags.artist ?: request.artist.takeIf(String::isNotBlank))?.let { put("TPE1", it) }
+            (tags.album ?: request.album?.takeIf(String::isNotBlank))?.let { put("TALB", it) }
+            tags.albumArtist?.let { put("TPE2", it) }
+            tags.year?.let { put("TYER", it) }
+            tags.track?.let { put("TRCK", it) }
         }
-
-        val session = FFmpegSession.create(args.toTypedArray())
-        ffmpegSessionId = session.sessionId
         try {
-            FFmpegKitConfig.ffmpegExecute(session)
-        } finally {
-            ffmpegSessionId = null
-        }
-        coroutineContext.ensureActive()
-        if (ReturnCode.isCancel(session.returnCode)) throw CancellationException()
-        if (!ReturnCode.isSuccess(session.returnCode) || !output.exists() || output.length() == 0L) {
-            Timber.tag(TAG).w("FFmpeg failed (%s): %s", session.returnCode, session.output?.takeLast(2000))
+            // VBR V0: transparent for almost everything, about 245 kbit/s.
+            encode(input, output, mp3Tags(text, cover?.readBytes()), vbrQuality = 0)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(TAG).w(e, "Could not convert the song")
+            if (e.isOutOfSpace()) throw ExportException("There isn't enough free space on this device to prepare this song.")
             throw ExportException("This song couldn't be converted. The file may be damaged or in a format Sanayu can't read.")
+        }
+    }
+
+    /** Decodes [input] with the phone's own decoders and writes what is between [startUs] and [endUs] as an MP3. */
+    private suspend fun encode(input: File, output: File, tags: ByteArray, vbrQuality: Int, startUs: Long = 0L, endUs: Long = Long.MAX_VALUE) {
+        var encoder: Mp3Encoder? = null
+        var writer: PcmToStereo? = null
+        try {
+            StreamPcmDecoder.decode(FileDataSource.Factory(), Uri.fromFile(input), input.name, endUs, bytes = input.length(), startUs = startUs) { pcm, channels, rate, timeUs ->
+                val stereo = writer ?: PcmToStereo(channels, rate, startUs, endUs).also { writer = it }
+                val mp3 = encoder ?: Mp3Encoder(output, rate, stereo.outChannels, vbrQuality, tags).also { encoder = it }
+                if (channels != stereo.channels || rate != stereo.rate) throw IOException("the sound changed to $channels channels, $rate Hz")
+                mp3.write(stereo.samples, stereo.take(pcm, timeUs))
+            }
+            (encoder ?: throw IOException("there was no sound")).finish()
+        } finally {
+            encoder?.close()
         }
     }
 
@@ -511,7 +508,7 @@ object AudioExporter {
         }
     }
 
-    /** The song's artwork as a JPEG FFmpeg can embed, or null when there is none to get. */
+    /** The song's artwork as a JPEG that can go into the MP3, or null when there is none to get. */
     private fun downloadCover(url: String, target: File): File? = runCatching {
         val bytes = http.newCall(HttpRequest.Builder().url(url).build()).execute().use { response ->
             if (response.isSuccessful) response.body?.bytes() else null
@@ -564,7 +561,7 @@ object AudioExporter {
                 cover = retriever.embeddedPicture?.let { BitmapFactory.decodeByteArray(it, 0, it.size) },
             )
         } catch (e: Exception) {
-            // Unreadable tags are not a reason to refuse the export; FFmpeg decides that.
+            // Unreadable tags are not a reason to refuse the export; the decoder decides that.
             Tags(null, null, null, null, null, null, null)
         } finally {
             runCatching { retriever.release() }
@@ -592,6 +589,7 @@ object AudioExporter {
     const val MP3_MIME = "audio/mpeg"
     private const val SOURCE_UNAVAILABLE = "This song's file isn't on this device any more."
     private const val NETWORK_UNAVAILABLE = "This song couldn't be downloaded for export. Check your connection and try again."
+    private const val RINGTONE_US = 15_000_000L
     private const val DESTINATION_UNAVAILABLE = "Sanayu couldn't save to that location. Choose another one."
 }
 

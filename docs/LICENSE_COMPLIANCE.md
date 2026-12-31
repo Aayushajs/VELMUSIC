@@ -64,7 +64,6 @@ metadata.
 | BSD-3-Clause | 5 | protobuf-javalite, datastore external protobuf, smart-exception, cronet-api |
 | GPL-3.0 | 5 | NewPipe Extractor and PipePipe Extractor |
 | MPL-2.0 | 2 | Mozilla Rhino |
-| LGPL-3.0 | 1 | FFmpegKit audio (section 7) |
 | LGPL-2.1 | 1 | spotbugs-annotations |
 | Bouncy Castle licence | 1 | bcprov |
 
@@ -84,7 +83,6 @@ their copyright and permission lines.
 | Kyant0 backdrop 2.0.0 | 30 files in `ui/component/backdrop` | Copyright 2025 Kyant | Yes. Every header states the vendoring changes (single source set, resolution scale, package rename). Four files Shiny changed further carry an Apache §4(b) notice: `DrawBackdropModifier`, `HighlightModifier`, `Outline`, `ShadowModifier` | Header in each file. Upstream licence in `licenses/notices/kyant0-AndroidLiquidGlass-LICENSE.txt` |
 | compose-floating-tab-bar 1.0.1 | `ui/component/floatingtabbar/FloatingTabBar.kt` | "FloatingTabBar v1.0.1 by Elyes Mansour" (the upstream LICENSE leaves its copyright line unfilled) | Yes, listed in the file header | Header. Upstream licence in `licenses/notices/` |
 | 223 Gradle libraries | binary | per library | No | NOTICE files found inside the artifacts are carried verbatim |
-| LLVM libc++ (inside FFmpegKit) | native | The LLVM Project contributors | No | Apache-2.0 WITH LLVM-exception; notice excerpt in `licenses/notices/` |
 
 The Apache-2.0 text is `licenses/texts/Apache-2.0.txt`. Neither vendored project ships a NOTICE
 file. All *Verified* against the upstream repositories on 1 October 2026 and against the tree on
@@ -112,18 +110,17 @@ file. All *Verified* against the upstream repositories on 1 October 2026 and aga
 | Component | Licence | Notes |
 | :-- | :-- | :-- |
 | yt-dlp/ejs 0.4.0 (`assets/solver/yt.solver.core.js`) | Unlicense | Unmodified. Its `SPDX-License-Identifier: Unlicense` line is intact; the dedication is shipped in `licenses/notices/` |
-| Inter 4.1 (`res/font/inter_variable.ttf`) | OFL-1.1 | Unmodified. "Copyright (c) 2016 The Inter Project Authors". Licence shipped |
-| Kalam Bold and Rozha One (`res/font/`) | OFL-1.1 | Unmodified. "Copyright (c) 2014, Indian Type Foundry". Licences shipped |
-| FFmpegKit audio 6.0-2 | LGPL-3.0 | Unmodified AAR; its libraries are separate `.so` files. `licenses/notices/ffmpeg-kit-audio.md` lists the licences of the libraries built into it, copied from FFmpegKit's licence page |
+| Inter 4.1 (`res/font/inter_variable.ttf`) | OFL-1.1 | Subset, no Reserved Font Name. "Copyright (c) 2016 The Inter Project Authors". Licence shipped |
+| Kalam Bold and Rozha One (`res/font/`) | OFL-1.1 | Hinting removed, no Reserved Font Name. "Copyright (c) 2014, Indian Type Foundry". Licences shipped |
+| LAME 3.100 (`mp3/src/main/cpp/lame`) | LGPL-2.0-or-later | Unmodified source, built into its own `libmp3.so`. Licence shipped as `licenses/notices/lame-3.100-COPYING.txt` |
 | Cronet (Play services) | BSD-3-Clause and Chromium notices | Notice shipped in `licenses/notices/` |
 | WebRTC 150.7871.10 (`io.github.webrtc-sdk:android`) | BSD-3-Clause, packaging MIT | Unmodified AAR. The AAR has no licence files, so `licenses/notices/webrtc-150.7871.10-LICENSES.md` carries the project's own list: WebRTC and everything built into it (Opus, libvpx, BoringSSL, libsrtp and others) |
 | Mozilla Rhino | MPL-2.0 | Unmodified binary. Text shipped |
 | spotbugs-annotations | LGPL-2.1 | Annotations only. Text shipped |
 | Bouncy Castle | Bouncy Castle licence (MIT-style) | Notice carried from the artifact |
 
-*Verified* from the files and package metadata. Whether shipping FFmpegKit as an unmodified AAR
-with its licence texts fully satisfies LGPL-3.0's relinking terms on Android is **Needs legal
-review**.
+*Verified* from the files and package metadata. LAME's source and the build that uses it are in this
+repository, so anyone can build the app with another version of it.
 
 ## 8. Copyright notices retained
 
@@ -191,10 +188,9 @@ Files without an upstream notice: Shiny's changes are recorded and dated by the 
 7. **Icons and other drawables** came with the upstream trees and were not audited one by one.
 8. **Website artwork.** The promotional site shows third-party album covers. Outside the app,
    but it is distributed publicly.
-9. **FFmpegKit and LGPL-3.0** (section 7).
-10. **Android Auto additions and backup/restore** are the largest remaining blocks of that code;
+9. **Android Auto additions and backup/restore** are the largest remaining blocks of that code;
     their rewrite is not done.
-11. **AI-assisted code.** Much of Shiny's own code was written with an AI assistant. That does
+10. **AI-assisted code.** Much of Shiny's own code was written with an AI assistant. That does
     not change the GPL obligations; what it means for Shiny's own copyright depends on
     jurisdiction.
 

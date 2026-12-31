@@ -2,6 +2,15 @@
 
 The same notes appear in the app under *Settings → About → What's New*. APKs are on the [Releases](https://github.com/Aayushajs/VELMUSIC/releases) page. `scripts/release.sh` publishes the section whose heading is the current version.
 
+## 1.1.6
+
+The same Sanayu in less than half the size.
+
+**Improved**
+
+- **A much smaller app:** the download is about 13 MB, down from 31 MB, with every feature still there.
+- **Internet calls fetch their part by themselves:** if you are linked with a partner, Sanayu gets the 4 MB it needs for voice and video calls once, the first time you open it with internet. Open the app once after updating, so it is ready before a call.
+
 ## 1.1.5
 
 Videos with your song, made from your own photos.

@@ -2,6 +2,7 @@
 
 package com.sanayu.music.video
 
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaDataSource
 import android.media.MediaExtractor
@@ -13,6 +14,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import kotlinx.coroutines.ensureActive
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
 import kotlin.coroutines.coroutineContext
@@ -38,6 +40,8 @@ internal object StreamPcmDecoder {
         limitUs: Long,
         /** How many bytes there are, when that is known: a file on the phone doesn't say so by itself. */
         bytes: Long = C.LENGTH_UNSET.toLong(),
+        /** Where to begin; what comes first may be a little earlier. */
+        startUs: Long = 0L,
         onPcm: (pcm: ShortBuffer, channels: Int, sampleRate: Int, presentationUs: Long) -> Unit,
     ): Outcome {
         val source = Media3MediaDataSource(factory, uri, key, bytes)
@@ -52,31 +56,33 @@ internal object StreamPcmDecoder {
             val mime = format.getString(MediaFormat.KEY_MIME) ?: error("no audio format")
             val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
             extractor.selectTrack(track)
+            if (startUs > 0L) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             codec = MediaCodec.createDecoderByType(mime).apply {
                 configure(format, null, null, 0)
                 start()
             }
             var sampleRate = format.intOr(MediaFormat.KEY_SAMPLE_RATE, 0)
             var channels = format.intOr(MediaFormat.KEY_CHANNEL_COUNT, 0)
+            var encoding = AudioFormat.ENCODING_PCM_16BIT
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             var reachedEnd = false
             var lastPresentationUs = 0L
             while (true) {
                 coroutineContext.ensureActive()
-                if (!inputDone) {
-                    val inputIndex = codec.dequeueInputBuffer(TimeoutUs)
-                    if (inputIndex >= 0) {
-                        val input = codec.getInputBuffer(inputIndex)
-                        val size = if (input != null) extractor.readSampleData(input, 0) else -1
-                        if (size < 0 || extractor.sampleTime > limitUs) {
-                            codec.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
-                            if (size < 0) reachedEnd = true
-                        } else {
-                            codec.queueInputBuffer(inputIndex, 0, size, extractor.sampleTime, 0)
-                            extractor.advance()
-                        }
+                // Every free buffer is filled without waiting for one: the only wait is for sound to come out.
+                while (!inputDone) {
+                    val inputIndex = codec.dequeueInputBuffer(0L)
+                    if (inputIndex < 0) break
+                    val input = codec.getInputBuffer(inputIndex)
+                    val size = if (input != null) extractor.readSampleData(input, 0) else -1
+                    if (size < 0 || extractor.sampleTime > limitUs) {
+                        codec.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        inputDone = true
+                        if (size < 0) reachedEnd = true
+                    } else {
+                        codec.queueInputBuffer(inputIndex, 0, size, extractor.sampleTime, 0)
+                        extractor.advance()
                     }
                 }
                 val outputIndex = codec.dequeueOutputBuffer(info, TimeoutUs)
@@ -85,15 +91,14 @@ internal object StreamPcmDecoder {
                         val out = codec.outputFormat
                         sampleRate = out.intOr(MediaFormat.KEY_SAMPLE_RATE, sampleRate)
                         channels = out.intOr(MediaFormat.KEY_CHANNEL_COUNT, channels)
-                        val encoding = out.intOr(MediaFormat.KEY_PCM_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
-                        if (encoding != android.media.AudioFormat.ENCODING_PCM_16BIT) error("decoder gives PCM encoding $encoding")
+                        encoding = out.intOr(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
                     }
                     outputIndex >= 0 -> {
                         val buffer = codec.getOutputBuffer(outputIndex)
                         if (buffer != null && info.size > 0 && sampleRate > 0 && channels > 0) {
                             buffer.position(info.offset)
                             buffer.limit(info.offset + info.size)
-                            onPcm(buffer.order(ByteOrder.nativeOrder()).asShortBuffer(), channels, sampleRate, info.presentationTimeUs)
+                            onPcm(pcm16(buffer.order(ByteOrder.nativeOrder()), encoding), channels, sampleRate, info.presentationTimeUs)
                             lastPresentationUs = info.presentationTimeUs
                         }
                         codec.releaseOutputBuffer(outputIndex, false)
@@ -111,6 +116,24 @@ internal object StreamPcmDecoder {
     }
 
     private fun MediaFormat.intOr(key: String, default: Int): Int = if (containsKey(key)) getInteger(key) else default
+}
+
+/** [from], in the byte order it is in, as 16-bit samples: some decoders keep the 24 bits a FLAC or WAV file has. */
+internal fun pcm16(from: ByteBuffer, encoding: Int): ShortBuffer = when (encoding) {
+    AudioFormat.ENCODING_PCM_16BIT -> from.asShortBuffer()
+    AudioFormat.ENCODING_PCM_FLOAT -> from.asFloatBuffer().let { all ->
+        ShortBuffer.wrap(ShortArray(all.remaining()) { (all.get(it) * 32767f).toInt().coerceIn(-32768, 32767).toShort() })
+    }
+    AudioFormat.ENCODING_PCM_24BIT_PACKED -> from.slice().let { all ->
+        ShortBuffer.wrap(ShortArray(all.remaining() / 3) { (all.get(it * 3 + 2).toInt() shl 8 or (all.get(it * 3 + 1).toInt() and 0xFF)).toShort() })
+    }
+    AudioFormat.ENCODING_PCM_32BIT -> from.asIntBuffer().let { all ->
+        ShortBuffer.wrap(ShortArray(all.remaining()) { (all.get(it) shr 16).toShort() })
+    }
+    AudioFormat.ENCODING_PCM_8BIT -> from.slice().let { all ->
+        ShortBuffer.wrap(ShortArray(all.remaining()) { ((all.get(it).toInt() and 0xFF) - 128 shl 8).toShort() })
+    }
+    else -> error("decoder gives PCM encoding $encoding")
 }
 
 // MediaExtractor reading through a media3 data source; a source that stops at a chunk is reopened where it stopped

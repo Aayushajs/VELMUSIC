@@ -34,6 +34,15 @@ for each in app/build/outputs/apk/{arm64,armeabi}Gms/release/*.apk; do
   unzip -p "$each" 'classes*.dex' | grep -a 'Lorg/jni_zero/JniZero;' >/dev/null || fail "$each lacks a part of the WebRTC library"
 done
 
+# The native part of calls is fetched from this release by the app, which takes only the file its APK names.
+calls=(app/build/outputs/calls/arm64GmsRelease/calls-arm64-v8a.xz app/build/outputs/calls/armeabiGmsRelease/calls-armeabi-v7a.xz)
+flavors=(arm64 armeabi)
+for i in 0 1; do
+  named=$(unzip -p app/build/outputs/apk/${flavors[$i]}Gms/release/*.apk assets/calls.txt)
+  [ "$named" = "$(sha256sum < "${calls[$i]}" | cut -d' ' -f1)
+https://github.com/$(gh repo view --json nameWithOwner -q .nameWithOwner)/releases/download/$tag/$(basename "${calls[$i]}")" ] || fail "the ${flavors[$i]} APK names another call library than ${calls[$i]}"
+done
+
 mkdir -p build/release
 apk="build/release/Sanayu-$tag.apk"
 # The app looks for "-32bit" on 32-bit phones (pickApk). Up to 1.1.1 it takes the first APK listed, and GitHub
@@ -41,7 +50,7 @@ apk="build/release/Sanayu-$tag.apk"
 old="build/release/Sanayu32-$tag-32bit.apk"
 cp app/build/outputs/apk/arm64Gms/release/*.apk "$apk"
 cp app/build/outputs/apk/armeabiGms/release/*.apk "$old"
-gh release create "$tag" "$apk" "$old" docs/changelog.json --draft --target "$(git rev-parse HEAD)" --title "Sanayu $version" --notes "$notes"
+gh release create "$tag" "$apk" "$old" docs/changelog.json "${calls[@]}" --draft --target "$(git rev-parse HEAD)" --title "Sanayu $version" --notes "$notes"
 first=$(gh release view "$tag" --json assets -q '[.assets[].name | select(endswith(".apk"))][0]')
 [ "$first" = "$(basename "$apk")" ] || fail "$tag is still a draft: GitHub lists $first first, and 1.1.1 would install it on every phone"
 gh release edit "$tag" --draft=false --latest

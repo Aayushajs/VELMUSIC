@@ -167,7 +167,7 @@ someone before touching it.
 
 | What | Size (arm64 APK) | Why it is there |
 |---|---|---|
-| `lib/*/libav*.so`, `libffmpegkit*.so` | ~17 MB | FFmpegKit, used by `AudioExportService`. Already the `ffmpeg-kit-audio` variant, which is the smallest published build that still covers the audio codecs export needs. |
+| `calls-<abi>.xz` (fetched, not in the APK) | ~4 MB, 12 MB once unpacked | WebRTC, for calls. `packCallLibrary` in `app/build.gradle.kts` packs it, `scripts/release.sh` publishes it with the release, and `call/CallLibrary.kt` fetches it once and checks its SHA-256. MP3 export uses the phone's decoders and LAME (`:mp3`, ~0.2 MB). |
 
 Runtime caches are user-controlled in Settings → Storage: song cache defaults to
 1024 MB (and offers "unlimited"), image cache to `App.DEFAULT_IMAGE_CACHE_MB`.

@@ -75,6 +75,10 @@ interface CallVideo {
 
 fun interface CallMediaFactory {
     fun create(ice: IceInfo, listener: CallMedia.Listener): CallMedia
+
+    /** False while something [create] needs is still to be fetched; [prepare] fetches it. */
+    fun ready(): Boolean = true
+    suspend fun prepare() = Unit
 }
 
 /** The phone around a call: ringing, notifications, where the sound comes out, keeping the app alive. */

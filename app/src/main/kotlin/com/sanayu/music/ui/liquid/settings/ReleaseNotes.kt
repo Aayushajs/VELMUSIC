@@ -18,6 +18,15 @@ data class Highlight(val title: String, val text: String, val route: String? = n
  */
 val SanayuReleases: List<Release> = sortReleaseHistory(listOf(
     Release(
+        version = "1.1.6",
+        date = null,
+        summary = "The same Sanayu in less than half the size.",
+        improved = listOf(
+            "The download is about 13 MB, down from 31 MB, with every feature still there.",
+            "If you are linked with a partner, Sanayu fetches the part it needs for internet calls (4 MB) by itself, once, the first time you open it with internet.",
+        ),
+    ),
+    Release(
         version = "1.1.5",
         date = null,
         summary = "Videos with your song, made from your own photos.",

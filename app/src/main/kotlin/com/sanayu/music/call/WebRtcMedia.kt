@@ -33,6 +33,7 @@ import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
 import timber.log.Timber
+import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
@@ -47,7 +48,7 @@ class WebRtcEngine(private val context: Context) : CallMediaFactory {
     @Volatile internal var onMicrophoneLost: (() -> Unit)? = null
 
     internal val factory: PeerConnectionFactory by lazy {
-        PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions())
+        PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(context).setNativeLibraryLoader { CallLibrary.load(context, it) }.createInitializationOptions())
         // The phone's own echo canceller and noise suppressor where it has them; WebRTC's otherwise (see the constraints below).
         val sound = JavaAudioDeviceModule.builder(context)
             .setUseHardwareAcousticEchoCanceler(JavaAudioDeviceModule.isBuiltInAcousticEchoCancelerSupported())
@@ -71,10 +72,14 @@ class WebRtcEngine(private val context: Context) : CallMediaFactory {
         }
     }
 
-    fun warm() = worker.execute { runCatching { factory }.onFailure { Timber.tag("Call").e(it, "WebRTC didn't load") } }
+    fun warm() = worker.execute { runCatching { runBlocking { prepare() }; factory }.onFailure { Timber.tag("Call").e(it, "WebRTC didn't load") } }
 
     /** For what would make the main thread wait, in the order it was asked for. */
     internal fun later(block: () -> Unit) = worker.execute { runCatching(block).onFailure { Timber.tag("Call").w(it, "media cleanup") } }
+
+    override fun ready() = CallLibrary.ready(context)
+
+    override suspend fun prepare() = CallLibrary.fetch(context)
 
     override fun create(ice: IceInfo, listener: CallMedia.Listener): CallMedia = WebRtcMedia(context, this, ice, listener)
 }

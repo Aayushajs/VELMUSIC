@@ -1,5 +1,12 @@
+import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.ZipFile
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.tukaani.xz.ARM64Options
+import org.tukaani.xz.ARMThumbOptions
+import org.tukaani.xz.FilterOptions
+import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.XZOutputStream
 
 plugins {
     id("com.android.application")
@@ -38,15 +45,15 @@ if (hasGoogleServicesConfig) {
 android {
     namespace = "com.sanayu.music"
     compileSdk = 36
-    ndkVersion = "27.0.12077973"
+    ndkVersion = "27.1.12297006"
 
 
     defaultConfig {
         applicationId = "com.sanayu.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 170
-        versionName = "1.1.5"
+        versionCode = 171
+        versionName = "1.1.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -280,6 +287,15 @@ android {
 
     androidResources {
         generateLocaleConfig = true
+        // The languages this app is translated into. Libraries bring forty more, which would show
+        // a few words of theirs in a language the rest of the app doesn't have.
+        localeFilters += listOf(
+            "ar", "as", "az", "b+sr+Latn", "be", "bg", "bn", "bn-rIN", "bs", "ca", "cs", "de",
+            "el", "en", "en-rCA", "es", "es-rUS", "et", "eu", "fa", "fi", "fil", "fr", "ga",
+            "hi", "hr", "hu", "in", "it", "iw", "ja", "km", "ko", "lt", "mfe", "ml",
+            "ms", "nb-rNO", "nl", "nn", "pa", "pl", "pt", "pt-rBR", "ro", "ru", "sk", "sl",
+            "sv", "ta", "te", "th", "tr", "uk", "vi", "wae", "zh-rCN", "zh-rTW",
+        )
     }
 
     packaging {
@@ -299,6 +315,11 @@ android {
             excludes += "META-INF/io.netty.versions.properties"
             excludes += "META-INF/DEPENDENCIES"
             excludes += "org/bouncycastle/pqc/legacy/picnic/*.properties"
+            // Sources of generated code and what only kotlin-reflect reads: nothing opens them in an app.
+            excludes += "**/*.proto"
+            excludes += "kotlin/**"
+            excludes += "META-INF/*.version"
+            excludes += "META-INF/*.kotlin_module"
         }
     }
 }
@@ -408,6 +429,72 @@ tasks.register("verifyReleaseSource") {
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyLegalDocs, CopyLegalDocs::outputDir)
+    }
+}
+
+// WebRTC's native library is a quarter of what a call-capable APK weighs. The APKs for one processor
+// name it in assets/calls.txt instead of carrying it, and call/CallLibrary.kt fetches it from the
+// release scripts/release.sh publishes: build/outputs/calls/calls-<abi>.xz. The universal APK has it inside.
+// `-Psanayu.calls.url=` takes it from somewhere else, to try a build that isn't published.
+abstract class PackCallLibrary : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val aar: ConfigurableFileCollection
+
+    @get:Input
+    abstract val abi: Property<String>
+
+    @get:Input
+    abstract val url: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:OutputFile
+    abstract val packed: RegularFileProperty
+
+    @TaskAction
+    fun pack() {
+        val target = packed.get().asFile
+        val arm64 = abi.get() == "arm64-v8a"
+        val code: FilterOptions = if (arm64) ARM64Options() else ARMThumbOptions()
+        // What unpacking it needs in memory is the size of the dictionary.
+        val words = LZMA2Options(9).apply {
+            dictSize = 8 shl 20
+            if (arm64) setLcLp(2, 2)
+            niceLen = 273
+        }
+        ZipFile(aar.singleFile).use { zip ->
+            val library = zip.getEntry("jni/${abi.get()}/libjingle_peerconnection_so.so") ?: error("no WebRTC for ${abi.get()}")
+            XZOutputStream(target.outputStream().buffered(), arrayOf(code, words)).use { out ->
+                zip.getInputStream(library).use { it.copyTo(out) }
+            }
+        }
+        val sha256 = MessageDigest.getInstance("SHA-256").digest(target.readBytes()).joinToString("") { "%02x".format(it) }
+        val assets = outputDir.get().asFile.apply { deleteRecursively(); mkdirs() }
+        assets.resolve("calls.txt").writeText("$sha256\n${url.get()}/${target.name}\n")
+    }
+}
+
+val webrtcAar = configurations.detachedConfiguration(dependencies.create("${libs.webrtc.get()}@aar")).apply { isTransitive = false }
+androidComponents {
+    onVariants { variant ->
+        val abi = when (variant.productFlavors.first { it.first == "abi" }.second) {
+            "arm64" -> "arm64-v8a"
+            "armeabi" -> "armeabi-v7a"
+            else -> return@onVariants
+        }
+        val repository = (project.findProperty("sanayu.updateRepository") as String?).orEmpty().trim()
+        val published = "https://github.com/$repository/releases/download/v${android.defaultConfig.versionName}"
+        val name = variant.name.replaceFirstChar(Char::uppercase)
+        val pack = tasks.register<PackCallLibrary>("packCallLibrary$name") {
+            aar.from(webrtcAar)
+            this.abi.set(abi)
+            url.set(providers.gradleProperty("sanayu.calls.url").orElse(published))
+            packed.set(layout.buildDirectory.file("outputs/calls/${variant.name}/calls-$abi.xz"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(pack, PackCallLibrary::outputDir)
+        variant.packaging.jniLibs.excludes.add("**/libjingle_peerconnection_so.so")
     }
 }
 
@@ -527,7 +614,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation(libs.work.runtime.ktx)
     implementation(libs.androidx.core.splashscreen)
-    implementation(libs.ffmpeg.kit.audio)
+    // MP3 export and ringtones
+    implementation(project(":mp3"))
+    // Unpacks the call library (call/CallLibrary.kt)
+    implementation(libs.xz)
     implementation(libs.quickjs.kt)
 
     // Installs the bundled baseline profile on sideloaded installs; Play installs it itself.

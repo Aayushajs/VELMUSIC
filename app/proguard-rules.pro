@@ -150,15 +150,14 @@
     native <methods>;
 }
 
-## Kotlin Reflection Fix
--keep class kotlin.Metadata { *; }
--keep class kotlin.reflect.** { *; }
+## Kotlin
 -dontwarn kotlin.reflect.**
 
-## Ktor Serialization
--keep class io.ktor.** { *; }
--keepclassmembers class io.ktor.** { *; }
+## Ktor brings its own rules
 -dontwarn io.ktor.**
+
+## Shorter names
+-repackageclasses
 
 ## Shazam Models
 -keep class com.music.shazamkit.models.** { *; }

@@ -1,0 +1,1 @@
+-keep class com.sanayu.mp3.Mp3Encoder { native <methods>; }
