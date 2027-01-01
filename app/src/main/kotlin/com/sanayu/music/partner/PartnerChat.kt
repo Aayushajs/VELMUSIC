@@ -128,6 +128,7 @@ private data class Frame(
     val you: String? = null,
     val partner: String? = null,
     val online: Boolean = false,
+    val last: Long = 0,
     val seen: Long = 0,
     val got: Long = 0,
     val id: Long = 0,
@@ -151,6 +152,8 @@ data class ChatState(
     val connected: Boolean = false,
     val name: String? = null,
     val online: Boolean = false,
+    /** When they were last here, or 0 if the server doesn't know. */
+    val lastHere: Long = 0,
     val typing: Boolean = false,
     /** The last message of mine they have read. */
     val seenId: Long = 0,
@@ -455,6 +458,7 @@ class PartnerChat @Inject constructor(
                         connected = true,
                         name = frame.partner,
                         online = frame.online,
+                        lastHere = frame.last,
                         seenId = frame.seen,
                         gotId = frame.got,
                         playing = frame.playing,
@@ -503,7 +507,7 @@ class PartnerChat @Inject constructor(
             }
             "got" -> _state.update { it.copy(gotId = maxOf(it.gotId, frame.id)) }
             "seen" -> _state.update { it.copy(seenId = maxOf(it.seenId, frame.id)) }
-            "online" -> _state.update { it.copy(online = frame.online, typing = it.typing && frame.online) }
+            "online" -> _state.update { it.copy(online = frame.online, lastHere = if (frame.last > 0) frame.last else it.lastHere, typing = it.typing && frame.online) }
             "playing" -> _state.update { it.copy(playing = frame.song) }
             "avatar" -> repository.keepAvatar(_state.value.pair, frame.avatar)
             "name" -> frame.name?.let { name ->

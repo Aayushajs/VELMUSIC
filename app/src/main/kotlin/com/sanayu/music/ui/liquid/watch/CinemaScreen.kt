@@ -224,6 +224,7 @@ fun CinemaScreen(navController: NavController, viewModel: CinemaViewModel = hilt
             if (finishedRecent.isNotEmpty()) item(key = "recently_watched", contentType = "shelf") {
                 PosterShelf(stringResource(R.string.cinema_recently_watched), finishedRecent, navController)
             }
+            item(key = "own", contentType = "own") { OwnFilms(viewModel) }
             item(key = "kinds", contentType = "kinds") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = PageMargin).padding(top = Spacing.Page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ScopeCapsule(stringResource(R.string.cinema_films), selected = !viewModel.series, onClick = { viewModel.series = false })
@@ -246,7 +247,6 @@ fun CinemaScreen(navController: NavController, viewModel: CinemaViewModel = hilt
                     }
                 }
             }
-            item(key = "own", contentType = "own") { OwnFilms(viewModel) }
             item(key = "source") {
                 Text(
                     stringResource(R.string.cinema_source),

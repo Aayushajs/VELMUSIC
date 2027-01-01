@@ -128,7 +128,7 @@ const signal = await cara.next("signal");
 check(signal.data.offer === 1 && signal.from.name === "Ana", "a signal reaches one phone");
 await wait(200);
 check(!back.inbox.some((m) => m.t === "signal"), "and no other");
-ana.send({ t: "signal", to: cara.me.you.id, data: "x".repeat(9000) });
+ana.send({ t: "signal", to: cara.me.you.id, data: "x".repeat(33_000) });
 check((await ana.next("error")).code === "bad_message", "a long one is refused");
 
 console.log("a pair");
@@ -229,6 +229,31 @@ const late = await enter({ name: "Cara", device: "device-cara-000001", token: ca
 check(late.me.room.night.at === night.at && late.me.room.films.length === 1, "whoever comes later finds both");
 ana.send({ t: "night", at: null });
 check((await ana.next("night")).night === null, "and it can be called off");
+
+console.log("a pair's room, again");
+const seat = async (who, name) => {
+  const room = await call("/room", {}, `${who.pairId}.${who.secret}`);
+  const phone = new Phone(`${BASE.replace(/^http/, "ws")}/v1/rooms/${room.code}/socket`);
+  await phone.open;
+  phone.send({ t: "hello", v: 1, name, device: "", mode: "away", key: room.key });
+  return phone;
+};
+const early = await seat(one, "Ana");
+await early.next("welcome");
+const other = await seat(two, "Ben");
+await other.next("welcome");
+const extra = await seat(two, "Ben");
+check((await extra.next("denied")).reason === "full", "two seats, and both are taken while both are here");
+other.ws.close();
+await wait(300);
+const returned = await seat(two, "Ben");
+const seats = (await returned.next("welcome")).room.members.map((m) => m.name).sort();
+check(seats.join() === "Ana,Ben", "a phone that says nothing of itself gets in again after leaving");
+early.ws.close();
+returned.ws.close();
+await wait(300);
+await (await seat(one, "Ana")).next("welcome");
+check((await (await seat(two, "Ben")).next("welcome")).room.members.length === 2, "and so do both");
 
 console.log(`${checks - failures}/${checks} passed`);
 process.exit(failures ? 1 : 0);

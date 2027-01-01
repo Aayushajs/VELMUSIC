@@ -37,6 +37,9 @@
     <string name="partner_you">You</string>
     <string name="partner_here">%1$s is here</string>
     <string name="partner_away">%1$s is away</string>
+    <string name="partner_last_today">Last seen today at %1$s</string>
+    <string name="partner_last_yesterday">Last seen yesterday at %1$s</string>
+    <string name="partner_last_on">Last seen %1$s at %2$s</string>
     <string name="partner_typing">%1$s is typing…</string>
     <string name="partner_connecting">Connecting…</string>
     <string name="partner_last_played">%1$s played</string>

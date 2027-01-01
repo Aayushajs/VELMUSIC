@@ -133,6 +133,7 @@ private fun standing(cinema: CinemaPlayer, state: WatchParty.State): String? = w
     state.problem != null -> stringResource(R.string.cinema_no_network)
     !state.connected -> null
     cinema.apart -> stringResource(R.string.cinema_apart)
+    cinema.holding -> stringResource(R.string.cinema_holding)
     state.waitingFor.isNotEmpty() -> stringResource(R.string.cinema_loading_for, state.waitingFor.joinToString(", "))
     state.watch?.playing == false -> state.by?.takeIf { state.action == "pause" }?.let { stringResource(R.string.cinema_paused_by, it) }
         ?: if (state.canDrive) stringResource(R.string.cinema_press_play) else stringResource(R.string.cinema_wait_for, state.leader.orEmpty())

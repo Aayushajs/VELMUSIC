@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { iceServers } from "./call.js";
 import { push } from "./push.js";
 import { cleanMedia } from "./watch.js";
 
@@ -35,6 +36,8 @@ const PHOTO_MAX_BYTES = 700_000;
 /** About three minutes of speech at the rate the app records. */
 const VOICE_MAX_BYTES = 1_200_000;
 const VOICE_MAX_MS = 5 * 60_000;
+const ICE_MOST = 20;
+const ICE_EVERY_MS = 10 * 60_000;
 const DAY_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const SONG_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 /** Skipping through songs doesn't send one push each. */
@@ -115,7 +118,7 @@ export async function pairPhoto(request, env, path) {
 /** Answers [status, body] for /v1/pairs requests, or null when the path isn't one. */
 export async function pairRoute(request, env, path) {
   const key = `${request.method} ${path}`;
-  const known = ["POST /v1/pairs", "POST /v1/pairs/join", "GET /v1/pairs/me", "DELETE /v1/pairs/me", "PUT /v1/pairs/token", "POST /v1/pairs/playing", "POST /v1/pairs/room", "POST /v1/pairs/heard", "POST /v1/pairs/got"];
+  const known = ["POST /v1/pairs", "POST /v1/pairs/join", "GET /v1/pairs/me", "DELETE /v1/pairs/me", "PUT /v1/pairs/token", "POST /v1/pairs/playing", "POST /v1/pairs/room", "POST /v1/pairs/heard", "POST /v1/pairs/got", "GET /v1/pairs/ice"];
   if (!known.includes(key)) return null;
   let body = {};
   if (request.method === "POST" || request.method === "PUT") {
@@ -149,6 +152,7 @@ export async function pairRoute(request, env, path) {
   if (!PAIR_RE.test(id) || !secret) return [401, { error: "unauthorized" }];
   const pair = stub(env, id);
   if (key === "GET /v1/pairs/me") return pair.view(secret);
+  if (key === "GET /v1/pairs/ice") return pair.ice(secret);
   if (key === "DELETE /v1/pairs/me") return pair.unlink(secret);
   if (key === "PUT /v1/pairs/token") return pair.setToken(secret, text(body.token, 4096), id);
   if (key === "POST /v1/pairs/room") return pair.room(secret);
@@ -304,6 +308,7 @@ export class CouplePair extends DurableObject {
       avatar: s.partner?.avatar ?? null,
       features: ["avatar", "scan", "got", "film"],
       online: this.socketsOf(s.partner).length > 0,
+      last: s.partner?.last ?? 0,
       seen: s.partner?.seen ?? 0,
       got: Math.max(s.partner?.got ?? 0, s.partner?.seen ?? 0),
       playing: s.partner?.song ?? null,
@@ -518,12 +523,16 @@ export class CouplePair extends DurableObject {
     }
   }
 
-  async webSocketClose(ws) {
+  async webSocketClose(ws, _code, _reason, clean = false) {
     const [digest] = this.ctx.getTags(ws);
     const members = (await this.ctx.storage.get("members")) ?? [];
     const me = members.find((m) => m.hash === digest);
     if (!me || this.socketsOf(me).some((other) => other !== ws)) return;
-    this.tell(members.find((m) => m !== me), { t: "online", online: false });
+    // A phone that lost its network is only noticed later: it was last here when it last said something.
+    const heard = clean ? 0 : this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime();
+    me.last = heard || Date.now();
+    await this.ctx.storage.put("members", members);
+    this.tell(members.find((m) => m !== me), { t: "online", online: false, last: me.last });
   }
 
   async webSocketError(ws) {
@@ -590,6 +599,18 @@ export class CouplePair extends DurableObject {
     const s = await this.sides(secret);
     if (!s) return [401, { error: "unauthorized" }];
     return [200, { you: s.me.name, partner: s.partner?.name ?? null, partnerReachable: !!s.partner?.token }];
+  }
+
+  /** What a linked phone finds another with, to stream a film from it. As short-lived as in a call, and only so many. */
+  async ice(secret) {
+    const s = await this.sides(secret);
+    if (!s) return [401, { error: "unauthorized" }];
+    if (!s.partner) return [409, { error: "no_partner" }];
+    const now = Date.now();
+    this.iceAsked = (this.iceAsked ?? []).filter((at) => now - at < ICE_EVERY_MS);
+    if (this.iceAsked.length >= ICE_MOST) return [429, { error: "slow_down" }];
+    this.iceAsked.push(now);
+    return [200, await iceServers(this.env)];
   }
 
   async unlink(secret) {

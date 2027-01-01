@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.AudioAttributes
@@ -22,6 +23,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -40,6 +42,7 @@ import com.sanayu.music.cinema.pick
 import com.sanayu.music.network.connectionShared
 import com.sanayu.music.network.pauseBeforeRetry
 import com.sanayu.music.partner.PartnerChat
+import com.sanayu.music.call.WebRtcEngine
 import com.sanayu.music.partner.PartnerRepository
 import com.sanayu.music.together.TogetherRooms
 import com.sanayu.music.together.TogetherSession
@@ -50,6 +53,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
@@ -58,6 +62,7 @@ import timber.log.Timber
 import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import kotlin.math.abs
 
 /** A sound or subtitle track to choose. */
 data class TrackChoice(val label: String, val selected: Boolean, internal val group: Tracks.Group, internal val index: Int)
@@ -77,6 +82,7 @@ class CinemaPlayer @Inject constructor(
     private val partners: PartnerRepository,
     private val chat: PartnerChat,
     private val videos: LocalVideos,
+    private val engine: WebRtcEngine,
 ) : ViewModel() {
     enum class Problem {
         NoTitle, Network, Format,
@@ -100,6 +106,13 @@ class CinemaPlayer @Inject constructor(
         .setHandleAudioBecomingNoisy(true)
         .setSeekBackIncrementMs(SKIP_MS)
         .setSeekForwardIncrementMs(SKIP_MS)
+        // Two minutes ahead rather than the usual fifty seconds: a slow moment of the connection then isn't noticed.
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(AHEAD_MS, AHEAD_MS, DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS, DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
+                .setTargetBufferBytes(AHEAD_BYTES)
+                .build()
+        )
         .build()
     private var youTube: YouTubePlayer? = null
 
@@ -174,6 +187,12 @@ class CinemaPlayer @Inject constructor(
     /** The largest size the line has shown it can carry. */
     private var ceiling: Quality? = null
     private var seekedAt = 0L
+
+    /** Both wait while this phone gets some more of the partner's film. */
+    var holding by mutableStateOf(false)
+        private set
+    private var holdJob: Job? = null
+    private var holds = 0
 
     /** What was seen is written down even when the page is closing. */
     private val saving = CoroutineScope(Dispatchers.IO)
@@ -598,7 +617,7 @@ class CinemaPlayer @Inject constructor(
         val group = WatchParty(context, viewModelScope, place, session, rooms, partners, chat)
         party = group
         apart = false
-        val direct = DirectShare(context, viewModelScope, videos, group::signal)
+        val direct = DirectShare(context, viewModelScope, videos, DirectNet(engine) { partners.ice((place as? Place.Pair)?.id) }, couple = place is Place.Pair, group::signal)
         direct.giving = ownVideo?.takeIf { OWN + it.print == id }
         direct.onWatch = { offer ->
             this.direct = offer
@@ -622,12 +641,23 @@ class CinemaPlayer @Inject constructor(
                 if (media.titleId != titleId || (episode != null && media.episode != episode?.key)) load(media.titleId, media.episode, startAt = null, play = false)
             }
         }
-        partyJobs = listOf(opening, following)
+        // A couple needn't ask: the film that is on one phone begins on the other by itself.
+        val getting = viewModelScope.launch {
+            if (place !is Place.Pair) return@launch
+            val missing = snapshotFlow { titleId.takeIf { !loading && details == null } }
+            combine(group.state, missing) { now, wanted ->
+                val media = now.watch?.media?.takeIf { now.connected && it.kind == WatchMedia.FILE && it.titleId == wanted }
+                if (media == null) null else now.giver?.let { it.id to media.id }
+            }.distinctUntilChanged().collect { film -> film?.let { (giver, print) -> direct.ask(giver, print, copy = false) } }
+        }
+        partyJobs = listOf(opening, following, getting)
     }
 
     fun leaveParty() {
         partyJobs.forEach(Job::cancel)
         partyJobs = emptyList()
+        holdJob?.cancel()
+        holds = 0
         share?.close()
         share = null
         party?.close()
@@ -670,8 +700,51 @@ class CinemaPlayer @Inject constructor(
         keepUp()
     }
 
+    /**
+     * A film that comes from the partner's phone ran out here. Going on alone over there and jumping after it here
+     * would lose scenes again and again, so both stand still until a good part has arrived, more each time.
+     */
+    private fun holdTogether() {
+        val group = party ?: return
+        val watch = group.state.value.watch ?: return
+        if (direct == null || holding || apart || !watch.playing || !group.state.value.canDrive) return
+        holding = true
+        var at = player.currentPosition
+        group.control("pause", at)
+        player.playWhenReady = false
+        val enough = (HOLD_MS * ++holds).coerceAtMost(HOLD_MOST_MS)
+        holdJob?.cancel()
+        holdJob = viewModelScope.launch {
+            try {
+                var paused = false
+                while (true) {
+                    delay(300)
+                    val now = group.state.value.watch ?: return@launch
+                    if (party !== group || direct == null || player.playbackState == Player.STATE_IDLE) return@launch
+                    if (!now.playing) {
+                        paused = true
+                        // Someone went to another scene in the meantime.
+                        if (abs(now.positionMs - at) > 1_000) {
+                            at = now.positionMs
+                            jump(at)
+                        }
+                    } else if (paused) return@launch
+                    val ahead = player.bufferedPosition - player.currentPosition
+                    val whole = player.duration > 0 && player.bufferedPosition >= player.duration - 1_000
+                    if (player.playbackState == Player.STATE_READY && (ahead >= enough || whole)) break
+                }
+                group.control("play", player.currentPosition)
+                player.playWhenReady = true
+            } finally {
+                holding = false
+                if (party === group && player.playbackState != Player.STATE_BUFFERING) group.here(loading = false)
+            }
+        }
+    }
+
     private fun keepUp() {
         val group = party ?: return
+        if (holding) return
         val watch = group.state.value.watch ?: return
         if (apart || !group.state.value.connected || watch.media.episode != episode?.key || watch.media.titleId != titleId) return
         if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) return
@@ -704,9 +777,10 @@ class CinemaPlayer @Inject constructor(
                 stallJob = viewModelScope.launch {
                     delay(1_200)
                     party?.here(loading = true)
+                    holdTogether()
                 }
                 if (player.playWhenReady && System.currentTimeMillis() - seekedAt > 5_000 && player.currentPosition > 2_000) stalled()
-            } else party?.here(loading = false)
+            } else if (!holding) party?.here(loading = false)
             if (state == Player.STATE_ENDED) ended()
         }
 
@@ -840,6 +914,10 @@ class CinemaPlayer @Inject constructor(
     companion object {
         const val SKIP_MS = 10_000L
         private const val TICK_MS = 400L
+        private const val AHEAD_MS = 120_000
+        private const val AHEAD_BYTES = 80 * 1024 * 1024
+        private const val HOLD_MS = 10_000L
+        private const val HOLD_MOST_MS = 60_000L
         private const val SAVE_EVERY_MS = 5_000L
         private const val MAX_RETRIES = 6
         private const val NEXT_IN = 8

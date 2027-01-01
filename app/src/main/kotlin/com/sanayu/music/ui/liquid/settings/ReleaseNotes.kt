@@ -18,6 +18,19 @@ data class Highlight(val title: String, val text: String, val route: String? = n
  */
 val SanayuReleases: List<Release> = sortReleaseHistory(listOf(
     Release(
+        version = "1.1.8",
+        date = null,
+        summary = "One film, one phone, both of you watching.",
+        new = listOf(
+            "Watch a film together when only one of you has it. It plays from that phone to the other at the same moment, with its own picture and sound, even when you are in different places. Both phones need this version.",
+            "See when your partner was last here, at the top of your chat.",
+        ),
+        fixed = listOf(
+            "A photo in a chat could show a different picture, often an old one. Each photo now shows the right one.",
+            "Opening a film together a second time no longer says you aren't together any more.",
+        ),
+    ),
+    Release(
         version = "1.1.6",
         date = null,
         summary = "The same Sanayu in less than half the size.",
