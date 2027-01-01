@@ -1494,7 +1494,7 @@ class TogetherSession @Inject constructor(
     private fun savedMode(): String =
         if (prefsLoaded) cachedMode else context.dataStore.get(TogetherModeKey, MODE_PHONE).takeIf { it == MODE_REMOTE } ?: MODE_PHONE
 
-    private fun deviceId(): String {
+    fun deviceId(): String {
         val existing = if (prefsLoaded) cachedDeviceId else context.dataStore.get(TogetherDeviceIdKey, "")
         if (existing.isNotEmpty()) return existing
         val fresh = UUID.randomUUID().toString()

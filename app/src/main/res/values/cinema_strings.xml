@@ -166,6 +166,7 @@
     <string name="cinema_rejoin">Catch Up With the Others</string>
     <string name="cinema_loading_for">Still loading for %1$s</string>
     <string name="cinema_paused_by">%1$s paused</string>
+    <string name="cinema_holding">Loading some more. It goes on for both by itself.</string>
     <string name="cinema_press_play">Press play when everyone is here</string>
     <string name="cinema_wait_for">%1$s will start the film</string>
 
@@ -197,14 +198,14 @@
     <string name="cinema_own_delete_message">This deletes the copy you were given.</string>
     <string name="cinema_direct_title">The film is on %1$s\'s phone</string>
     <string name="cinema_direct_nobody">Nobody with this film is here right now</string>
-    <string name="cinema_direct_hint">Be on the same Wi-Fi, or join their hotspot. It goes from phone to phone; nothing is uploaded.</string>
+    <string name="cinema_direct_hint">It goes from phone to phone and is kept nowhere else. Fastest on the same Wi-Fi; otherwise over the internet, which takes about the film\'s size in data on both phones.</string>
     <string name="cinema_direct_watch">Stream From Them</string>
     <string name="cinema_direct_copy">Get a Copy</string>
     <string name="cinema_direct_mine">I Have It Too</string>
     <string name="cinema_direct_other_file">That\'s a different file</string>
     <string name="cinema_direct_asking">Waiting for %1$s to allow it…</string>
     <string name="cinema_direct_refused">They didn\'t allow it, or don\'t have the file themselves</string>
-    <string name="cinema_direct_far">Couldn\'t find their phone. Both have to be on the same Wi-Fi or hotspot.</string>
+    <string name="cinema_direct_far">Couldn\'t reach their phone. Both need the newest Sanayu and the film open, or the same Wi-Fi.</string>
     <string name="cinema_direct_lost">The connection to the other phone was lost</string>
     <string name="cinema_direct_asks_watch">%1$s wants to stream this film from your phone</string>
     <string name="cinema_direct_asks_copy">%1$s wants a copy of this film (%2$s)</string>

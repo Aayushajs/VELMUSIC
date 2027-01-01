@@ -1,5 +1,6 @@
 package com.sanayu.music.partner
 
+import com.sanayu.music.call.IceInfo
 import com.sanayu.music.call.PastCall
 import com.sanayu.music.call.PastCalls
 import com.sanayu.music.together.TogetherJson
@@ -94,6 +95,10 @@ internal class PartnerApi(private val base: () -> String?) {
 
     suspend fun calls(credential: String): List<PastCall> =
         TogetherJson.decodeFromString(PastCalls.serializer(), call("GET", "/v1/pairs/calls", credential)).calls
+
+    /** What two phones find each other with. */
+    suspend fun ice(credential: String): IceInfo =
+        TogetherJson.decodeFromString(IceInfo.serializer(), call("GET", "/v1/pairs/ice", credential))
 
     suspend fun savePhoto(credential: String, jpeg: ByteArray): Long =
         TogetherJson.decodeFromString(SavedPhoto.serializer(), upload("photos", credential, jpeg, "image/jpeg")).photo

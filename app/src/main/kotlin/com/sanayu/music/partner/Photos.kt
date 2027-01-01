@@ -73,14 +73,22 @@ internal suspend fun shrinkPhoto(context: Context, uri: Uri): ByteArray? = withC
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= LongSide) sample *= 2
         val raw = open().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: error("Not a picture")
-        val turn = when (open().use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270
+        // A file that says nothing about how it was held is upright.
+        val held = runCatching { open().use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) } }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val turn = when (held) {
+            ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSVERSE -> 90
+            ExifInterface.ORIENTATION_ROTATE_180, ExifInterface.ORIENTATION_FLIP_VERTICAL -> 180
+            ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSPOSE -> 270
             else -> 0
         }
+        // Front cameras of some phones save the picture as in a mirror.
+        val mirrored = held in setOf(ExifInterface.ORIENTATION_FLIP_HORIZONTAL, ExifInterface.ORIENTATION_FLIP_VERTICAL, ExifInterface.ORIENTATION_TRANSPOSE, ExifInterface.ORIENTATION_TRANSVERSE)
         val scale = minOf(1f, LongSide.toFloat() / maxOf(raw.width, raw.height))
-        val ready = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postScale(scale, scale); postRotate(turn.toFloat()) }, true)
+        val turned = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postScale(if (mirrored) -scale else scale, scale); postRotate(turn.toFloat()) }, true)
+        // JPEG has no see-through: what was would come out black.
+        val ready = if (!turned.hasAlpha()) turned else Bitmap.createBitmap(turned.width, turned.height, Bitmap.Config.ARGB_8888).also { flat ->
+            android.graphics.Canvas(flat).run { drawColor(android.graphics.Color.WHITE); drawBitmap(turned, 0f, 0f, null) }
+        }
         var quality = 86
         var bytes: ByteArray
         do {
@@ -118,6 +126,9 @@ internal fun PairPhoto(source: PhotoSource?, id: Long, modifier: Modifier, scale
         source?.let {
             ImageRequest.Builder(context)
                 .data(it.base + id)
+                // By its address alone, a new partner's first photo would be shown as the last one's.
+                .memoryCacheKey(it.cacheKey(id))
+                .diskCacheKey(it.cacheKey(id))
                 .httpHeaders(NetworkHeaders.Builder().set("Authorization", it.authorization).build())
                 .build()
         }

@@ -314,6 +314,7 @@ internal fun ColumnScope.PartnerRoom(
             state.typing -> stringResource(R.string.partner_typing, name)
             !state.connected -> stringResource(R.string.partner_connecting)
             state.online || together -> stringResource(R.string.partner_here, name)
+            state.lastHere > 0 -> lastSeen(state.lastHere)
             else -> stringResource(R.string.partner_away, name)
         },
         onBack = { navController.popBackStack() },

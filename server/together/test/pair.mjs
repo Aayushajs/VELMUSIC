@@ -339,7 +339,16 @@ try {
   await new Promise((r) => setTimeout(r, 3_000));
   check(pushes.length === t5.from, "nothing is pushed once it is taken back");
   cb.ws.close();
-  check((await ca.next("online"))?.online === false, "leaving is shown");
+  const left = await ca.next("online");
+  check(left?.online === false, "leaving is shown");
+  check(Math.abs(Date.now() - left.last) < 60_000, "with when they were last here");
+  // What a film is streamed with from another network
+  const ice = (who) => fetch(`${BASE}/v1/pairs/ice`, { headers: { Authorization: `Bearer ${who.pairId}.${who.secret}` } });
+  const found = await (await ice(a)).json();
+  check(found.servers?.length > 0 && found.ttl > 0, "a linked phone is told how to find the other");
+  check((await ice({ ...a, secret: "wrong" })).status === 401, "a stranger isn't");
+  const many = await Promise.all(Array.from({ length: 20 }, () => ice(a).then((r) => r.status)));
+  check(many.includes(429), "nor is anyone without end");
   const bad = await fetch(`${BASE}/v1/pairs/socket`, { headers: { Authorization: `Bearer ${a.pairId}.wrong` } });
   check(bad.status === 401 || bad.status === 426, "a wrong secret can't listen in");
   const intruder = await chat({ ...a, secret: "wrong" }).then(() => true, () => false);

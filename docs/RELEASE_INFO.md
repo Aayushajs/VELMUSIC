@@ -2,6 +2,27 @@
 
 The same notes appear in the app under *Settings → About → What's New*. APKs are on the [Releases](https://github.com/Aayushajs/VELMUSIC/releases) page. `scripts/release.sh` publishes the section whose heading is the current version.
 
+## 1.1.8
+
+One film, one phone, both of you watching. **Both phones need this update to watch a film this way.**
+
+**New**
+
+- **Watch a film that only one of you has:** in Cinema, open *From This Phone*, pick the film and tap *Watch Together*. Your partner sees it at the same moment, and play, pause and skip work for both. Nobody has to download it first, and it isn't uploaded to any server to be stored.
+- **Near or far:** it works on the same Wi-Fi and from different places. The film is sent as it is, so picture and sound stay the same.
+- **Last seen:** the top of your chat shows when your partner was last in Sanayu.
+
+**Fixed**
+
+- **The wrong photo in a chat:** a photo could show a different picture, often an old one. Each photo now shows the right one.
+- **Together again:** opening a film with your partner a second time could say *Not together any more*. It works each time now.
+
+**Good to know**
+
+- Keep Sanayu open on the phone that has the film until you finish.
+- From different places, a film uses about as much internet data as its size, on both phones. If the connection is slower than the film needs, it stops for both of you, loads some more and goes on by itself.
+- Last seen shows after your partner has opened and closed the app once.
+
 ## 1.1.6
 
 The same Sanayu in less than half the size.

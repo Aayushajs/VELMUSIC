@@ -1,12 +1,19 @@
 {
- "version": "1.1.6",
- "description": "The same Sanayu in less than half the size.",
+ "version": "1.1.8",
+ "description": "One film, one phone, both of you watching. Both phones need this update.",
  "changelog": [
   {
-   "title": "Improved",
+   "title": "New",
    "items": [
-    "**A much smaller app:** about 13 MB instead of 31 MB, with every feature still there.",
-    "**Internet calls** fetch the 4 MB they need by themselves, once. Open the app once after updating, so it is ready before a call."
+    "**Watch a film that only one of you has:** it plays from that phone to the other at the same moment, near or far, with its own picture and sound.",
+    "**Last seen:** the top of your chat shows when your partner was last here."
+   ]
+  },
+  {
+   "title": "Fixed",
+   "items": [
+    "**The wrong photo in a chat:** each photo now shows the right picture.",
+    "**Together again:** opening a film with your partner a second time works each time."
    ]
   }
  ]

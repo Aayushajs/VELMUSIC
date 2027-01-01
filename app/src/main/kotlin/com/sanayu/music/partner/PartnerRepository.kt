@@ -3,6 +3,7 @@ package com.sanayu.music.partner
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.sanayu.music.call.IceInfo
 import com.sanayu.music.call.PastCall
 import com.sanayu.music.sim.SimNumbers
 import com.sanayu.music.together.TogetherServer
@@ -95,7 +96,10 @@ internal fun Partner.weatherName(): String? = if (!weather) WEATHER_OFF else sea
 
 private fun String?.asDay(): LocalDate? = this?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-data class PhotoSource(val base: String, val authorization: String)
+/** [pair] tells its pictures from another pair's, which have the same numbers and so the same addresses. */
+data class PhotoSource(val pair: String, val base: String, val authorization: String) {
+    fun cacheKey(photo: Long) = "pair-photo:$pair:$photo"
+}
 
 enum class PartnerResult { Ok, BadCode, AlreadyPaired, Unreachable }
 
@@ -228,13 +232,19 @@ class PartnerRepository @Inject constructor(@ApplicationContext private val cont
 
     suspend fun album(id: String): List<AlbumPhoto>? = credential(id)?.let { credential -> orNull("album") { api.album(credential) } }
 
+    /** What to reach another phone with, by pair [id] or else any this phone is linked in; null when it isn't, or the server can't say. */
+    suspend fun ice(id: String?): IceInfo? {
+        val credential = id?.let { credential(it) } ?: links().firstOrNull { it.name != null }?.credential ?: return null
+        return orNull("ice") { api.ice(credential) }
+    }
+
     /** The calls there have been, newest first; null when they can't be fetched. */
     suspend fun calls(id: String): List<PastCall>? = credential(id)?.let { credential -> orNull("calls") { api.calls(credential) } }
 
     /** Where a picture is and what opens it. */
     suspend fun photoSource(id: String): PhotoSource? {
         val base = TogetherServer.base(context) ?: return null
-        return credential(id)?.let { PhotoSource("$base/v1/pairs/photos/", "Bearer $it") }
+        return credential(id)?.let { PhotoSource(id, "$base/v1/pairs/photos/", "Bearer $it") }
     }
 
     suspend fun heard(id: String, song: PartnerSong) {

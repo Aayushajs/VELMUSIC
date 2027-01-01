@@ -59,7 +59,8 @@ const MAX_FILMS = 60;
 /** How far ahead a movie night can be, and how long it stays up once it has begun. */
 const NIGHT_AHEAD_MS = 90 * 24 * 3600_000;
 const NIGHT_OVER_MS = 6 * 3600_000;
-const MAX_SIGNAL = 8_192;
+/** A connection described with every way to it: many on a phone with Wi-Fi, mobile data and IPv6. */
+const MAX_SIGNAL = 32_768;
 
 const TRACK_ID_RE = /^[A-Za-z0-9_\-.:]{1,64}$/;
 const IMAGE_RE = /^https:\/\/[^\s"'<>]{1,500}$/;
@@ -395,6 +396,9 @@ export class TogetherRoom extends DurableObject {
     }
 
     const isCreator = typeof msg.hostKey === "string" && msg.hostKey === room.hostKey;
+    // Only the two have a linked pair's key. One who comes back without a token or a device can't be told from a
+    // third, and would find the own seat still taken.
+    if (room.key && this.isFull(device)) this.freeSeat(name);
     if (!isCreator && this.isFull(device)) {
       safeSend(ws, { t: "denied", reason: "full" });
       ws.close(4409, "full");
@@ -462,6 +466,21 @@ export class TogetherRoom extends DurableObject {
     return Object.values(room.members)
       .filter((m) => m.connected && m.mode !== "away" && m.id !== room.hostId)
       .sort((a, b) => (a.mode === "remote") - (b.mode === "remote") || a.joinedAt - b.joinedAt);
+  }
+
+  /** Gives up the seat of whoever isn't here: of someone called [name] first, then of who has been away longest. */
+  freeSeat(name) {
+    const room = this.room;
+    const [away] = Object.values(room.members).filter((m) => !m.connected)
+      .sort((a, b) => (b.name === name) - (a.name === name) || a.lastSeen - b.lastSeen);
+    if (!away) return;
+    delete room.members[away.id];
+    this.dropSkipVote(away.id);
+    if (room.ownerId === away.id) room.ownerId = null;
+    if (room.hostId === away.id) {
+      room.hostId = null;
+      this.promoteHost();
+    }
   }
 
   addMember(name, device, mode, stay = false) {

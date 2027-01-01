@@ -1,7 +1,6 @@
 package com.sanayu.music.watch
 
 import android.content.Context
-import com.sanayu.music.constants.TogetherDeviceIdKey
 import com.sanayu.music.network.pauseBeforeRetry
 import com.sanayu.music.partner.ChatMessage
 import com.sanayu.music.partner.PartnerChat
@@ -29,8 +28,6 @@ import com.sanayu.music.together.received
 import com.sanayu.music.together.send
 import com.sanayu.music.together.str
 import com.sanayu.music.together.summary
-import com.sanayu.music.utils.dataStore
-import com.sanayu.music.utils.get
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -217,7 +214,8 @@ class WatchParty(
                 put("v", 1)
                 put("name", session.displayName)
                 session.face?.let { put("avatar", it) }
-                put("device", context.dataStore.get(TogetherDeviceIdKey, ""))
+                // Without one the seat in a couple's room would still be taken on coming back.
+                put("device", session.deviceId())
                 put("mode", MODE_AWAY)
                 if (place is Place.Room) put("stay", true)
                 token?.let { put("token", it) }
